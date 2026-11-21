@@ -115,6 +115,7 @@
     'border-top:2px solid #2d3344;display:flex;flex-direction:column;gap:var(--osk-gap,6px);contain:layout style;will-change:transform;',
     'user-select:none;-webkit-user-select:none;touch-action:none;color:#eef1f7;font-family:inherit}',
     '#phq-osk[hidden]{display:none}',
+    '#phq-osk.osk-top{position:fixed}',   // when the field is in a popup attached straight to the page (outside the display wrapper), the keyboard goes there too, on top of it
     '#phq-osk .osk-row{display:flex;gap:var(--osk-gap,6px);justify-content:center}',
     '#phq-osk .osk-k{position:relative;flex:1 1 0;min-width:0;height:var(--osk-kh,56px);display:flex;align-items:center;justify-content:center;border-radius:10px;',
     'background:#3b4254;color:#eef1f7;font-size:calc(var(--osk-kh,56px)*.44);line-height:1;cursor:pointer}',
@@ -134,7 +135,11 @@
   var lastPointer = '', lastPointerAt = 0, press = null, hideTimer = null, moved = null, repeatTimer = null, altsEl = null;
   var POINTER_TTL = 20000;
 
-  function host() { return doc.getElementById('rotate-wrap') || doc.body; }
+  // Where the keyboard goes: inside the display wrapper (so it turns with a rotated display and sits with the calendar's sheets), unless the field being typed in is in a popup
+  // attached straight to the page (the meal planner's sheet and a few others). Those are painted over the whole wrapper, backdrop and all, so a keyboard inside it would sit
+  // behind that backdrop: greyed out, and a tap on a key would land on the backdrop and close the popup. For those it goes on the page itself, fixed to the bottom, on top.
+  function host() { var w = doc.getElementById('rotate-wrap'); return (cur && w && !w.contains(cur)) ? doc.body : (w || doc.body); }
+  function hostH(h) { return (h === doc.body ? root.innerHeight : h.clientHeight) || root.innerHeight; }
   function isPreview() { return doc.documentElement.classList.contains('preview'); }
 
   function infoFor(el) {
@@ -169,8 +174,10 @@
       kb.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       host().appendChild(kb);
     }
-    if (kb.parentNode !== host()) host().appendChild(kb);
-    var H = host().clientHeight || root.innerHeight, kh = Math.max(38, Math.min(72, Math.round(H * 0.085)));
+    var h = host();
+    if (kb.parentNode !== h) h.appendChild(kb);
+    kb.classList.toggle('osk-top', h === doc.body);
+    var H = hostH(h), kh = Math.max(38, Math.min(72, Math.round(H * 0.085)));
     kb.style.setProperty('--osk-kh', kh + 'px');
     var rows = rowsFor(info.kind, opts.lang(), layer);
     kb.innerHTML = '';
@@ -326,7 +333,7 @@
   }
   function place() {
     if (!cur || !kb || kb.hidden) return;
-    var r = host(), H = r.clientHeight || root.innerHeight, kbH = kb.offsetHeight;
+    var r = host(), H = hostH(r), kbH = kb.offsetHeight;
     var top = localTop(cur, r), bottom = top + cur.offsetHeight, room = H - kbH - 14, need = bottom - room;
     var mover = fixedAncestor(cur, r);
     noBlur(mover);

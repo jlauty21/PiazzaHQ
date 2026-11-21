@@ -30,6 +30,9 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.94.2': [
+    'Fixed: the on-screen keyboard now works in the meal planner and when adding a message to the message board.',
+  ],
   '1.94.1': [
     'New: an on-screen keyboard for the wall display: on a touch screen with no keyboard, touching a text field opens one at the bottom of the screen, in English, German, French or Spanish. A display used with a mouse looks exactly as before, and Settings, Display, On-screen keyboard can turn it off.',
   ],
