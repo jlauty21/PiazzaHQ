@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Add your photos</title>
+<!-- Guest photo upload (src/guest-upload.js). Stands alone: no sign-in, no outside files. The link's ?t= token is the only key, and it can only add photos. -->
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --text:#1f2430; --muted:#667085; --line:#e3dfd6; --accent:#2f6fed; --on-accent:#fff; --good:#1f8a4c; --bad:#c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1d2128; --text:#eef0f4; --muted:#9aa3b2; --line:#2e343e; --accent:#6c9bff; --on-accent:#0c1220; --good:#4cc384; --bad:#ff7b6b; } }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; padding:max(20px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); }
+  main { width:100%; max-width:440px; margin-top:6vh; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:26px 22px; text-align:center; }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 8px; text-wrap:balance; }
+  p { margin:0 0 18px; color:var(--muted); text-wrap:pretty; }
+  button, .btn { display:block; width:100%; border:0; border-radius:14px; padding:17px 18px; font-family:inherit; font-size:18px; font-weight:600; line-height:1.2; text-align:center; background:var(--accent); color:var(--on-accent); cursor:pointer; }
+  button:focus-visible, .btn:focus-visible { outline:3px solid var(--text); outline-offset:3px; }
+  button[disabled] { opacity:.55; cursor:default; }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  .bar { height:10px; border-radius:99px; background:var(--line); overflow:hidden; margin:18px 0 8px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .status { font-weight:600; min-height:1.4em; }
+  .ok { color:var(--good); }
+  .bad { color:var(--bad); }
+  ul { list-style:none; margin:12px 0 0; padding:0; text-align:left; font-size:14px; color:var(--muted); }
+  li { padding:6px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  .gap { height:12px; }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { .bar > i { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="card">
+    <h1 id="title"></h1>
+    <p id="lead"></p>
+    <div id="ready" hidden>
+      <label class="btn" id="choose" for="file" tabindex="0" role="button"></label>
+      <input type="file" id="file" accept="image/*" multiple>
+    </div>
+    <div id="progress" hidden>
+      <div class="bar"><i id="fill"></i></div>
+      <div class="status" id="status" aria-live="polite"></div>
+    </div>
+    <ul id="fails" hidden></ul>
+    <div class="gap"></div>
+    <button id="more" hidden></button>
+  </div>
+</main>
+<script>
+(function () {
+  var L = {
+    en: { title: 'Add your photos', leadWait: 'Choose photos from your phone. The host looks them over before they go on the screen.', leadNow: 'Choose photos from your phone and they appear on the screen.',
+      choose: 'Choose photos', sending: 'Sending {n} of {total}…', done: 'Thank you! {n} added.', more: 'Add more', closed: "This upload link isn't active. Ask the host to show the QR code again.",
+      failed: "{n} couldn't be added:", slow: 'Please wait a few minutes and try again.', checking: 'One moment…',
+      heic: 'This picture format is not supported (HEIC). In iPhone Settings → Camera → Formats choose Most Compatible.', type: 'Not a supported picture.', big: 'Too large (20 MB at most).', full: 'The host has a lot waiting already. Try again later.', net: 'Connection problem.' },
+    de: { title: 'Fotos hinzufügen', leadWait: 'Wähle Fotos von deinem Handy. Der Gastgeber sieht sie durch, bevor sie auf dem Bildschirm erscheinen.', leadNow: 'Wähle Fotos von deinem Handy, dann erscheinen sie auf dem Bildschirm.',
+      choose: 'Fotos auswählen', sending: 'Sende {n} von {total} …', done: 'Danke! {n} hinzugefügt.', more: 'Weitere hinzufügen', closed: 'Dieser Upload-Link ist nicht mehr aktiv. Bitte den Gastgeber, den QR-Code erneut zu zeigen.',
+      failed: '{n} konnten nicht hinzugefügt werden:', slow: 'Bitte warte ein paar Minuten und versuche es noch einmal.', checking: 'Einen Moment …',
+      heic: 'Dieses Bildformat wird nicht unterstützt (HEIC). Wähle am iPhone unter Einstellungen → Kamera → Formate „Maximale Kompatibilität“.', type: 'Kein unterstütztes Bild.', big: 'Zu groß (höchstens 20 MB).', full: 'Beim Gastgeber warten schon viele Fotos. Versuche es später noch einmal.', net: 'Verbindungsproblem.' },
+    fr: { title: 'Ajoutez vos photos', leadWait: "Choisissez des photos sur votre téléphone. L'hôte les regarde avant qu'elles n'apparaissent à l'écran.", leadNow: "Choisissez des photos sur votre téléphone et elles s'affichent à l'écran.",
+      choose: 'Choisir des photos', sending: 'Envoi de {n} sur {total}…', done: 'Merci ! {n} ajoutée(s).', more: "En ajouter d'autres", closed: "Ce lien d'envoi n'est plus actif. Demandez à l'hôte d'afficher à nouveau le code QR.",
+      failed: "{n} n'ont pas pu être ajoutées :", slow: 'Patientez quelques minutes et réessayez.', checking: 'Un instant…',
+      heic: "Ce format d'image n'est pas pris en charge (HEIC). Sur l'iPhone, choisissez Réglages → Appareil photo → Formats → Le plus compatible.", type: "Image non prise en charge.", big: 'Trop volumineuse (20 Mo au maximum).', full: "L'hôte a déjà beaucoup de photos en attente. Réessayez plus tard.", net: 'Problème de connexion.' },
+    es: { title: 'Añade tus fotos', leadWait: 'Elige fotos de tu teléfono. El anfitrión las revisa antes de que aparezcan en la pantalla.', leadNow: 'Elige fotos de tu teléfono y aparecerán en la pantalla.',
+      choose: 'Elegir fotos', sending: 'Enviando {n} de {total}…', done: '¡Gracias! {n} añadida(s).', more: 'Añadir más', closed: 'Este enlace de subida no está activo. Pide al anfitrión que vuelva a mostrar el código QR.',
+      failed: 'No se pudieron añadir {n}:', slow: 'Espera unos minutos e inténtalo de nuevo.', checking: 'Un momento…',
+      heic: 'Este formato de imagen no es compatible (HEIC). En el iPhone, elige Ajustes → Cámara → Formatos → Más compatible.', type: 'No es una imagen compatible.', big: 'Demasiado grande (20 MB como máximo).', full: 'El anfitrión ya tiene muchas fotos en espera. Inténtalo más tarde.', net: 'Problema de conexión.' }
+  };
+  var lang = String((navigator.language || 'en')).slice(0, 2).toLowerCase();
+  var T = L[lang] || L.en;
+  document.documentElement.lang = L[lang] ? lang : 'en';
+  function tr(k, v) { var s = T[k] || L.en[k] || k; if (v) for (var n in v) s = s.replace('{' + n + '}', v[n]); return s; }
+  var $ = function (id) { return document.getElementById(id); };
+  document.title = tr('title'); $('title').textContent = tr('title'); $('lead').textContent = tr('checking'); $('choose').textContent = tr('choose'); $('more').textContent = tr('more');
+
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var waits = true, busy = false;
+
+  function closed(reason) { $('lead').textContent = tr(reason === 'slow' ? 'slow' : 'closed'); $('ready').hidden = true; $('more').hidden = true; }
+  function ready() { $('lead').textContent = tr(waits ? 'leadWait' : 'leadNow'); $('ready').hidden = false; }
+
+  fetch('/api/guest-upload/check?t=' + encodeURIComponent(token), { cache: 'no-store' })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
+    .then(function (x) { if (x.r.ok && x.j.ok) { waits = x.j.approve !== false; ready(); } else closed(x.j.reason); })
+    .catch(function () { $('lead').textContent = tr('net'); });
+
+  // One request per picture (so one bad file cannot sink the rest), two at a time.
+  function sendOne(file) {
+    return new Promise(function (resolve) {
+      var x = new XMLHttpRequest(), fd = new FormData();
+      fd.append('photo', file, file.name || 'photo.jpg');
+      x.open('POST', '/api/guest-upload/photo');
+      x.setRequestHeader('X-Guest-Token', token);
+      x.onload = function () {
+        if (x.status === 201) return resolve({ ok: true });
+        var code = ''; try { code = JSON.parse(x.responseText).error; } catch (e) {}
+        resolve({ ok: false, code: code || 'bad', status: x.status });
+      };
+      x.onerror = function () { resolve({ ok: false, code: 'net' }); };
+      x.send(fd);
+    });
+  }
+
+  function run(files) {
+    if (busy || !files.length) return;
+    busy = true;
+    $('ready').hidden = true; $('more').hidden = true; $('fails').hidden = true; $('fails').innerHTML = '';
+    $('progress').hidden = false; $('fill').style.width = '0';
+    var total = files.length, started = 0, finished = 0, okCount = 0, fails = [], stop = false;
+    function status() { var s = $('status'); s.className = 'status'; s.textContent = tr('sending', { n: Math.min(started, total), total: total }); }
+    status();
+    function next() {
+      if (stop || started >= total) return Promise.resolve();
+      var f = files[started++]; status();
+      return sendOne(f).then(function (res) {
+        finished++; $('fill').style.width = Math.round(finished / total * 100) + '%';
+        if (res.ok) okCount++; else { fails.push({ name: f.name || '', code: res.code }); if (res.code === 'slow' || res.code === 'full' || res.code === 'closed') stop = true; }
+        return next();
+      });
+    }
+    Promise.all([next(), next()]).then(function () {
+      busy = false;
+      var skipped = total - okCount - fails.length;     // never sent because the host said stop
+      var s = $('status');
+      s.className = 'status ' + (okCount ? 'ok' : 'bad');
+      s.textContent = okCount ? tr('done', { n: okCount }) : tr('failed', { n: total });
+      if (fails.length || skipped > 0) {
+        var ul = $('fails'); ul.hidden = false;
+        var header = document.createElement('li'); header.textContent = tr('failed', { n: fails.length + skipped }); ul.appendChild(header);
+        fails.slice(0, 6).forEach(function (f) { var li = document.createElement('li'); li.textContent = (f.name ? f.name + ': ' : '') + tr(['heic', 'type', 'big', 'full', 'slow', 'net'].indexOf(f.code) >= 0 ? f.code : (f.code === 'closed' ? 'slow' : 'type')); ul.appendChild(li); });
+      }
+      var halted = fails.some(function (f) { return f.code === 'closed'; });
+      if (halted) closed('closed'); else { $('more').hidden = false; $('fill').style.width = '100%'; }
+      $('file').value = '';
+    });
+  }
+
+  $('file').addEventListener('change', function () { run(Array.prototype.slice.call(this.files || [])); });
+  $('choose').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  $('more').addEventListener('click', function () { $('progress').hidden = true; $('fails').hidden = true; $('more').hidden = true; $('ready').hidden = false; $('file').click(); });
+})();
+</script>
+</body>
+</html>

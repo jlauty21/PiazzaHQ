@@ -100,6 +100,8 @@ const WMO_DESC = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',
 function pad(n){ return String(n).padStart(2,'0'); }
 function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function use24Hour(){ return !!(state.settings && state.settings.time_format === '24'); }
+// An hour on its own ("14:00" or "2PM") following the display's 12/24-hour setting; used by the weather hour strips.
+function hourLabel(d){ const h = d.getHours(); return use24Hour() ? pad(h) + ':00' : (h % 12 || 12) + (h < 12 ? 'AM' : 'PM'); }
 // Returns 'upper' or 'lower' — the display-wide am/pm casing preference
 // (Settings → Display → "AM/PM Style"), defaulting to lowercase. Optional
 // `override` ('upper'|'lower') lets a specific widget ignore the

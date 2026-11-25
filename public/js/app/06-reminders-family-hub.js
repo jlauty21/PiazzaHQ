@@ -1321,6 +1321,7 @@ async function drawWidgetSettingsPanel() {
       $('up-font-val').textContent = w.upFontPx + 'px';
     });
     $('up-show-time').addEventListener('change', (e) => { w.upShowTime = e.target.checked; });
+    $('up-show-end').addEventListener('change', (e) => { w.upShowEnd = e.target.checked; });
     $('up-show-source').addEventListener('change', (e) => { w.upShowSource = e.target.checked; });
     $('up-show-notes').addEventListener('change', (e) => { w.upShowNotes = e.target.checked; });
     $('up-date-format-select').addEventListener('change', (e) => { w.upDateFormat = e.target.value; });
@@ -1336,6 +1337,7 @@ async function drawWidgetSettingsPanel() {
       $('td-font-val').textContent = w.tdFontPx + 'px';
     });
     $('td-show-time').addEventListener('change', (e) => { w.tdShowTime = e.target.checked; });
+    $('td-show-end').addEventListener('change', (e) => { w.tdShowEnd = e.target.checked; });
     $('td-show-source').addEventListener('change', (e) => { w.tdShowSource = e.target.checked; });
     $('td-show-notes').addEventListener('change', (e) => { w.tdShowNotes = e.target.checked; });
     $('td-show-ongoing').addEventListener('change', (e) => { w.tdShowOngoing = e.target.checked; });
@@ -1356,6 +1358,7 @@ async function drawWidgetSettingsPanel() {
       $('ag-font-val').textContent = w.agFontPx + 'px';
     });
     $('ag-show-time').addEventListener('change', (e) => { w.agShowTime = e.target.checked; });
+    $('ag-show-end').addEventListener('change', (e) => { w.agShowEnd = e.target.checked; });
     $('ag-show-source').addEventListener('change', (e) => { w.agShowSource = e.target.checked; });
     $('ag-show-notes').addEventListener('change', (e) => { w.agShowNotes = e.target.checked; });
     $('ag-show-ongoing').addEventListener('change', (e) => { w.agShowOngoing = e.target.checked; });
@@ -1387,8 +1390,23 @@ async function drawWidgetSettingsPanel() {
   }
 
   if (w.type === 'todo') {
-    if ($('td-list-select')) $('td-list-select').addEventListener('change', (e) => {
-      w.listId = e.target.value ? parseInt(e.target.value) : null;
+    if ($('td-list-select')) $('td-list-select').addEventListener('change', async (e) => {
+      const sel = e.target, v = sel.value;
+      if (v.indexOf('new:') === 0) {   // a list from Todoist / Google Tasks that is not linked yet: link it, then use it
+        const cut = v.indexOf('|'), source = v.slice(4, cut), rid = v.slice(cut + 1);
+        const o = (window._tdRemote || []).find(x => x.source === source && x.id === rid);
+        sel.disabled = true;
+        const res = await apiFetch('/api/todo-lists', { method: 'POST', body: JSON.stringify({ name: o ? o.name : 'List', source, remote_id: rid }) }).catch((err) => ({ error: err && err.message }));
+        sel.disabled = false;
+        if (!res || res.error) { sel.value = ''; showToast('❌ ' + ((res && res.error) || 'Could not link that list.')); return; }
+        const opt = document.createElement('option'); opt.value = String(res.id); opt.textContent = res.name;
+        sel.insertBefore(opt, sel.options[1] || null);
+        const gone = [...sel.options].find(x => x.value === v); if (gone) gone.remove();
+        sel.value = String(res.id); w.listId = res.id;
+        showToast(`Linked "${res.name}" ✓`);
+        return;
+      }
+      w.listId = v ? parseInt(v) : null;
     });
     if ($('td-title')) $('td-title').addEventListener('input', (e) => { w.todoTitle = e.target.value; });
     if ($('td-font-range')) $('td-font-range').addEventListener('input', (e) => {

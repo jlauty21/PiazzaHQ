@@ -163,15 +163,17 @@ function wireTasksCombinedAdvancedSettings(w) {
   });
 }
 
-function renderTodoAdvancedSettings(w, lists) {
+function renderTodoAdvancedSettings(w, lists, remote) {
   const fontPx = w.todoFontPx || 15;
-  const listOptions = (lists && lists.length)
-    ? lists.map(l => `<option value="${l.id}" ${Number(w.listId)===l.id?'selected':''}>${escapeHtmlD(l.name)}</option>`).join('')
-    : '';
+  if (!Array.isArray(lists)) lists = [];
+  remote = Array.isArray(remote) ? remote : [];
+  const listOptions = lists.map(l => `<option value="${l.id}" ${Number(w.listId)===l.id?'selected':''}>${escapeHtmlD(l.name)}</option>`).join('')
+    // lists that live in Todoist / Google Tasks but are not linked here yet: choosing one links it (as "Link a list" on the Family Hub To-Do tab does) and shows it
+    + (remote.length ? `<optgroup label="Link another list">${remote.map(o => `<option value="new:${escapeHtmlD(o.source)}|${escapeHtmlD(o.id)}">${escapeHtmlD(o.name)} (${o.source === 'google' ? 'Google Tasks' : 'Todoist'})</option>`).join('')}</optgroup>` : '');
   return `
     <div class="was-row">
       <label>Which List</label>
-      ${lists && lists.length ? `
+      ${(lists.length || remote.length) ? `
       <select id="td-list-select">
         <option value="">Choose a list…</option>
         ${listOptions}
@@ -194,10 +196,28 @@ function renderTodoAdvancedSettings(w, lists) {
     </div>
   `;
 }
-function wireTodoAdvancedSettings(w) {
+function wireTodoAdvancedSettings(w, remote) {
   const listSel = document.getElementById('td-list-select');
-  if (listSel) listSel.addEventListener('change', (e) => {
-    w.listId = e.target.value ? parseInt(e.target.value, 10) : null;
+  if (listSel) listSel.addEventListener('change', async (e) => {
+    const v = e.target.value;
+    if (v.indexOf('new:') === 0) {   // a list from Todoist / Google Tasks that is not linked yet: link it, then show it
+      const cut = v.indexOf('|'), source = v.slice(4, cut), rid = v.slice(cut + 1);
+      const o = (remote || []).find(x => x.source === source && x.id === rid);
+      listSel.disabled = true;
+      try {
+        const res = await fetch('/api/todo-lists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: o ? o.name : 'List', source, remote_id: rid }) });
+        const j = await res.json();
+        if (!res.ok || j.error) throw new Error(j.error || 'Could not link that list.');
+        const opt = document.createElement('option'); opt.value = String(j.id); opt.textContent = j.name;
+        listSel.insertBefore(opt, listSel.options[1] || null);
+        const gone = [...listSel.options].find(x => x.value === v); if (gone) gone.remove();
+        listSel.value = String(j.id); w.listId = j.id;
+        rerenderSingleWidget(w.id); scheduleLayoutSave();
+      } catch (err) { listSel.value = ''; if (typeof showDisplayToast === 'function') showDisplayToast('❌ ' + (err.message || 'Could not link that list.')); }
+      listSel.disabled = false;
+      return;
+    }
+    w.listId = v ? parseInt(v, 10) : null;
     rerenderSingleWidget(w.id);
     scheduleLayoutSave();
   });

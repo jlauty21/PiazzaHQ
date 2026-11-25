@@ -934,6 +934,14 @@ async function drawWidgetSettingsPanel_Build_minical(_c) {
           <option value="icon"  ${calWeatherStyle==='icon'?'selected':''}>Icon only</option>
         </select>
       </div>
+      <div class="settings-row" id="cal-weather-unit-row" style="${w.calShowWeather?'':'display:none'}">
+        <label>Units for this widget</label>
+        <select class="form-input" id="cal-weather-unit-select">
+          <option value="" ${!w.wxUnit ? 'selected' : ''}>Use global default</option>
+          <option value="fahrenheit" ${w.wxUnit === 'fahrenheit' ? 'selected' : ''}>Fahrenheit (°F)</option>
+          <option value="celsius" ${w.wxUnit === 'celsius' ? 'selected' : ''}>Celsius (°C)</option>
+        </select>
+      </div>
       <div class="settings-row" id="cal-weather-position-row" style="${w.calShowWeather?'':'display:none'}">
         <label>Position</label>
         <select class="form-input" id="cal-weather-position-select">
@@ -992,6 +1000,10 @@ async function drawWidgetSettingsPanel_Build_upcoming(_c) {
             <input type="checkbox" id="up-show-time" ${w.upShowTime !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
           </label>
           <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
+            End time
+            <input type="checkbox" id="up-show-end" ${w.upShowEnd !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
             Calendar source label
             <input type="checkbox" id="up-show-source" ${w.upShowSource !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
           </label>
@@ -1034,6 +1046,10 @@ async function drawWidgetSettingsPanel_Build_today(_c) {
           <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
             Time
             <input type="checkbox" id="td-show-time" ${w.tdShowTime !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
+            End time
+            <input type="checkbox" id="td-show-end" ${w.tdShowEnd !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
           </label>
           <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
             Calendar source label
@@ -1092,6 +1108,10 @@ async function drawWidgetSettingsPanel_Build_agenda(_c) {
           <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
             Time
             <input type="checkbox" id="ag-show-time" ${w.agShowTime !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
+            End time
+            <input type="checkbox" id="ag-show-end" ${w.agShowEnd !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)">
           </label>
           <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
             Calendar source label

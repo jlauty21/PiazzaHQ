@@ -192,6 +192,8 @@ module.exports = function registerPresentations({ path, fs, app, db, UPLOAD_DIR,
     const t = String(tag || '').trim();
     if (!t) return all.filter((p) => p.active === 1 || p.active === undefined || p.active === null);
     const hit = all.filter((p) => String(p.tags || '').split(',').map((x) => x.trim()).includes(t));
+    // photos guests sent in through the QR code (tag "guest") wait for the owner's OK: they join a show only once approved
+    if (t === 'guest') return hit.filter((p) => p.source !== 'guest' || p.active === 1);
     return hit;
   }
   function photoPagesFlat(item) {

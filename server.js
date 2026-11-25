@@ -2621,6 +2621,14 @@ function remoteSelfAuthenticatingPath(req) {
   return false;
 }
 
+// The guest photo-upload page and its three public routes (src/guest-upload.js). A guest on the home Wi-Fi has no sign-in, so when "also ask on home Wi-Fi" is
+// on they must still reach these: the link's own token is the key. Only for requests from the home network (never through the tunnel / the internet).
+function guestUploadPath(req) {
+  const p = req.path.replace(/\/+$/, ''), m = req.method;
+  if (m === 'GET' && (p === '/guest-upload' || p === '/api/guest-upload/check')) return true;
+  return m === 'POST' && p === '/api/guest-upload/photo';
+}
+
 function safeNextPath(n) {
   n = String(n || '');
   return /^\/(?!\/)[^\\\r\n]*$/.test(n) && n.length < 500 && !n.startsWith('/login') ? n : '/app';
@@ -2854,6 +2862,7 @@ function remoteGate(req, res, next) {
     // key it already sends on every host call; on the home network / Tailscale that is enough to get past the
     // "also ask on home Wi-Fi" login (the App PIN still applies as before). Never honored from the internet.
     if (!requestIsRemote(req) && mirrorKeyMatches(req)) return next();
+    if (!requestIsRemote(req) && guestUploadPath(req)) return next();   // a guest's phone on the home Wi-Fi: no sign-in, the link's token is checked in the route
 
     if (findRemoteSession(req)) {
       // Only for requests that really come from outside: a home/Tailscale device that signed in
@@ -3379,6 +3388,11 @@ function requireAuth(req, res, next) {
     { method: 'GET', path: '/api/weather' },
     { method: 'GET', path: '/api/photo-settings' },
     { method: 'GET', path: '/api/photos' },
+    // Guest photo upload (src/guest-upload.js): the guest's phone has no sign-in, so the link's own token is the key (checked in the route, fails closed);
+    // the wall display reads the QR address. The settings / approve / discard routes under /api/guest-upload are NOT listed and stay behind the PIN.
+    { method: 'GET', path: '/api/guest-upload/check' },
+    { method: 'GET', path: '/api/guest-upload/qr' },
+    { method: 'POST', path: '/api/guest-upload/photo' },
     // Whiteboard widget (display) and the kids' drawing pad (kids.html): both login-less pages, like everything on this list
     { method: 'GET', path: '/api/stamps' },
     { method: 'POST', path: '/api/stamps' },
@@ -5949,6 +5963,8 @@ scheduleNextDailyUpdateInstall(); // arm at boot — no-op if mode is 'immediate
 // ── iCloud shared-album photo sync ───────────────────────────────────────────
 // This code lives in src/shared-album.js. It runs here, at the same place in the file as before.
 const { scheduleIcloudAlbumSync } = require('./src/shared-album.js')({ path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, downloadFile, getSetting: (k) => getSetting(k), isSlave: () => isSlave(), setSetting, URL });
+// Google Photos shared-album import (EXPERIMENTAL; reads the album's public web page, not Google's API). Same idea as the iCloud card above.
+const googleAlbum = require('./src/google-album.js')({ crypto, path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, getSetting: (k) => getSetting(k), setSetting, isSlave: () => isSlave(), URL, forgetPlaylist: (id) => presentations.forgetTarget('playlist', id) });
 
 // ── Photos API ────────────────────────────────────────────────────────────────
 
@@ -5992,6 +6008,9 @@ require('./src/custom-themes.js')({ fs, app, db, uploadFilePath, broadcastUpdate
 // ── Photo library routes ──────────────────────────────
 // This code lives in src/photos.js. It runs here, at the same place in the file as before.
 require('./src/photos.js')({ path, fs, app, db, UPLOAD_DIR, upload, broadcastUpdate });
+// Guest photo upload (a QR code on the screen during a presentation; guests add photos from their own phone). Settings and approving are behind the app
+// sign-in; only the three public routes are listed in publicRoutes in requireAuth() above.
+require('./src/guest-upload.js')({ crypto, path, fs, app, db, UPLOAD_DIR, multer, getSetting: (k) => getSetting(k), setSetting, broadcastUpdate, getReachableAddresses, PORT, isSlave: () => isSlave(), albumLink: () => googleAlbum.albumLink() });
 
 // ── Displays API ──────────────────────────────────────────────────────────────
 // This code lives in src/displays.js. It runs here, at the same place in the file as before.

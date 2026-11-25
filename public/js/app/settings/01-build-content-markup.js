@@ -63,7 +63,7 @@ function renderSettings_Build_contentMarkup(_c) {
         </select>
       </div>
       <div class="settings-row" id="s-travel-key-row" style="${s.travel_provider==='google'?'':'display:none'}">
-        <label>Google Maps API Key ${infoBtn("Stored on your device only. Needs the Distance Matrix API enabled in Google Cloud Console. Without a key here, Travel Time widgets automatically use the free routing source instead.")}</label>
+        <label>Google Maps API Key ${infoBtn("Stored on your device only. Needs the Routes API switched on for this key in Google Cloud Console (the older Distance Matrix API also works if your key already has it). Without a key here, Travel Time widgets automatically use the free routing source instead.")}</label>
         <input class="form-input" id="s-travel-api-key" value="${(s.travel_api_key||'').replace(/"/g,'&quot;')}" placeholder="Paste your API key" autocomplete="off">
       </div>
     </div>

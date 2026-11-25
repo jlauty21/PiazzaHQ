@@ -717,7 +717,7 @@ async function init() {
     const dateWidget  = { id: '__ambient_date', type: 'date', x: corner.x, y: corner.y + 16, w: 46, h: 10, z: 1, dateFontPx: 26, textColor: '#ffffff', tileOpacity: 35 };
     return [photoWidget, clockWidget, dateWidget];
   }
-  let _layoutBeforeAmbient = null;
+  let _layoutBeforeAmbient = null, _ambientLayoutRef = null;   // the real layout to go back to, and the synthesized ambient array currently in state.layout
   window.setAmbientMode = function setAmbientMode(mode) {
     // Keep this synced to whatever's ACTUALLY currently showing — previously
     // only ever set once, from the initial page load's fetchDisplayConfig().
@@ -734,12 +734,12 @@ async function init() {
       // Capture the real layout BEFORE it gets overwritten — needed both to
       // restore later, and so buildAmbientLayout can match existing clock/date
       // widget positions on this exact switch (not just subsequent ones).
-      const realLayout = _layoutBeforeAmbient || state.layout;
-      if (!_layoutBeforeAmbient) _layoutBeforeAmbient = state.layout;
-      state.layout = buildAmbientLayout(mode, realLayout);
+      // A layout that arrived while the ambient screen was up (a scheduled screen switch, a fetch) is newer than the one saved here: use it.
+      if (!_layoutBeforeAmbient || state.layout !== _ambientLayoutRef) _layoutBeforeAmbient = state.layout;
+      state.layout = _ambientLayoutRef = buildAmbientLayout(mode, _layoutBeforeAmbient);
     } else if (_layoutBeforeAmbient) {
-      state.layout = _layoutBeforeAmbient;
-      _layoutBeforeAmbient = null;
+      if (state.layout === _ambientLayoutRef) state.layout = _layoutBeforeAmbient;   // otherwise state.layout already IS a newer real layout: keep it
+      _layoutBeforeAmbient = null; _ambientLayoutRef = null;
     }
     renderLayout();
     // Safety net: correctly suppresses the old full-screen background mechanism

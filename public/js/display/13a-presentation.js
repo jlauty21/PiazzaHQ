@@ -41,6 +41,49 @@
     return el;
   }
 
+  // ── guest photo QR ──────────────────────────────────────────────────────────────────────────────────
+  // While a deck or playlist is up, a small QR card in the corner lets people add photos from their own phone (see src/guest-upload.js). It only shows when the
+  // owner turned guest upload on and left "Show the QR code on the screen" on; it is never drawn over a recipe being cooked. The link is looked up again every
+  // 30 seconds, so turning the feature off, or making a new link, reaches the screen without restarting the presentation. There is no close button: nothing on the wall should
+  // need a touch to get rid of, and a touch on the card is simply kept from reaching the page underneath.
+  function hideGuestQr() { if (S.guestEl) S.guestEl.hidden = true; }
+  function showGuestQr(d) {
+    if (!S.layer) return;
+    if (!S.guestEl) {
+      const el = document.createElement('div');
+      el.className = 'pres-guest';
+      el.innerHTML = '<div class="pg-title"></div><div class="pg-qr"></div><div class="pg-sub"></div>';
+      el.querySelector('.pg-sub').textContent = t('Scan with your phone camera');
+      const stop = (e) => e.stopPropagation();
+      el.addEventListener('pointerdown', stop); el.addEventListener('pointerup', stop); el.addEventListener('click', stop);
+      S.layer.appendChild(el); S.guestEl = el;
+    }
+    S.guestEl.hidden = false;
+    // the owner's look for it: the look, corner, size (percent of the standard one), see-through-ness, colors and heading
+    const corner = ['bl', 'br', 'tl', 'tr'].includes(d.corner) ? d.corner : 'bl';
+    const style = ['card', 'basic', 'poster'].includes(d.style) ? d.style : 'card';
+    const hex = (v, dflt) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : dflt);
+    const bg = hex(d.bg, '#ffffff'), fg = hex(d.fg, '#000000');
+    S.guestEl.className = 'pres-guest pg-' + corner + ' pg-style-' + style;
+    S.guestEl.style.setProperty('--pg-bg', bg); S.guestEl.style.setProperty('--pg-text', hex(d.text, '#141824'));
+    S.guestEl.querySelector('.pg-title').textContent = (d.title && String(d.title).trim()) || t('Add your photos');
+    S.guestEl.style.setProperty('--pg-s', String(Math.max(50, Math.min(250, Number(d.size) || 100)) / 100));
+    S.guestEl.style.opacity = String(Math.max(40, Math.min(100, Number(d.opacity) || 100)) / 100);
+    const sig = d.url + '|' + fg + '|' + bg;   // the code is drawn again when the link or its colors change
+    if (S.guestUrl !== sig) {
+      S.guestUrl = sig;
+      const box = S.guestEl.querySelector('.pg-qr'); box.innerHTML = '';
+      try { if (typeof QRCode === 'undefined') throw new Error('no QR library'); new QRCode(box, { text: d.url, width: 220, height: 220, colorDark: fg, colorLight: bg, correctLevel: QRCode.CorrectLevel.M }); }
+      catch { box.textContent = d.url; box.classList.add('pg-link'); }   // no QR library (offline Pi): show the address instead
+    }
+  }
+  function refreshGuestQr() {
+    if (!S.src || S.src.recipe) { hideGuestQr(); return; }
+    api('/api/guest-upload/qr').then((d) => { if (!S.src || S.src.recipe) return; if (d && d.show && d.url) showGuestQr(d); else hideGuestQr(); }).catch(() => {});
+  }
+  function startGuestQr() { clearInterval(S.guestTimer); refreshGuestQr(); S.guestTimer = setInterval(refreshGuestQr, 30000); }
+  function stopGuestQr() { clearInterval(S.guestTimer); S.guestTimer = null; hideGuestQr(); }
+
   // ── pages ───────────────────────────────────────────────────────────────────────────────────────────
   function makeSlide(page) {
     if (page.type === 'text') return { slide: makeTextSlide(page), img: null };
@@ -468,6 +511,8 @@
     if (!same) { S.stage.innerHTML = ''; S.current = null; S.board = null; S.checked = new Set(); }
     S.mode = mode === 'manual' ? 'manual' : mode === 'auto' ? 'auto' : (src.timed ? 'auto' : 'manual');
     if (window.autoScreensaverTick) window.autoScreensaverTick();
+    if (!same) S.guestUrl = '';
+    startGuestQr();
     if (same && S.current && S.index === wanted) { updateControls(); schedule(); report(); return; }
     await show(wanted, 1);
   }
@@ -481,6 +526,7 @@
     const wasActive = !!S.src, was = S.source;
     S.src = null; S.pages = []; S.mode = ''; S.current = null; S.source = ''; S.runKey = ''; S.board = null; S.checked = new Set();
     clearRecipeTimer();
+    stopGuestQr();
     if (S.layer) { S.layer.hidden = true; S.layer.classList.remove('cooking'); if (S.stage) S.stage.innerHTML = ''; }
     document.body.classList.remove('presenting');
     if (tellServer && wasActive && screenId()) {

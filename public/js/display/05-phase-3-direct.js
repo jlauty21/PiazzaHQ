@@ -1222,10 +1222,18 @@ async function openWidgetAdvancedPanel(id) {
     body.innerHTML = '<p class="was-hint">Loading…</p>';
     let lists = [];
     try { lists = await (await fetch('/api/todo-lists')).json(); } catch {}
+    let remote = [];
+    try {
+      const p = await (await fetch('/api/todoist/projects')).json();
+      if (Array.isArray(p)) {
+        const linked = new Set((Array.isArray(lists) ? lists : []).filter(l => l.source).map(l => l.source + '|' + l.remote_id));
+        remote = p.map(x => { const g = !!x.google || String(x.id).indexOf('g:') === 0; return { source: g ? 'google' : 'todoist', id: String(x.id), name: g ? String(x.name).replace(/^Google Tasks:\s*/, '') : String(x.name) }; }).filter(o => !linked.has(o.source + '|' + o.id));
+      }
+    } catch {}
     if (document.getElementById('widget-advanced-panel').style.display === 'none') return;
     if (String(selectedWidgetId) !== String(id)) return;
-    body.innerHTML = renderTodoAdvancedSettings(w, lists);
-    wireTodoAdvancedSettings(w);
+    body.innerHTML = renderTodoAdvancedSettings(w, lists, remote);
+    wireTodoAdvancedSettings(w, remote);
   } else if (w.type === 'shoppinglist') {
     title.textContent = 'Shopping List Settings';
     body.innerHTML = '<p class="was-hint">Loading…</p>';

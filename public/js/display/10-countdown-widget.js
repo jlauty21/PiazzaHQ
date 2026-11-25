@@ -1386,7 +1386,7 @@ function buildSparklineSVG(points, opts) {
   const tickHours = pickSparkTickHours(pxWidth, t0, t1);
   const tickY = padTop + plotH + 3;
   const labelY = tickY + 6;
-  const fmtHour = t => new Date(t).toLocaleTimeString((window.i18n && i18n.lang) || undefined, { hour: 'numeric' }).replace(' ', '');
+  const fmtHour = t => use24Hour() ? hourLabel(new Date(t)) : new Date(t).toLocaleTimeString((window.i18n && i18n.lang) || undefined, { hour: 'numeric' }).replace(' ', '');
   let ticksSvg;
   if (tickHours) {
     const stepMs = tickHours * 3600 * 1000;

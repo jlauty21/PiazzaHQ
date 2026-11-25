@@ -67,24 +67,62 @@ module.exports = function registerTravelTime({ fetchWithTimeout, app, getSetting
     _travelTimeCache.set(cacheKey, { data: result, at: Date.now() });
     return result;
   }
-  // Google's Distance Matrix API — needs the user's own key, but gives a
-  // traffic-aware duration ("in current traffic") the same way Google Maps
-  // itself would show for right now.
-  async function getGoogleDuration(origin, destination, mode, apiKey) {
-    const cacheKey = travelCacheKey(origin, destination, mode, 'google');
-    const cached = _travelTimeCache.get(cacheKey);
-    if (cached && (Date.now() - cached.at) < TRAVEL_TIME_CACHE_MS) return cached.data;
+  // Google, with the person's own key, for a traffic-aware duration ("in current traffic") the way Google Maps shows it for right now.
+  // Google's Routes API (routes.googleapis.com) is what a key made today can use: the older Distance Matrix API became a "legacy" product in March 2025 and
+  // cannot be switched on for a new Google Cloud project. So the Routes API is tried first and the old one second (keys that already had it keep working).
+  // Google's own words come back to the person instead of a flat "could not find a route": the usual cause is that the API is not switched on for the key.
+  // Override only in tests (PIAZZA_GOOGLE_ROUTES_URL / PIAZZA_GOOGLE_DISTANCEMATRIX_URL); unset everywhere real.
+  const GOOGLE_ROUTES_URL = process.env.PIAZZA_GOOGLE_ROUTES_URL || 'https://routes.googleapis.com/directions/v2:computeRoutes';
+  const GOOGLE_MATRIX_URL = process.env.PIAZZA_GOOGLE_DISTANCEMATRIX_URL || 'https://maps.googleapis.com/maps/api/distancematrix/json';
+  const googleNotOn = (api) => `Google refused the request. In the Google Cloud Console (APIs & Services > Library) switch on "${api}" for the project this API key belongs to, make sure billing is on for it and that the key is not restricted to other APIs, then try again.`;
+  async function googleRoutes(origin, destination, mode, apiKey) {
+    const travelMode = mode === 'walking' ? 'WALK' : mode === 'bicycling' ? 'BICYCLE' : 'DRIVE';
+    const body = { origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lon } } }, destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lon } } }, travelMode };
+    if (travelMode === 'DRIVE') body.routingPreference = 'TRAFFIC_AWARE';   // live traffic is only available for driving
+    const res = await fetchWithTimeout(GOOGLE_ROUTES_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': 'routes.duration,routes.staticDuration,routes.distanceMeters' },
+      body: JSON.stringify(body), timeoutMs: 10000, timeoutMessage: 'Timed out fetching a route from Google',
+    });
+    let parsed = {};
+    try { parsed = await res.json(); } catch { /* handled below */ }
+    if (!res.ok) { const e = new Error((parsed.error && parsed.error.message) || ('Google answered HTTP ' + res.status)); e.googleStatus = res.status; e.notOn = res.status === 403 || res.status === 400; throw e; }
+    const route = parsed.routes && parsed.routes[0];
+    if (!route) throw new Error('Google could not find a route between those addresses');
+    const secs = (d) => parseFloat(String(d || '').replace('s', ''));
+    const seconds = secs(route.duration) || secs(route.staticDuration);
+    if (!(seconds >= 0)) throw new Error('Google did not say how long the route takes');
+    return { durationMin: Math.round(seconds / 60), distanceMiles: Math.round((route.distanceMeters || 0) / 1609.34 * 10) / 10, trafficAware: travelMode === 'DRIVE' && !!route.duration };
+  }
+  async function googleDistanceMatrix(origin, destination, mode, apiKey) {
     const gMode = mode === 'walking' ? 'walking' : mode === 'bicycling' ? 'bicycling' : 'driving';
-    const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${origin.lat},${origin.lon}&destinations=${destination.lat},${destination.lon}` +
+    const url = `${GOOGLE_MATRIX_URL}?origins=${origin.lat},${origin.lon}&destinations=${destination.lat},${destination.lon}` +
       `&mode=${gMode}&departure_time=now&key=${encodeURIComponent(apiKey)}`;
     const res = await fetchWithTimeout(url, { timeoutMs: 10000, timeoutMessage: 'Timed out fetching a route from Google' });
     let parsed;
     try { parsed = await res.json(); }
     catch { throw new Error('Failed to parse Google response'); }
+    // A refused request has a top-level status (REQUEST_DENIED ...) and error_message; only a request that went through has rows.
+    if (parsed.status && parsed.status !== 'OK') { const e = new Error(parsed.error_message || ('Google answered ' + parsed.status)); e.notOn = parsed.status === 'REQUEST_DENIED'; throw e; }
     const el = parsed.rows && parsed.rows[0] && parsed.rows[0].elements && parsed.rows[0].elements[0];
     if (!el || el.status !== 'OK') throw new Error('Google could not find a route between those addresses');
     const seconds = (el.duration_in_traffic || el.duration).value;
-    const result = { durationMin: Math.round(seconds / 60), distanceMiles: Math.round(el.distance.value / 1609.34 * 10) / 10, trafficAware: !!el.duration_in_traffic };
+    return { durationMin: Math.round(seconds / 60), distanceMiles: Math.round(el.distance.value / 1609.34 * 10) / 10, trafficAware: !!el.duration_in_traffic };
+  }
+  async function getGoogleDuration(origin, destination, mode, apiKey) {
+    const cacheKey = travelCacheKey(origin, destination, mode, 'google');
+    const cached = _travelTimeCache.get(cacheKey);
+    if (cached && (Date.now() - cached.at) < TRAVEL_TIME_CACHE_MS) return cached.data;
+    let result;
+    try { result = await googleRoutes(origin, destination, mode, apiKey); }
+    catch (e1) {
+      if (!e1.notOn) throw e1;   // a real answer (no route, timeout): the old API would say the same
+      try { result = await googleDistanceMatrix(origin, destination, mode, apiKey); }
+      catch (e2) {
+        if (!e2.notOn) throw e2;
+        throw new Error(googleNotOn('Routes API') + ' Google said: ' + String(e1.message || e2.message).slice(0, 220));
+      }
+    }
     _travelTimeCache.set(cacheKey, { data: result, at: Date.now() });
     return result;
   }

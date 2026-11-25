@@ -129,6 +129,11 @@ function drawWidgetSettingsPanel_Wire_minical(_c) {
         w.calWeatherStyle = e.target.value;
       });
     }
+    if ($('cal-weather-unit-select')) {
+      $('cal-weather-unit-select').addEventListener('change', (e) => {
+        w.wxUnit = e.target.value || undefined;   // '' = follow Settings -> Weather, the same field the Weather widgets use
+      });
+    }
     if ($('cal-weather-position-select')) {
       $('cal-weather-position-select').addEventListener('change', (e) => {
         w.calWeatherPosition = e.target.value;

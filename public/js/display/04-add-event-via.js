@@ -865,13 +865,14 @@ function renderMiniCalGrid(widget) {
   const weatherIconSizeExpr = `calc(${weatherIconSizePx}px * var(--ui-scale,1))`;
   const weatherByDate = {};
   if (showWeather) {
+    const wxUnit = effectiveWxUnit(widget);   // this widget's own unit if set, else Settings -> Weather: the same unit the Weather widgets show
     const wx = weatherForWidget(widget);
     const daily = wx && wx.daily;
     if (daily && Array.isArray(daily.time)) {
       daily.time.forEach((t, idx) => {
         const code = daily.weather_code ? daily.weather_code[idx] : undefined;
         if (code === undefined) return;
-        weatherByDate[t] = { code, hi: Math.round(daily.temperature_2m_max[idx]), lo: Math.round(daily.temperature_2m_min[idx]) };
+        weatherByDate[t] = { code, hi: formatTemp(daily.temperature_2m_max[idx], wxUnit), lo: formatTemp(daily.temperature_2m_min[idx], wxUnit) };   // already with the degree sign
       });
     }
   }
@@ -880,8 +881,8 @@ function renderMiniCalGrid(widget) {
     const w = weatherByDate[ds];
     if (!w) return '';
     const title = ` title="${escapeHtmlD(WMO_DESC[w.code]||'')}"`;
-    if (weatherStyle === 'badge') return `<span class="mc-wx-chip"${title}>${weatherIconSpan(w.code, 'mc-wx-icon', weatherIconSizeExpr)}<span>${w.hi}°</span></span>`;
-    if (weatherStyle === 'row') return `<span class="mc-wx-row"${title}>${weatherIconSpan(w.code, 'mc-wx-icon', weatherIconSizeExpr)}<span class="mc-wx-temps"><b>${w.hi}°</b>/${w.lo}°</span></span>`;
+    if (weatherStyle === 'badge') return `<span class="mc-wx-chip"${title}>${weatherIconSpan(w.code, 'mc-wx-icon', weatherIconSizeExpr)}<span>${w.hi}</span></span>`;
+    if (weatherStyle === 'row') return `<span class="mc-wx-row"${title}>${weatherIconSpan(w.code, 'mc-wx-icon', weatherIconSizeExpr)}<span class="mc-wx-temps"><b>${w.hi}</b>/${w.lo}</span></span>`;
     return weatherIconSpan(w.code, 'mc-wx-icon-solo', weatherIconSizeExpr); // 'icon'
   };
 
@@ -1237,14 +1238,14 @@ function renderMiniCalStrip(widget) {
 // is selected. Keeping this shared means List/Cards/Compact behave identically
 // for both widgets — same field visibility rules, same data, just different markup.
 function buildEventRow(e, opts) {
-  const { layoutMode, showTime, showSource, showNotes, showLocation, todayStr: today, dateBadge, dateFormat, ampmCaseOverride, widget } = opts;
+  const { layoutMode, showTime, showEnd, showSource, showNotes, showLocation, todayStr: today, dateBadge, dateFormat, ampmCaseOverride, widget } = opts;
   const feedLabel = (showSource && e.feed_name)
     ? `<span class="ev-source">${escapeHtmlD(e.feed_name)}</span>` : '';
   const isMultiDay = e.end_date && e.end_date > e.date;
   const timeLabel = showTime ? (
     isMultiDay
       ? (dateBadge ? 'All day' : `through ${monthDayLabel(new Date(e.end_date+'T00:00:00'), dateFormat || globalDateFormat())}`)
-      : (e.start_time ? `${fmtTime(e.start_time, ampmCaseOverride)}${e.end_time?' – '+fmtTime(e.end_time, ampmCaseOverride):''}` : 'All day')
+      : (e.start_time ? `${fmtTime(e.start_time, ampmCaseOverride)}${(e.end_time && showEnd !== false)?' – '+fmtTime(e.end_time, ampmCaseOverride):''}` : 'All day')
   ) : '';
   const notesLabel = (showNotes && e.notes) ? `<div class="ev-notes">${escapeHtmlD(e.notes)}</div>` : '';
   const locLabel = widgetShowsLocation(e, widget, showLocation !== false)
@@ -1281,7 +1282,7 @@ function buildEventRow(e, opts) {
     <div class="ev-bar" style="background:${eventPillColor(e, widget)}"></div>
     <div class="ev-body">
       <div class="ev-title">${escapeHtmlD(e.title)}</div>
-      ${(feedLabel || timeLabel) ? `<div class="ev-time">${feedLabel}${timeLabel}</div>` : ''}
+      ${(feedLabel || timeLabel) ? `<div class="ev-time">${feedLabel}${(feedLabel && timeLabel) ? ' · ' : ''}${timeLabel}</div>` : ''}
       ${locLabel}
       ${notesLabel}
     </div>
@@ -1340,6 +1341,7 @@ function renderAgenda(widget) {
   const fontPx = (widget && widget.agFontPx) || 14;
   const showSource = !widget || widget.agShowSource !== false;
   const showTime = !widget || widget.agShowTime !== false;
+  const showEnd = !widget || widget.agShowEnd !== false; // end time next to the start time (default on)
   const showNotes = !!(widget && widget.agShowNotes);
   const showLocation = !widget || widget.agShowLocation !== false; // default ON
   const layoutMode = (widget && widget.agLayout) || 'list'; // 'list'|'cards'|'compact'
@@ -1403,7 +1405,7 @@ function renderAgenda(widget) {
         <span class="ag2-reminder-name">${escapeHtmlD(r.name)}</span>
       </div>`).join('');
     const rows = groups[d].map(e => buildEventRow(e, {
-      layoutMode, showTime, showSource, showNotes, showLocation, todayStr: today, dateBadge: false, dateFormat,
+      layoutMode, showTime, showEnd, showSource, showNotes, showLocation, todayStr: today, dateBadge: false, dateFormat,
       ampmCaseOverride: widget && widget.agAmpmCase, widget,
     })).join('');
     return `<div class="ag2-group">
@@ -1440,6 +1442,7 @@ function renderUpcoming(widget) {
   const fontPx = (widget && widget.upFontPx) || 14;
   const showSource = !widget || widget.upShowSource !== false;
   const showTime = !widget || widget.upShowTime !== false;
+  const showEnd = !widget || widget.upShowEnd !== false; // end time next to the start time (default on)
   const showNotes = !!(widget && widget.upShowNotes);
   const showLocation = !widget || widget.upShowLocation !== false; // default ON
   const layoutMode = (widget && widget.upLayout) || 'list'; // 'list'|'cards'|'compact'
@@ -1451,7 +1454,7 @@ function renderUpcoming(widget) {
   const future = filtered.filter(e=>e.date>today).slice(0,8);
   if(!future.length) return `<div class="w-upcoming"><div class="no-data">No upcoming events</div></div>`;
   const items = future.map(e => buildEventRow(e, {
-    layoutMode, showTime, showSource, showNotes, showLocation, todayStr: today, dateBadge: true, dateFormat,
+    layoutMode, showTime, showEnd, showSource, showNotes, showLocation, todayStr: today, dateBadge: true, dateFormat,
     ampmCaseOverride: widget && widget.upAmpmCase, widget,
   })).join('');
   return `<div class="w-upcoming w-upcoming-${layoutMode}" style="--up-font:calc(${fontPx}px * var(--ui-scale,1))">${items}</div>`;
@@ -1462,6 +1465,7 @@ function renderToday(widget) {
   const fontPx = (widget && widget.tdFontPx) || 15;
   const showSource = !widget || widget.tdShowSource !== false;
   const showTime = !widget || widget.tdShowTime !== false;
+  const showEnd = !widget || widget.tdShowEnd !== false; // end time next to the start time (default on)
   const showNotes = !!(widget && widget.tdShowNotes);
   const showLocation = !widget || widget.tdShowLocation !== false; // default ON
   const layoutMode = (widget && widget.tdLayout) || 'list'; // 'list'|'cards'|'compact'
@@ -1472,7 +1476,7 @@ function renderToday(widget) {
   const evs = filtered.filter(e => e.date <= today && (e.end_date || e.date) >= today);
   if(!evs.length) return `<div class="w-today"><div class="td-label">Today</div><div class="no-data">Nothing scheduled</div></div>`;
   const items = evs.map(e => buildEventRow(e, {
-    layoutMode, showTime, showSource, showNotes, showLocation, todayStr: today, dateBadge: false, dateFormat,
+    layoutMode, showTime, showEnd, showSource, showNotes, showLocation, todayStr: today, dateBadge: false, dateFormat,
     ampmCaseOverride: widget && widget.tdAmpmCase, widget,
   })).join('');
   const ongoingHtml = (widget && widget.tdShowOngoing) ? buildOngoingStripHtml(filtered, today, 2, widget) : '';

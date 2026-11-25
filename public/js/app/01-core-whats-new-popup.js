@@ -30,6 +30,12 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.94.3': [
+    'New: guests add photos by scanning a QR code on the screen (Photos → Guest photo upload). You choose its look and colors.',
+    'New (experimental): sync a Google Photos album and show it on a screen with one tap.',
+    'New: calendar widgets can hide end times.',
+    'Fixed: the screensaver ending on screen switches, 24-hour hourly weather, calendar temperature units, the To-Do list picker, and Travel Time with a Google key.',
+  ],
   '1.94.2': [
     'Fixed: the on-screen keyboard now works in the meal planner and when adding a message to the message board.',
   ],

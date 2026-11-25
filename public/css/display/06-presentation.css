@@ -92,3 +92,27 @@ body.presenting #floating-switcher { display:none !important; }
 #presentation .rc-view.on { background:#4A90D9; }
 #presentation .rc-board[data-layout="narrow"] .rc-view[data-v="both"] { display:none; }
 #presentation .rc-bar .rc-close { background:rgba(220,70,70,0.8); }
+
+/* Guest photo QR overlay (see public/js/display/13a-presentation.js, src/guest-upload.js). Three looks (card, basic = the code alone, poster = heading above the code), a corner, a size, an
+   opacity and three colors, all the owner's choice: --pg-bg is the panel (and the light part of the code), --pg-text the words; the code's own color is drawn into the code. Clear of the centered controls. */
+#presentation .pres-guest { position:absolute; left:2.5vmin; bottom:2.5vmin; transform:scale(var(--pg-s,1)); transform-origin:left bottom; z-index:3; display:grid; grid-template-columns:auto 1fr; grid-template-areas:"qr title" "qr sub";
+  align-content:center; align-items:center; column-gap:1.6vmin; row-gap:.4vmin; padding:1.4vmin 2.4vmin 1.4vmin 1.4vmin; max-width:min(70vw,64vmin);
+  border-radius:2vmin; background:var(--pg-bg,#fff); color:var(--pg-text,#141824); box-shadow:0 .6vmin 3vmin rgba(0,0,0,.45); font:600 max(13px,2vmin)/1.25 system-ui,-apple-system,Segoe UI,sans-serif; }
+#presentation .pres-guest[hidden] { display:none; }
+/* the owner's choice of corner (Photos tab -> Guest photo upload): the card grows and shrinks from the corner it sits in, so it never leaves the screen */
+#presentation .pres-guest.pg-br { left:auto; right:2.5vmin; transform-origin:right bottom; }
+#presentation .pres-guest.pg-tl { bottom:auto; top:2.5vmin; transform-origin:left top; }
+#presentation .pres-guest.pg-tr { left:auto; bottom:auto; right:2.5vmin; top:2.5vmin; transform-origin:right top; }
+#presentation .pres-guest .pg-qr { grid-area:qr; width:max(104px,16vmin); height:max(104px,16vmin); overflow:hidden; }
+#presentation .pres-guest .pg-qr img, #presentation .pres-guest .pg-qr canvas { display:block; width:100% !important; height:100% !important; }
+#presentation .pres-guest .pg-qr.pg-link { font-size:max(9px,1.3vmin); word-break:break-all; overflow:auto; }
+#presentation .pres-guest .pg-title { grid-area:title; align-self:end; min-width:0; font-size:max(15px,2.6vmin); font-weight:700; overflow-wrap:anywhere; }
+#presentation .pres-guest .pg-sub { grid-area:sub; align-self:start; min-width:0; font-weight:500; opacity:.75; }
+/* basic: the code alone on its panel */
+#presentation .pres-guest.pg-style-basic { display:block; padding:1.4vmin; }
+#presentation .pres-guest.pg-style-basic .pg-title, #presentation .pres-guest.pg-style-basic .pg-sub { display:none; }
+/* poster: a bigger, taller panel with the heading above the code and the hint below it */
+#presentation .pres-guest.pg-style-poster { grid-template-columns:1fr; grid-template-areas:"title" "qr" "sub"; justify-items:center; text-align:center; row-gap:1.2vmin; padding:2.4vmin 3vmin 2.2vmin; border-radius:2.6vmin; max-width:none; }
+#presentation .pres-guest.pg-style-poster .pg-qr { width:max(150px,22vmin); height:max(150px,22vmin); }
+#presentation .pres-guest.pg-style-poster .pg-title { align-self:auto; font-size:max(18px,3.2vmin); padding:0 2.4vmin; }
+#presentation .pres-guest.pg-style-poster .pg-sub { align-self:auto; }

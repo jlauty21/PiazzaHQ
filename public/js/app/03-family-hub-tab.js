@@ -970,6 +970,113 @@ async function renderPhotos() {
       + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Choose photos from your Google Photos library and copy them here.</p>' + body + '</div>';
   }
 
+  // Google Photos shared-album card (EXPERIMENTAL) — paste an album's share link once; the host re-reads it on a timer and copies new photos in (src/google-album.js).
+  let ga = null;
+  try { ga = await apiFetch('/api/google-album'); } catch (e) { ga = null; }
+  let gaCard = '';
+  let gaScreens = [];
+  if (ga && !ga.error && ga.connected) { try { const sc = await apiFetch('/api/screens'); gaScreens = (Array.isArray(sc) ? sc : []).filter((x) => x.online && !String(x.device_id).startsWith('preview_')).map((x) => ({ ...x, name: x.name || x.assigned_display_name || 'This screen' })); /* a screen nobody has named yet is still a screen */ } catch (e) { gaScreens = []; } }
+  if (ga && !ga.error) {
+    const gx = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const accBtn = 'background:var(--accent);color:#fff;border-color:var(--accent)';
+    let gabody;
+    if (!ga.connected) {
+      gabody = '<input class="form-input" id="ga-url" placeholder="https://photos.app.goo.gl/…" style="margin:0 0 8px">'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="ga-save" style="' + accBtn + '">Connect</button></div>'
+        + '<div id="ga-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
+    } else {
+      const last = ga.last_sync ? new Date(ga.last_sync) : null;
+      const lastTxt = last && !isNaN(last) ? last.toLocaleString((window.i18n && i18n.lang) || undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never';
+      gabody = '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">' + (ga.title ? '<b>' + gx(ga.title) + '</b> · ' : '') + ga.count + ' photo' + (ga.count === 1 ? '' : 's') + ' copied · last checked ' + lastTxt + (ga.syncing ? ' · <span style="color:var(--accent)">checking now…</span>' : '') + '</div>'
+        + (ga.last_error ? '<div style="font-size:12px;color:#c0392b;margin-bottom:8px">' + gx(ga.last_error) + '</div>' : '')
+        + (ga.more_pages ? '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">This album is big: only the first part of it is read.</div>' : '')
+        + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="ga-approve"' + (ga.approve ? ' checked' : '') + ' style="margin-top:3px"><span>I look at new photos first (they stay out of the slideshow until I add them)</span></label>'
+        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">▶ Show this album on a screen</div>'
+        + (gaScreens.length
+          ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><select class="form-input" id="ga-screen" style="width:auto;margin:0">' + gaScreens.map((x) => '<option value="' + gx(x.device_id) + '">' + gx(x.name) + '</option>').join('') + '</select>'
+            + '<select class="form-input" id="ga-secs" style="width:auto;margin:0" title="Seconds each photo stays up">' + [5, 10, 15, 30, 60].map((n) => '<option value="' + n + '"' + (Number(ga.seconds) === n ? ' selected' : '') + '>' + `${n} sec per photo` + '</option>').join('') + '</select>'
+            + '<button class="btn-mini" id="ga-start" style="' + accBtn + '">▶ Start</button><button class="btn-mini" id="ga-stop">■ Stop</button></div>'
+            + '<div style="font-size:12px;color:var(--muted);margin-top:6px">Shows every photo in the album, plus photos guests added with the QR code once you have approved them. If guest upload is on, the QR code appears on that screen too.</div><div style="font-size:12px;color:var(--muted);margin-top:4px">It also appears under Presentations as a playlist.</div>'
+          : '<div style="font-size:12px;color:var(--muted)">No screen is online right now. When one is, you can start the album on it here.</div>')
+        + '</div>'
+        + (ga.waiting ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><span style="font-size:13px;font-weight:600">' + ga.waiting + ' photo' + (ga.waiting === 1 ? '' : 's') + ' waiting for you</span><button class="btn-mini" id="ga-approve-all" style="' + accBtn + '">Add all to the slideshow</button></div>' : '')
+        + '<input class="form-input" id="ga-url" value="' + gx(ga.url) + '" style="margin:8px 0;font-size:12px">'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="ga-save">Update link</button><button class="btn-mini" id="ga-sync">Check now</button><button class="btn-mini" id="ga-off" style="color:#c0392b">Disconnect</button></div>'
+        + '<div id="ga-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
+    }
+    gaCard = '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px" id="ga-card">'
+      + '<div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">🖼️ Google Photos shared album <span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:99px;padding:1px 7px;color:var(--muted)">Experimental</span> '
+      + infoBtn('In Google Photos open the album, tap <b>Share</b>, then <b>Create link</b>, and paste that link here once. Photos added to the album (by you or by guests) are copied into this library by themselves, about every 10 minutes, and a photo taken out of the album is removed here too. To let guests add photos, turn on <b>Collaborate</b> for the album in Google Photos, then choose <b>My Google Photos album</b> under Guest photo upload below so the QR code on the screen opens it. This reads the album\'s public web page, not Google\'s official API, so it could stop working if Google changes that page. When that happens nothing is deleted and this card says so.')
+      + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Keep a Google Photos album and the slideshow in step, with nothing to tap after setup.</p>' + gabody + '</div>';
+  }
+
+  // Guest photo upload card — a QR code on the screen during a presentation; guests add photos from their own phone (src/guest-upload.js). Off until turned on.
+  let guest = null;
+  try { guest = await apiFetch('/api/guest-upload'); } catch (e) { guest = null; }
+  let guestCard = '';
+  if (guest && !guest.host_only) {
+    const gesc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const cbRow = (id, on, text) => '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="margin-top:3px"><span>' + text + '</span></label>';
+    const untilTxt = guest.until ? new Date(guest.until).toLocaleString((window.i18n && i18n.lang) || undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    let gbody = cbRow('gu-on', guest.enabled, 'Let guests add photos');
+    if (guest.enabled) {
+      const state = !guest.open ? '<span style="color:#c0392b">Closed: the time you set ran out. Pick how long to keep it open to open it again.</span>'
+        : (guest.until ? 'Open until ' + gesc(untilTxt) + '.' : 'Open until you turn it off.');
+      const hrsOpt = (v, label) => '<option value="' + v + '">' + label + '</option>';
+      gbody += '<div style="font-size:12px;color:var(--muted);margin:2px 0 10px">' + state + '</div>'
+        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label for="gu-hours" style="font-size:13px">Keep it open for</label>'
+        + '<select class="form-input" id="gu-hours" style="width:auto;margin:0">' + hrsOpt(2, '2 hours') + hrsOpt(8, '8 hours') + hrsOpt(24, '1 day') + hrsOpt(72, '3 days') + hrsOpt(0, 'Until I turn it off') + '</select>'
+        + '<button class="btn-mini" id="gu-hours-go">Start from now</button></div>'
+        + cbRow('gu-qr', guest.qr, 'Show the QR code on the screen while a presentation is running')
+        + (guest.qr ? (function () {
+          const lk = Object.assign({ style: 'card', size: 100, corner: 'bl', opacity: 100, bg: '#ffffff', fg: '#000000', text: '#141824', title: '' }, guest.look || {});
+          const copt = (v, label) => '<option value="' + v + '"' + (lk.corner === v ? ' selected' : '') + '>' + label + '</option>';
+          const chip = (v, label) => '<button type="button" class="btn-mini gu-style" data-style="' + v + '" style="' + (lk.style === v ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : '') + '">' + label + '</button>';
+          const PRESETS = [['Classic', '#ffffff', '#000000', '#141824'], ['Cream', '#f6efe0', '#2b2118', '#2b2118'], ['Ocean', '#e6f1ff', '#0b2a4a', '#0b2a4a'], ['Forest', '#e8f3e8', '#123d1f', '#123d1f'], ['Rose', '#fde8ee', '#5a1030', '#5a1030'], ['Night', '#141824', '#ffffff', '#ffffff']];
+          const sw = PRESETS.map((p) => '<button type="button" class="gu-preset" data-bg="' + p[1] + '" data-fg="' + p[2] + '" data-text="' + p[3] + '" title="' + p[0] + '" aria-label="' + p[0] + '" style="width:28px;height:28px;border-radius:50%;border:2px solid var(--border);padding:0;cursor:pointer;background:linear-gradient(135deg,' + p[1] + ' 50%,' + p[2] + ' 50%)"></button>').join('');
+          const col = (id, label, v) => '<label for="' + id + '" style="font-size:13px">' + label + '</label><input type="color" id="' + id + '" value="' + gesc(v) + '" style="width:44px;height:30px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer">';
+          return '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0 10px"><div style="font-weight:600;font-size:13px;margin-bottom:8px">How the QR code looks on the screen</div>'
+            + '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div id="gu-look-prev" style="position:relative;width:132px;height:75px;background:#2a2f3a;border-radius:6px;flex:none;overflow:hidden"><div id="gu-look-card" style="position:absolute;border-radius:3px;display:flex;align-items:center;justify-content:center"></div></div>'
+            + '<div style="flex:1;min-width:210px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + chip('card', 'Card') + chip('basic', 'Code only') + chip('poster', 'Poster') + '</div>'
+            + '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13px">'
+            + '<label for="gu-size">Size</label><input type="range" id="gu-size" min="50" max="250" step="10" value="' + lk.size + '"><span id="gu-size-v" style="min-width:3.2em;text-align:right">' + lk.size + '%</span>'
+            + '<label for="gu-opacity">Opacity</label><input type="range" id="gu-opacity" min="40" max="100" step="5" value="' + lk.opacity + '"><span id="gu-opacity-v" style="min-width:3.2em;text-align:right">' + lk.opacity + '%</span>'
+            + '<label for="gu-corner">Placement</label><select class="form-input" id="gu-corner" style="margin:0;grid-column:2 / span 2">' + copt('bl', 'Bottom left') + copt('br', 'Bottom right') + copt('tl', 'Top left') + copt('tr', 'Top right') + '</select>'
+            + '</div></div></div>'
+            + '<div style="margin-top:12px;font-weight:600;font-size:13px">Colors</div>'
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">' + sw + '</div>'
+            + '<div style="display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center">' + col('gu-bg', 'Panel', lk.bg) + col('gu-fg', 'Code', lk.fg) + col('gu-text', 'Text', lk.text) + '</div>'
+            + '<div id="gu-contrast" style="font-size:12px;margin-top:6px;min-height:16px"></div>'
+            + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><label for="gu-title" style="font-size:13px">Heading</label><input class="form-input" id="gu-title" maxlength="40" placeholder="Add your photos" value="' + gesc(lk.title) + '" style="margin:0;flex:1;min-width:160px"></div>'
+            + '<div style="font-size:12px;color:var(--muted);margin-top:6px">A very faint or very small code is hard for a phone to read. Check it from where your guests will stand.</div></div>';
+        })() : '')
+        + (guest.target === 'album' ? '' : cbRow('gu-approve', guest.approve, 'I look at new photos first (they stay out of the slideshow until I add them)'));   // with the album QR, new photos come through the album card's own switch
+      if (guest.album_available) {
+        gbody += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 4px"><label for="gu-target" style="font-size:13px">The QR code opens</label>'
+          + '<select class="form-input" id="gu-target" style="width:auto;margin:0"><option value="pi">A page on this device</option><option value="album">My Google Photos album</option></select></div>'
+          + (guest.target === 'album' ? '<div style="font-size:12px;color:var(--muted);margin:0 0 6px">Guests join the album in Google Photos and add photos there; they show up here within about 10 minutes. Turn on <b>Collaborate</b> for the album in Google Photos so they can add.</div>' : '');
+      }
+      if (guest.url) {
+        gbody += '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><div id="gu-qrbox" style="width:110px;height:110px;background:#fff;padding:5px;border-radius:8px;flex:none"></div>'
+          + '<div style="flex:1;min-width:180px"><input class="form-input" id="gu-url" readonly value="' + gesc(guest.url) + '" style="margin:0 0 8px;font-size:12px">'
+          + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="gu-copy">Copy link</button>' + (guest.target === 'album' ? '' : '<button class="btn-mini" id="gu-new" style="color:#c0392b">Make a new link</button>') + '</div></div></div>';
+      } else {
+        gbody += '<p style="font-size:12px;color:#c0392b;margin:8px 0">This screen could not find its home-network address, so there is no link to show. Set one under Settings.</p>';
+      }
+      if (guest.waiting) {
+        gbody += '<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px"><div style="font-weight:600;font-size:13px;margin-bottom:8px">' + guest.waiting + ' photo' + (guest.waiting === 1 ? '' : 's') + ' waiting for you</div>'
+          + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + (guest.waiting_photos || []).map((p) => '<img src="' + gesc(p.url) + '" alt="" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">').join('') + '</div>'
+          + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="gu-approve-all" style="background:var(--accent);color:#fff;border-color:var(--accent)">Add all to the slideshow</button><button class="btn-mini" id="gu-discard-all" style="color:#c0392b">Remove them all</button></div></div>';
+      } else if (guest.total) {
+        gbody += '<div style="font-size:12px;color:var(--muted);margin-top:8px">' + guest.total + ' guest photo' + (guest.total === 1 ? '' : 's') + ' so far. Nothing is waiting.</div>';
+      }
+    }
+    guestCard = '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px" id="guest-card">'
+      + '<div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">📱 Guest photo upload '
+      + infoBtn('Show a QR code on the screen while a presentation runs. Guests scan it with their phone camera and add photos, with no app and no sign-in. It only works on your home Wi-Fi (a guest Wi-Fi that is kept separate cannot reach it), it only adds photos, and the link stops working when you make a new one or the time you set runs out. Photos wait for your OK unless you turn that off, and they are tagged <b>guest</b>.')
+      + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 6px">Let people at a party, class or meeting add photos from their own phone.</p>' + gbody + '</div>';
+  }
+
   let photoGrid = '';
   if (photos.length === 0) {
     photoGrid = `<div class="empty-state"><div class="emoji">🖼️</div><p>No photos yet.<br>Upload one below.</p></div>`;
@@ -1010,6 +1117,8 @@ async function renderPhotos() {
     <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">Upload your photos here. Tap the 🏷️ on a photo to tag it (e.g. "kids", "vacation") — then in the <b>Devices</b> tab, point any screen's screensaver at a tag so it shows just that subset. To choose <b>which</b> photos show in a placed widget, add a Photo widget in the <b>Layout</b> tab instead.</p>
     ${albumCard}
     ${gpCard}
+    ${gaCard}
+    ${guestCard}
     ${photoGrid}
 
     <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif">
@@ -1070,6 +1179,139 @@ async function renderPhotos() {
       const r = await apiFetch('/api/photo-album', { method: 'DELETE' });
       showToast(r && r.removed != null ? `Removed ${r.removed} imported photo${r.removed === 1 ? '' : 's'}` : 'Album disconnected');
       renderPhotos();
+    });
+  }
+
+  // Google Photos shared-album card
+  if ($('ga-card')) {
+    const gaStatus = (h) => { if ($('ga-status')) $('ga-status').innerHTML = h; };
+    const gaErr = (t) => '<span style="color:#c0392b">' + String(t || '').replace(/</g, '&lt;') + '</span>';
+    if ($('ga-save')) $('ga-save').addEventListener('click', async () => {
+      const url = $('ga-url').value.trim();
+      if (!url) { gaStatus(gaErr('Paste the album link from Google Photos.')); return; }
+      $('ga-save').disabled = true; gaStatus('Connecting…');
+      const r = await apiFetch('/api/google-album', { method: 'PUT', body: JSON.stringify({ url }) });
+      if (r && r.error) { gaStatus(gaErr(r.error)); $('ga-save').disabled = false; return; }
+      showToast('Album connected ✓ copying the photos now');
+      // the first copy starts at once: look again every few seconds until it has finished (or gone wrong), then show the result
+      let tries = 0;
+      const tick = async () => {
+        if (!$('ga-card') || tries++ > 25) return;
+        let s = null; try { s = await apiFetch('/api/google-album'); } catch (e) { s = null; }
+        if (s && !s.syncing && (s.last_sync || s.last_error)) { renderPhotos(); return; }
+        setTimeout(tick, 2500);
+      };
+      setTimeout(tick, 2000);
+    });
+    if ($('ga-sync')) $('ga-sync').addEventListener('click', async () => {
+      $('ga-sync').disabled = true; gaStatus('Checking the album…');
+      const r = await apiFetch('/api/google-album/sync', { method: 'POST', body: '{}' });
+      if (r && r.error) showToast(r.error); else showToast(r && (r.added || r.removed) ? 'Album checked: ' + (r.added || 0) + ' added, ' + (r.removed || 0) + ' removed' : 'Album checked: nothing new');
+      renderPhotos();
+    });
+    if ($('ga-start')) {
+      $('ga-secs').addEventListener('change', () => apiFetch('/api/google-album', { method: 'PUT', body: JSON.stringify({ seconds: Number($('ga-secs').value) }) }));
+      $('ga-start').addEventListener('click', async () => {
+        const id = $('ga-screen').value, name = $('ga-screen').selectedOptions[0] ? $('ga-screen').selectedOptions[0].textContent : 'the screen';
+        $('ga-start').disabled = true; gaStatus('Starting…');
+        const secs = await apiFetch('/api/google-album', { method: 'PUT', body: JSON.stringify({ seconds: Number($('ga-secs').value) }) }).catch((e) => ({ error: e && e.message }));
+        const pl = secs && secs.error ? secs : await apiFetch('/api/google-album/playlist', { method: 'POST', body: '{}' }).catch((e) => ({ error: e && e.message }));
+        if (!pl || pl.error) { gaStatus(gaErr((pl && pl.error) || 'Could not start.')); $('ga-start').disabled = false; return; }
+        const r = await apiFetch('/api/screens/' + encodeURIComponent(id) + '/presentation', { method: 'POST', body: JSON.stringify({ action: 'start', kind: 'playlist', id: pl.playlist_id, mode: 'auto' }) }).catch((e) => ({ error: e && e.message }));
+        $('ga-start').disabled = false;
+        if (!r || r.error) { gaStatus(gaErr((r && r.error) || 'Could not start.')); return; }
+        gaStatus(`Showing the album on ${String(name).replace(/</g, '&lt;')} ✓`);
+        showToast(`Album started on ${name} ✓`);
+      });
+      $('ga-stop').addEventListener('click', async () => {
+        const id = $('ga-screen').value;
+        const r = await apiFetch('/api/screens/' + encodeURIComponent(id) + '/presentation', { method: 'POST', body: JSON.stringify({ action: 'stop' }) }).catch((e) => ({ error: e && e.message }));
+        if (r && r.error) gaStatus(gaErr(r.error)); else { gaStatus('Stopped ✓'); showToast('Presentation stopped'); }
+      });
+    }
+    if ($('ga-approve')) $('ga-approve').addEventListener('change', async () => { await apiFetch('/api/google-album', { method: 'PUT', body: JSON.stringify({ approve: $('ga-approve').checked }) }); renderPhotos(); });
+    if ($('ga-approve-all')) $('ga-approve-all').addEventListener('click', async () => {
+      const r = await apiFetch('/api/google-album/approve', { method: 'POST', body: '{}' });
+      showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
+    });
+    if ($('ga-off')) $('ga-off').addEventListener('click', async () => {
+      if (!confirm('Disconnect this album? The photos copied from it are removed from this library. Your own uploads and the album in Google Photos are not touched.')) return;
+      const r = await apiFetch('/api/google-album', { method: 'DELETE' });
+      showToast(r && r.removed != null ? 'Album disconnected. Removed ' + r.removed + ' copied photo' + (r.removed === 1 ? '' : 's') : 'Album disconnected'); renderPhotos();
+    });
+  }
+
+  // Guest photo upload card
+  if ($('guest-card')) {
+    const guPut = async (body, msg) => {
+      const r = await apiFetch('/api/guest-upload', { method: 'PUT', body: JSON.stringify(body) });
+      if (r && r.error) { showToast(r.error); } else if (msg) showToast(msg);
+      renderPhotos();
+    };
+    $('gu-on').addEventListener('change', () => guPut($('gu-on').checked ? { enabled: true, hours: $('gu-hours') ? Number($('gu-hours').value) : 24 } : { enabled: false }, $('gu-on').checked ? 'Guests can add photos now ✓' : 'Guest upload is off'));
+    if ($('gu-hours')) {
+      $('gu-hours').value = '24';
+      $('gu-hours-go').addEventListener('click', () => guPut({ enabled: true, hours: Number($('gu-hours').value) }, 'Guest upload is open ✓'));
+    }
+    if ($('gu-qr')) $('gu-qr').addEventListener('change', () => guPut({ qr: $('gu-qr').checked }));
+    if ($('gu-size')) {
+      // the little screen shows what you are choosing while you drag; the choice is saved when you let go
+      const lk = Object.assign({ style: 'card', corner: 'bl', bg: '#ffffff', fg: '#000000', text: '#141824' }, guest.look || {});
+      const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+      const ratio = (a2, b2) => { const x = lum(a2), y = lum(b2); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const drawLook = () => {
+        const card = $('gu-look-card'); if (!card) return;
+        const sz = Number($('gu-size').value) / 100, c = $('gu-corner').value, pad = 5, bg = $('gu-bg').value, fg = $('gu-fg').value, tx = $('gu-text').value;
+        const tile = (n) => '<div style="width:' + Math.round(n * sz) + 'px;height:' + Math.round(n * sz) + 'px;flex:none;background:repeating-conic-gradient(' + fg + ' 0 25%,' + bg + ' 0 50%) 0 0/' + Math.max(2, Math.round(n * sz / 6)) + 'px ' + Math.max(2, Math.round(n * sz / 6)) + 'px"></div>';
+        const bar = (w2) => '<div style="width:' + Math.round(w2 * sz) + 'px;height:' + Math.max(2, Math.round(3 * sz)) + 'px;border-radius:2px;background:' + tx + ';opacity:.8"></div>';
+        card.style.background = bg; card.style.padding = Math.max(2, Math.round(3 * sz)) + 'px'; card.style.gap = Math.max(1, Math.round(2 * sz)) + 'px';
+        if (lk.style === 'poster') { card.style.flexDirection = 'column'; card.innerHTML = bar(18) + tile(18) + bar(11); }
+        else if (lk.style === 'basic') { card.style.flexDirection = 'row'; card.innerHTML = tile(17); }
+        else { card.style.flexDirection = 'row'; card.innerHTML = tile(15) + '<div style="display:flex;flex-direction:column;gap:' + Math.max(1, Math.round(2 * sz)) + 'px">' + bar(15) + bar(10) + '</div>'; }
+        card.style.opacity = String(Number($('gu-opacity').value) / 100);
+        card.style.left = /l$/.test(c) ? pad + 'px' : 'auto'; card.style.right = /r$/.test(c) ? pad + 'px' : 'auto';
+        card.style.top = /^t/.test(c) ? pad + 'px' : 'auto'; card.style.bottom = /^b/.test(c) ? pad + 'px' : 'auto';
+        $('gu-size-v').textContent = $('gu-size').value + '%'; $('gu-opacity-v').textContent = $('gu-opacity').value + '%';
+        const r = ratio(bg, fg), note = $('gu-contrast');
+        if (note) {
+          if (r < 4) { note.style.color = '#c0392b'; note.textContent = 'These two colors are too close: a phone could not read the code.'; }
+          else if (lum(fg) > lum(bg)) { note.style.color = 'var(--muted)'; note.textContent = 'A light code on a dark panel: most phones read it, a few older ones do not.'; }
+          else { note.style.color = 'var(--muted)'; note.textContent = ''; }
+        }
+        document.querySelectorAll('.gu-style').forEach((b2) => { const on = b2.dataset.style === lk.style; b2.style.background = on ? 'var(--accent)' : ''; b2.style.color = on ? '#fff' : ''; b2.style.borderColor = on ? 'var(--accent)' : ''; });
+      };
+      drawLook();
+      const save = (body) => apiFetch('/api/guest-upload', { method: 'PUT', body: JSON.stringify(body) }).then((r) => { if (r && r.error) { showToast(r.error); renderPhotos(); } else showToast('Saved ✓ (the screen picks it up within 30 seconds)'); });
+      $('gu-size').addEventListener('input', drawLook); $('gu-opacity').addEventListener('input', drawLook);
+      $('gu-corner').addEventListener('change', drawLook);
+      ['gu-bg', 'gu-fg', 'gu-text'].forEach((id) => $(id).addEventListener('input', drawLook));
+      $('gu-size').addEventListener('change', () => save({ size: Number($('gu-size').value) }));
+      $('gu-opacity').addEventListener('change', () => save({ opacity: Number($('gu-opacity').value) }));
+      $('gu-corner').addEventListener('change', () => save({ corner: $('gu-corner').value }));
+      document.querySelectorAll('.gu-style').forEach((b2) => b2.addEventListener('click', () => { lk.style = b2.dataset.style; drawLook(); save({ style: lk.style }); }));
+      ['gu-bg', 'gu-fg', 'gu-text'].forEach((id) => $(id).addEventListener('change', () => save({ bg: $('gu-bg').value, fg: $('gu-fg').value, text: $('gu-text').value })));
+      document.querySelectorAll('.gu-preset').forEach((b2) => b2.addEventListener('click', () => { $('gu-bg').value = b2.dataset.bg; $('gu-fg').value = b2.dataset.fg; $('gu-text').value = b2.dataset.text; drawLook(); save({ bg: b2.dataset.bg, fg: b2.dataset.fg, text: b2.dataset.text }); }));
+      $('gu-title').addEventListener('change', () => save({ title: $('gu-title').value }));
+    }
+    if ($('gu-approve')) $('gu-approve').addEventListener('change', () => guPut({ approve: $('gu-approve').checked }));
+    if ($('gu-target')) { $('gu-target').value = guest.target === 'album' ? 'album' : 'pi'; $('gu-target').addEventListener('change', () => guPut({ target: $('gu-target').value })); }
+    if ($('gu-copy')) $('gu-copy').addEventListener('click', () => copyToClipboard($('gu-url').value));
+    if ($('gu-qrbox') && guest && guest.url) {
+      (function draw() { if (!$('gu-qrbox')) return; if (typeof QRCode === 'undefined') { setTimeout(draw, 200); return; } $('gu-qrbox').innerHTML = ''; try { new QRCode($('gu-qrbox'), { text: guest.url, width: 100, height: 100, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (e) { /* no QR */ } })();
+    }
+    if ($('gu-new')) $('gu-new').addEventListener('click', async () => {
+      if (!confirm('Make a new link? The QR code now on the screen and any copy of the old link stop working at once.')) return;
+      await apiFetch('/api/guest-upload/new-link', { method: 'POST', body: '{}' });
+      showToast('New link made ✓'); renderPhotos();
+    });
+    if ($('gu-approve-all')) $('gu-approve-all').addEventListener('click', async () => {
+      const r = await apiFetch('/api/guest-upload/approve', { method: 'POST', body: JSON.stringify({ all: true }) });
+      showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
+    });
+    if ($('gu-discard-all')) $('gu-discard-all').addEventListener('click', async () => {
+      if (!confirm('Remove all the photos waiting for your OK? They are deleted and cannot be brought back.')) return;
+      const r = await apiFetch('/api/guest-upload/discard', { method: 'POST', body: JSON.stringify({ all: true }) });
+      showToast(r && r.discarded ? 'Removed ' + r.discarded + ' photo' + (r.discarded === 1 ? '' : 's') : 'Nothing to remove'); renderPhotos();
     });
   }
 

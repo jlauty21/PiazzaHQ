@@ -2,13 +2,22 @@ async function drawWidgetSettingsPanel_Build_todo(_c) {
   const { w, _st } = _c;
     const lists = await apiFetch('/api/todo-lists').catch(()=>[]);
     const tdFontPx = w.todoFontPx || 15;
-    const listOptions = (lists && lists.length)
-      ? lists.map(l => `<option value="${l.id}" ${Number(w.listId)===l.id?'selected':''}>${escapeHtml(l.name)}</option>`).join('')
-      : '';
+    let remote = [];
+    try {
+      const p = await apiFetch('/api/todoist/projects');
+      if (Array.isArray(p)) {
+        const linked = new Set((Array.isArray(lists) ? lists : []).filter(l => l.source).map(l => l.source + '|' + l.remote_id));
+        remote = p.map(x => { const g = !!x.google || String(x.id).indexOf('g:') === 0; return { source: g ? 'google' : 'todoist', id: String(x.id), name: g ? String(x.name).replace(/^Google Tasks:\s*/, '') : String(x.name) }; }).filter(o => !linked.has(o.source + '|' + o.id));
+      }
+    } catch {}
+    window._tdRemote = remote;
+    const listOptions = (Array.isArray(lists) ? lists : []).map(l => `<option value="${l.id}" ${Number(w.listId)===l.id?'selected':''}>${escapeHtml(l.name)}</option>`).join('')
+      // lists that live in Todoist / Google Tasks but are not linked yet: choosing one links it and shows it
+      + (remote.length ? `<optgroup label="Link another list">${remote.map(o => `<option value="new:${escapeHtml(o.source)}|${escapeHtml(o.id)}">${escapeHtml(o.name)} (${o.source === 'google' ? 'Google Tasks' : 'Todoist'})</option>`).join('')}</optgroup>` : '');
     _st.typeSpecificHtml = `
       <div class="settings-row">
         <label>Which List</label>
-        ${lists && lists.length ? `
+        ${((Array.isArray(lists) && lists.length) || remote.length) ? `
         <select class="form-input" id="td-list-select">
           <option value="">Choose a list…</option>
           ${listOptions}

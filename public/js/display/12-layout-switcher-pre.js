@@ -403,7 +403,10 @@ async function switchToLayoutTarget(target, callerTag) {
     // come right back to this same screen and redundantly re-fetch+re-render
     // data we already just applied.
     _lastLocalLayoutSaveAt = Date.now();
-    renderLayout();
+    // A photo screensaver / ambient screen that is up stays up: the new layout is what it goes back to when touched, but it is not drawn over the photos
+    // (before this a scheduled screen switch ended the screensaver by itself).
+    if (displayConfig.ambientMode && typeof window.setAmbientMode === 'function') window.setAmbientMode(displayConfig.ambientMode);
+    else renderLayout();
     applyBackground();
     // Re-fetch widget data for whatever's genuinely NEW in this layout —
     // confirmed as a real report, not a hypothetical: stocks/news/sports

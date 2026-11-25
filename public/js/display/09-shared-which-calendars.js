@@ -96,6 +96,7 @@ function renderUpcomingAdvancedSettings(w) {
       <label>Show on each event</label>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
         <div class="was-toggle-row" style="margin-bottom:0"><label>Time / date range</label><input type="checkbox" id="up-show-time" ${w.upShowTime!==false?'checked':''}></div>
+        <div class="was-toggle-row" style="margin-bottom:0"><label>End time</label><input type="checkbox" id="up-show-end" ${w.upShowEnd!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Calendar source label</label><input type="checkbox" id="up-show-source" ${w.upShowSource!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Notes</label><input type="checkbox" id="up-show-notes" ${w.upShowNotes?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Location <span style="color:var(--text2);font-size:0.85em">(for calendars that have it turned on)</span></label><input type="checkbox" id="up-show-location" ${w.upShowLocation!==false?'checked':''}></div>
@@ -120,6 +121,8 @@ function wireUpcomingAdvancedSettings(w) {
   });
   const showTime = document.getElementById('up-show-time');
   if (showTime) showTime.addEventListener('change', (e) => { w.upShowTime = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
+  const showEndUp = document.getElementById('up-show-end');
+  if (showEndUp) showEndUp.addEventListener('change', (e) => { w.upShowEnd = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showSource = document.getElementById('up-show-source');
   if (showSource) showSource.addEventListener('change', (e) => { w.upShowSource = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showNotes = document.getElementById('up-show-notes');
@@ -156,6 +159,7 @@ function renderTodayAdvancedSettings(w) {
       <label>Show on each event</label>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
         <div class="was-toggle-row" style="margin-bottom:0"><label>Time</label><input type="checkbox" id="td2-show-time" ${w.tdShowTime!==false?'checked':''}></div>
+        <div class="was-toggle-row" style="margin-bottom:0"><label>End time</label><input type="checkbox" id="td2-show-end" ${w.tdShowEnd!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Calendar source label</label><input type="checkbox" id="td2-show-source" ${w.tdShowSource!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Notes</label><input type="checkbox" id="td2-show-notes" ${w.tdShowNotes?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Location <span style="color:var(--text2);font-size:0.85em">(for calendars that have it turned on)</span></label><input type="checkbox" id="td2-show-location" ${w.tdShowLocation!==false?'checked':''}></div>
@@ -190,6 +194,8 @@ function wireTodayAdvancedSettings(w) {
   });
   const showTime = document.getElementById('td2-show-time');
   if (showTime) showTime.addEventListener('change', (e) => { w.tdShowTime = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
+  const showEndTd = document.getElementById('td2-show-end');
+  if (showEndTd) showEndTd.addEventListener('change', (e) => { w.tdShowEnd = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showSource = document.getElementById('td2-show-source');
   if (showSource) showSource.addEventListener('change', (e) => { w.tdShowSource = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showNotes = document.getElementById('td2-show-notes');
@@ -236,6 +242,7 @@ function renderAgendaWidgetAdvancedSettings(w) {
       <label>Show on each event</label>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
         <div class="was-toggle-row" style="margin-bottom:0"><label>Time</label><input type="checkbox" id="ag2-show-time" ${w.agShowTime!==false?'checked':''}></div>
+        <div class="was-toggle-row" style="margin-bottom:0"><label>End time</label><input type="checkbox" id="ag2-show-end" ${w.agShowEnd!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Calendar source label</label><input type="checkbox" id="ag2-show-source" ${w.agShowSource!==false?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Notes</label><input type="checkbox" id="ag2-show-notes" ${w.agShowNotes?'checked':''}></div>
         <div class="was-toggle-row" style="margin-bottom:0"><label>Location <span style="color:var(--text2);font-size:0.85em">(for calendars that have it turned on)</span></label><input type="checkbox" id="ag2-show-location" ${w.agShowLocation!==false?'checked':''}></div>
@@ -280,6 +287,8 @@ function wireAgendaWidgetAdvancedSettings(w) {
   });
   const showTime = document.getElementById('ag2-show-time');
   if (showTime) showTime.addEventListener('change', (e) => { w.agShowTime = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
+  const showEndAg = document.getElementById('ag2-show-end');
+  if (showEndAg) showEndAg.addEventListener('change', (e) => { w.agShowEnd = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showSource = document.getElementById('ag2-show-source');
   if (showSource) showSource.addEventListener('change', (e) => { w.agShowSource = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const showNotes = document.getElementById('ag2-show-notes');

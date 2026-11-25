@@ -773,6 +773,7 @@ function formatWxTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
+  if (use24Hour()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const hr = d.getHours() % 12 || 12, ap = d.getHours() < 12 ? 'AM' : 'PM';
   return `${hr}:${String(d.getMinutes()).padStart(2, '0')} ${ap}`;
 }
@@ -994,12 +995,11 @@ function renderWeatherHourly(widget) {
       const i = startIdx + k;
       if (temps[i] == null) break;
       const dt = new Date(times[i]);
-      const hr = dt.getHours() % 12 || 12, ap = dt.getHours() < 12 ? 'AM' : 'PM';
       const isDay = isDayArr ? isDayArr[i] : (dt.getHours() >= 6 && dt.getHours() < 19 ? 1 : 0);
       const pop = pops[i] != null ? pops[i] : 0;
       const feels = (w.wxShowFeelsLike && feelsArr[i] != null) ? `<div class="wxh-feels">feels ${formatTemp(feelsArr[i], unit)}</div>` : '';
       cells.push(`<div class="wxh-hour">
-        <div class="wxh-hr">${hr}${ap}</div>
+        <div class="wxh-hr">${hourLabel(dt)}</div>
         <div class="wxh-icon">${weatherSVG(codes[i], isDay)}</div>
         <div class="wxh-temp">${formatTemp(temps[i], unit)}</div>
         ${feels}
@@ -1036,10 +1036,9 @@ function weatherComboHourlyCells(wx, count, unit) {
     const i = startIdx + k;
     if (temps[i] == null) break;
     const dt = new Date(times[i]);
-    const hr = dt.getHours() % 12 || 12, ap = dt.getHours() < 12 ? 'AM' : 'PM';
     const isDay = isDayArr ? isDayArr[i] : (dt.getHours() >= 6 && dt.getHours() < 19 ? 1 : 0);
     cells.push({
-      label: k === 0 ? 'Now' : `${hr}${ap}`,
+      label: k === 0 ? 'Now' : hourLabel(dt),
       icon: weatherSVG(codes[i], isDay),
       temp: formatTemp(temps[i], unit),
       pop: pops[i] != null ? pops[i] : 0,
