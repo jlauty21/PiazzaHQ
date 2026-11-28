@@ -30,6 +30,13 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.94.4': [
+    'New: the screensaver can take turns with your layout (Devices → your screen → Photo Screensaver).',
+    'New: choose which country your news comes from (Settings → News).',
+    'Fixed: moon phases, news, daily quotes, On This Day and Air Quality now follow your language.',
+    'Fixed: more widget texts and error messages now show in German, French and Spanish.',
+    'Changed: Travel Time shows kilometers when your weather unit is Celsius.',
+  ],
   '1.94.3': [
     'New: guests add photos by scanning a QR code on the screen (Photos → Guest photo upload). You choose its look and colors.',
     'New (experimental): sync a Google Photos album and show it on a screen with one tap.',

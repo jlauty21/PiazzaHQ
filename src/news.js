@@ -2,13 +2,17 @@
 // News (Google News RSS, no key): the headline feed and its source selection.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by (network).
+const { editionQuery } = require('./news-editions');
 module.exports = function registerNews({ app, db, fetchUrl }) {
   // Cached in-memory since Google may rate-limit/block frequent polling; the display
   // only needs a refresh every 15-30 minutes anyway for a headline ticker. The cache
   // is keyed on the source configuration so changing sources refetches immediately.
   let newsCache = { items: [], fetchedAt: 0, key: '' };
   const NEWS_CACHE_MS = 15 * 60 * 1000; // 15 minutes
-  const NEWS_LOCALE = 'hl=en-US&gl=US&ceid=US:en';
+  // Google News edition (country): the "News from" choice in Settings -> News, else the one matching the household language (src/news-editions.js).
+  const NEWS_BASE = process.env.PIAZZA_NEWS_URL || 'https://news.google.com';   // the environment override is for tests only
+  const newsSetting = (k) => ((db.prepare('SELECT value FROM settings WHERE key = ?').get(k) || {}).value || '');
+  const newsLocale = () => editionQuery(newsSetting('news_edition'), newsSetting('ui_language'));
 
   function parseNewsRSS(xml) {
     const items = [];
@@ -58,7 +62,7 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
     if (on('news_world_enabled')) {
       // Google News "World" topic feed.
       sources.push({
-        url: `https://news.google.com/rss/headlines/section/topic/WORLD?${NEWS_LOCALE}`,
+        url: `${NEWS_BASE}/rss/headlines/section/topic/WORLD?${newsLocale()}`,
         label: 'World',
         priority: on('news_world_priority'),
       });
@@ -66,7 +70,7 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
 
     if (on('news_national_enabled')) {
       sources.push({
-        url: `https://news.google.com/rss?${NEWS_LOCALE}`,
+        url: `${NEWS_BASE}/rss?${newsLocale()}`,
         label: 'National',
         priority: on('news_national_priority'),
       });
@@ -77,7 +81,7 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
       if (loc) {
         // Search feed is more reliable for arbitrary place names than the geo section feed.
         sources.push({
-          url: `https://news.google.com/rss/search?q=${encodeURIComponent(loc)}&${NEWS_LOCALE}`,
+          url: `${NEWS_BASE}/rss/search?q=${encodeURIComponent(loc)}&${newsLocale()}`,
           label: loc,
           priority: on('news_local_priority'),
         });
@@ -91,7 +95,7 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
         const priority = on('news_keywords_priority');
         for (const term of kw.split(',').map(t => t.trim()).filter(Boolean)) {
           sources.push({
-            url: `https://news.google.com/rss/search?q=${encodeURIComponent(term)}&${NEWS_LOCALE}`,
+            url: `${NEWS_BASE}/rss/search?q=${encodeURIComponent(term)}&${newsLocale()}`,
             label: term,
             priority,
           });
@@ -157,7 +161,7 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
 
     // Fall back to National if somehow nothing is enabled, so the widget is never empty.
     if (!sources.length) {
-      sources.push({ url: `https://news.google.com/rss?${NEWS_LOCALE}`, label: 'National', priority: false });
+      sources.push({ url: `${NEWS_BASE}/rss?${newsLocale()}`, label: 'National', priority: false });
     }
 
     const cacheKey = JSON.stringify(sources.map(s => [s.url, s.label, s.priority]));
@@ -193,7 +197,8 @@ module.exports = function registerNews({ app, db, fetchUrl }) {
     try {
       res.json(await getNews());
     } catch (e) {
-      res.status(500).json({ error: 'Could not fetch news: ' + e.message });
+      console.warn('[news]', e && e.message);
+      res.status(500).json({ error: 'Could not reach news service' });
     }
   });
   return { getNews, parseNewsRSS };

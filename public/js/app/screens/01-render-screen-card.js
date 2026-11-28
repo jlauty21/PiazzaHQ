@@ -2,6 +2,9 @@
 // "When": not automatic / after no touch for N / always (the screen is a photo frame). "Always" is the screen's ambient_mode; the other two leave
 // ambient_mode empty and use screensaver_idle_sec and/or the scheduled hours.
 const SAVER_IDLE_OPTIONS = [[60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'], [3600, '1 hour']];
+// Cycle: while the screensaver is wanted, photos for N seconds, then the screen's layout for M seconds, repeating (both 0 = the photos just stay up).
+const SAVER_CYCLE_ON = [[0, 'The whole time'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes']];
+const SAVER_CYCLE_OFF = [[30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes']];
 const saverWhen = (s) => (s.ambient_mode ? 'always' : (Number(s.screensaver_idle_sec) || 0) > 0 ? 'idle' : 'off');
 const saverShows = (s) => ((s.ambient_mode || s.screensaver_mode) === 'photo' ? 'photo' : 'photo_datetime');
 const saverOn = (s) => saverWhen(s) !== 'off' || (Array.isArray(s.screensaver_schedule) && s.screensaver_schedule.length > 0);
@@ -25,6 +28,7 @@ function screenSaverWhenHtml(s) {
   const id = s.device_id, when = saverWhen(s), idle = Number(s.screensaver_idle_sec) || 0;
   const idleOpts = SAVER_IDLE_OPTIONS.some(([v]) => v === idle) || !idle ? SAVER_IDLE_OPTIONS : [[idle, `${idle} seconds`]].concat(SAVER_IDLE_OPTIONS);
   const idleVal = idle || 300;
+  const cycOn = Number(s.screensaver_cycle_on_sec) || 0, cycOff = Number(s.screensaver_cycle_off_sec) || 120;
   const hasSched = Array.isArray(s.screensaver_schedule) && s.screensaver_schedule.length > 0;
   return `
           <div style="flex:1 1 100%;font-size:12px;font-weight:600;margin-top:2px">When to show photos</div>
@@ -40,6 +44,23 @@ function screenSaverWhenHtml(s) {
             <select class="form-input screen-saver-idle" data-id="${id}">
               ${idleOpts.map(([v, t]) => `<option value="${v}" ${idleVal === v ? 'selected' : ''}>${t}</option>`).join('')}
             </select>
+          </div>
+          <div class="saver-cycle-block" data-id="${id}" style="flex:1 1 100%;${when === 'always' || !saverOn(s) ? 'display:none' : ''}">
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <div style="flex:1;min-width:150px">
+                <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Photos stay up for</label>
+                <select class="form-input saver-cycle-on" data-id="${id}">
+                  ${(SAVER_CYCLE_ON.some(([v]) => v === cycOn) ? SAVER_CYCLE_ON : SAVER_CYCLE_ON.concat([[cycOn, `${cycOn} seconds`]])).map(([v, t]) => `<option value="${v}" ${cycOn === v ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div class="saver-cycle-off-row" data-id="${id}" style="flex:1;min-width:150px;${cycOn > 0 ? '' : 'display:none'}">
+                <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Then the layout shows for</label>
+                <select class="form-input saver-cycle-off" data-id="${id}">
+                  ${(SAVER_CYCLE_OFF.some(([v]) => v === cycOff) ? SAVER_CYCLE_OFF : SAVER_CYCLE_OFF.concat([[cycOff, `${cycOff} seconds`]])).map(([v, t]) => `<option value="${v}" ${cycOff === v ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <p style="font-size:11px;color:var(--muted);margin:6px 0 0">With a time here, the photos and your layout take turns on their own, so you can glance at the calendar without touching the screen. To rotate through several layouts, set that up under Layout Switcher.</p>
           </div>
           <div class="saver-sched-block" data-id="${id}" style="flex:1 1 100%;${when === 'always' ? 'display:none' : ''}">
             <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Scheduled hours (photos also start during these hours)</label>
@@ -59,6 +80,9 @@ function syncAmbientRows(list, id) {
   const set = (el, v) => { if (el) el.style.display = v; };
   set(q('saver-idle-row'), when === 'idle' ? '' : 'none');
   set(q('saver-sched-block'), when === 'always' ? 'none' : '');
+  set(q('saver-cycle-block'), when === 'always' || !on ? 'none' : '');
+  const cycSel = q('saver-cycle-on');
+  set(q('saver-cycle-off-row'), cycSel && Number(cycSel.value) > 0 ? '' : 'none');
   set(q('saver-details'), on ? 'flex' : 'none');
   set(q('ambient-corner-row'), shows === 'photo_datetime' ? '' : 'none');
   const fadeCb = q('screen-ambient-fade'), fitSel = q('screen-ambient-fit');
@@ -662,6 +686,12 @@ function loadScreens_listQuerySelectorAllEtc(_c) {
   list.querySelectorAll('.screen-saver-idle').forEach((sel) => sel.addEventListener('change', async () => {
     await saverSave(sel.dataset.id, { screensaver_idle_sec: Number(sel.value) });
   }));
+  const cycleSave = async (id) => {
+    syncAmbientRows(list, id);
+    const on = Number(saverVal(id, 'saver-cycle-on')) || 0, off = Number(saverVal(id, 'saver-cycle-off')) || 120;
+    await saverSave(id, on > 0 ? { screensaver_cycle_on_sec: on, screensaver_cycle_off_sec: off } : { screensaver_cycle_on_sec: 0, screensaver_cycle_off_sec: 0 });
+  };
+  list.querySelectorAll('.saver-cycle-on, .saver-cycle-off').forEach((sel) => sel.addEventListener('change', () => cycleSave(sel.dataset.id)));
   list.querySelectorAll('.screen-saver-mode').forEach((sel) => sel.addEventListener('change', async () => {
     const id = sel.dataset.id;
     syncAmbientRows(list, id);

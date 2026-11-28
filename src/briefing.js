@@ -216,22 +216,24 @@ module.exports = function registerBriefing({ path, fs, crypto, nodemailer, PORT,
   // Fetches news for a specific scope override used only by the email. Reuses the
   // existing Google News RSS plumbing with a scope-appropriate query/label.
   async function getNewsForScope(scope) {
-    const NEWS_LOCALE = 'hl=en-US&gl=US&ceid=US:en';
+    // The same Google News edition (country) as the News widget: "News from" in Settings -> News, else the household language.
+    const sv = (k) => ((db.prepare('SELECT value FROM settings WHERE key = ?').get(k) || {}).value || '');
+    const NEWS_LOCALE_NOW = () => require('./news-editions').editionQuery(sv('news_edition'), sv('ui_language'));
     let url, label;
     if (scope === 'world') {
-      url = `https://news.google.com/rss/headlines/section/topic/WORLD?${NEWS_LOCALE}`; label = 'World';
+      url = `https://news.google.com/rss/headlines/section/topic/WORLD?${NEWS_LOCALE_NOW()}`; label = 'World';
     } else if (scope === 'national') {
-      url = `https://news.google.com/rss/headlines/section/topic/NATION?${NEWS_LOCALE}`; label = 'National';
+      url = `https://news.google.com/rss/headlines/section/topic/NATION?${NEWS_LOCALE_NOW()}`; label = 'National';
     } else if (scope === 'local') {
       const loc = (db.prepare(`SELECT value FROM settings WHERE key='news_local_location'`).get()?.value || '').trim();
       if (!loc) return [];
-      url = `https://news.google.com/rss/search?q=${encodeURIComponent(loc)}&${NEWS_LOCALE}`; label = loc;
+      url = `https://news.google.com/rss/search?q=${encodeURIComponent(loc)}&${NEWS_LOCALE_NOW()}`; label = loc;
     } else if (scope === 'keywords') {
       const kw = (db.prepare(`SELECT value FROM settings WHERE key='news_keywords'`).get()?.value || '').trim();
       if (!kw) return [];
-      url = `https://news.google.com/rss/search?q=${encodeURIComponent(kw)}&${NEWS_LOCALE}`; label = kw;
+      url = `https://news.google.com/rss/search?q=${encodeURIComponent(kw)}&${NEWS_LOCALE_NOW()}`; label = kw;
     } else {
-      url = `https://news.google.com/rss?${NEWS_LOCALE}`; label = 'Top Stories';
+      url = `https://news.google.com/rss?${NEWS_LOCALE_NOW()}`; label = 'Top Stories';
     }
     const xml = await fetchUrl(url);
     return parseNewsRSS(xml).slice(0, 10).map(it => ({ ...it, group: label }));

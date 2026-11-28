@@ -47,6 +47,8 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
         screensaver_idle_sec: Number(s.screensaver_idle_sec) || 0,
         screensaver_mode: s.screensaver_mode === 'photo' ? 'photo' : 'photo_datetime',
         screensaver_schedule: normaliseSaverSchedule(s.screensaver_schedule),
+        screensaver_cycle_on_sec: Number(s.screensaver_cycle_on_sec) || 0,
+        screensaver_cycle_off_sec: Number(s.screensaver_cycle_off_sec) || 0,
         presentation_deck_id: s.presentation_deck_id || null,
         presentation_playlist_id: s.presentation_playlist_id || null,
         presentation_recipe_id: s.presentation_recipe_id || null,
@@ -99,7 +101,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
 
   // Rename a screen (also used to set its name the first time).
   app.put('/api/screens/:deviceId', (req, res) => {
-    const { name, info_corner, screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_fade_duration, ambient_photo_interval, ambient_blur_bg, screensaver_idle_sec, screensaver_mode, screensaver_schedule, fx_scale, fx_density, tv_control_type, tv_ip, floating_switcher_enabled, floating_switcher_presets, floating_switcher_schedule, floating_switcher_edge, floating_switcher_icon, floating_switcher_color, floating_switcher_style, floating_switcher_bar_mode, floating_switcher_reveal, alert_banner_position, alert_banner_size, alert_banner_style } = req.body;
+    const { name, info_corner, screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_fade_duration, ambient_photo_interval, ambient_blur_bg, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec, fx_scale, fx_density, tv_control_type, tv_ip, floating_switcher_enabled, floating_switcher_presets, floating_switcher_schedule, floating_switcher_edge, floating_switcher_icon, floating_switcher_color, floating_switcher_style, floating_switcher_bar_mode, floating_switcher_reveal, alert_banner_position, alert_banner_size, alert_banner_style } = req.body;
     const existing = db.prepare(`SELECT device_id FROM screens WHERE device_id = ?`).get(req.params.deviceId);
     if (!existing) return res.status(404).json({ error: 'Screen not found' });
     if (name !== undefined) {
@@ -179,6 +181,16 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
       const n = Number(screensaver_idle_sec);
       if (!(n === 0 || (Number.isInteger(n) && n >= 30 && n <= 86400))) return res.status(400).json({ error: 'Choose how long the screen must be left alone: Never, or from 30 seconds to 24 hours.' });
       db.prepare(`UPDATE screens SET screensaver_idle_sec = ? WHERE device_id = ?`).run(n, req.params.deviceId);
+      sendScreenCommand(req.params.deviceId, 'refresh-photos', {});
+    }
+    // Alternate the screensaver with the layout: photos for N seconds, then the layout for M seconds (both 0 = no cycle, the screensaver stays up). Both must be set to cycle.
+    if (screensaver_cycle_on_sec !== undefined || screensaver_cycle_off_sec !== undefined) {
+      const row = db.prepare(`SELECT screensaver_cycle_on_sec a, screensaver_cycle_off_sec b FROM screens WHERE device_id = ?`).get(req.params.deviceId) || {};
+      const on = screensaver_cycle_on_sec !== undefined ? Number(screensaver_cycle_on_sec) : (Number(row.a) || 0);
+      const off = screensaver_cycle_off_sec !== undefined ? Number(screensaver_cycle_off_sec) : (Number(row.b) || 0);
+      const ok = (n) => n === 0 || (Number.isInteger(n) && n >= 10 && n <= 86400);
+      if (!ok(on) || !ok(off)) return res.status(400).json({ error: 'Choose how long the photos and the layout each stay up: from 10 seconds to 24 hours (or both off).' });
+      db.prepare(`UPDATE screens SET screensaver_cycle_on_sec = ?, screensaver_cycle_off_sec = ? WHERE device_id = ?`).run(on, off, req.params.deviceId);
       sendScreenCommand(req.params.deviceId, 'refresh-photos', {});
     }
     if (screensaver_mode !== undefined) {
@@ -525,6 +537,8 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
         screensaver_idle_sec: Number(full.screensaver_idle_sec) || 0,
         screensaver_mode: full.screensaver_mode === 'photo' ? 'photo' : 'photo_datetime',
         screensaver_schedule: JSON.stringify(normaliseSaverSchedule(full.screensaver_schedule)),
+        screensaver_cycle_on_sec: Number(full.screensaver_cycle_on_sec) || 0,
+        screensaver_cycle_off_sec: Number(full.screensaver_cycle_off_sec) || 0,
         tv_control_type: full.tv_control_type || '',
         tv_ip: full.tv_ip || '',
         tv_schedule_on: full.tv_schedule_on || '',

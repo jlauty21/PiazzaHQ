@@ -769,7 +769,21 @@ async function init() {
       }
       return false;
     }
+    // Cycle (optional): while the screensaver is wanted (idle or scheduled), alternate photos for N seconds and the layout for M seconds, so the layout
+    // gets a look-in without anyone touching the screen. The cycle starts with the photos and starts over after any touch.
+    let cycleStart = 0;
+    function inCyclePhotos() {
+      const on = Number(displayConfig.screensaverCycleOnSec) || 0, off = Number(displayConfig.screensaverCycleOffSec) || 0;
+      if (!(on > 0 && off > 0)) return true;
+      if (!cycleStart) cycleStart = performance.now();
+      return ((performance.now() - cycleStart) % ((on + off) * 1000)) < on * 1000;
+    }
     function wanted() {
+      if (!baseWanted()) { cycleStart = 0; return false; }
+      if (performance.now() < previewUntil) return true;
+      return inCyclePhotos();
+    }
+    function baseWanted() {
       if (typeof editModeActive !== 'undefined' && editModeActive) return false;
       if (window.presentationActive && window.presentationActive()) return false;                  // a presentation is up
       if (displayConfig.ambientMode && !active) return false;                     // chosen by hand in the app: not ours to override

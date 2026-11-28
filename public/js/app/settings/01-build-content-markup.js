@@ -1,3 +1,5 @@
+// Google News countries for Settings -> News -> News from (the same codes as src/news-editions.js; test/unit/news-editions.test.js keeps them in step).
+const NEWS_EDITION_OPTIONS = [['US', 'United States'], ['GB', 'United Kingdom'], ['CA', 'Canada (English)'], ['CA-fr', 'Canada (French)'], ['AU', 'Australia'], ['IE', 'Ireland'], ['NZ', 'New Zealand'], ['IN', 'India'], ['ZA', 'South Africa'], ['DE', 'Germany'], ['AT', 'Austria'], ['CH', 'Switzerland (German)'], ['CH-fr', 'Switzerland (French)'], ['FR', 'France'], ['BE', 'Belgium (French)'], ['ES', 'Spain'], ['MX', 'Mexico'], ['AR', 'Argentina'], ['CO', 'Colombia'], ['CL', 'Chile'], ['US-es', 'United States (Spanish)'], ['IT', 'Italy'], ['NL', 'Netherlands'], ['PT', 'Portugal'], ['BR', 'Brazil']];
 function renderSettings_Build_contentMarkup(_c) {
   const { s, bs, ps, cs, gs, gtk, hs, phoneAlerts, haAlerts, notifKinds, notifPrefs, isBeta, hasSupportLinks, supportButtonsHtml, tzOptions } = _c;
   $('content').innerHTML = `
@@ -791,6 +793,14 @@ function renderSettings_Build_contentMarkup(_c) {
 
     <div class="section-header">News</div>
     <div class="settings-card">
+      <div class="settings-row" style="padding:14px 16px 0">
+        <label>News from</label>
+        <select class="form-input" id="news-edition">
+          <option value="" ${!s.news_edition ? 'selected' : ''}>Match my language</option>
+          ${NEWS_EDITION_OPTIONS.map(([code, label]) => `<option value="${code}" ${s.news_edition === code ? 'selected' : ''}>${label}</option>`).join('')}
+        </select>
+      </div>
+      <p style="font-size:11px;color:var(--muted);padding:6px 16px 0;margin:0">Which country's Google News the National, World, Local and Keywords headlines (and the daily email) come from.</p>
       <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 14px">Turn on any combination of sources. Tap the ★ to mark a source as <b>priority</b> — priority sources get guaranteed slots so they can't be crowded out. Headlines appear grouped by source on the display.</p>
 
       <div class="news-src" data-src="world">
@@ -816,6 +826,7 @@ function renderSettings_Build_contentMarkup(_c) {
           <input type="checkbox" id="news-local-enabled" ${s.news_local_enabled==='1'?'checked':''} class="news-toggle">
         </div>
         <input class="form-input news-src-extra" id="news-local-location" value="${(s.news_local_location||'').replace(/"/g,'&quot;')}" placeholder="City or region, e.g. Columbus, OH" autocomplete="off" style="margin-top:8px">
+        <p style="font-size:11px;color:var(--muted);margin-top:6px">Searches the news for this place name. Add the state or country if the name is common, like Springfield, MA.</p>
       </div>
 
       <div class="news-src" data-src="keywords">

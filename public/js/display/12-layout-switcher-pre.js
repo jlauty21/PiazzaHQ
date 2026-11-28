@@ -1206,6 +1206,8 @@ async function fetchDisplayConfig() {
         screensaverIdleSec: Number(cfg.screensaverIdleSec) || 0,
         screensaverMode: cfg.screensaverMode === 'photo' ? 'photo' : 'photo_datetime',
         screensaverSchedule: Array.isArray(cfg.screensaverSchedule) ? cfg.screensaverSchedule : [],
+        screensaverCycleOnSec: Number(cfg.screensaverCycleOnSec) || 0,
+        screensaverCycleOffSec: Number(cfg.screensaverCycleOffSec) || 0,
         ambientMode: cfg.ambientMode || '',
         customBg: cfg.customBg || '',
         customDeco1: cfg.customDeco1 || '',

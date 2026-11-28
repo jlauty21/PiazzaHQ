@@ -1377,6 +1377,9 @@ if (!columnExists('screens', 'ambient_blur_bg')) {
 if (!columnExists('screens', 'screensaver_idle_sec'))  { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_idle_sec INTEGER DEFAULT 0`);            console.log('Migrated: added screensaver_idle_sec column to screens'); }
 if (!columnExists('screens', 'screensaver_mode'))      { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_mode TEXT DEFAULT 'photo_datetime'`);  console.log('Migrated: added screensaver_mode column to screens'); }
 if (!columnExists('screens', 'screensaver_schedule'))  { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_schedule TEXT DEFAULT '[]'`);            console.log('Migrated: added screensaver_schedule column to screens'); }
+// Screensaver cycle (per screen): photos for N seconds, then the layout for M seconds, repeating, while the screensaver is wanted. 0 = off (the screensaver just stays up).
+if (!columnExists('screens', 'screensaver_cycle_on_sec'))  { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_cycle_on_sec INTEGER DEFAULT 0`);  console.log('Migrated: added screensaver_cycle_on_sec column to screens'); }
+if (!columnExists('screens', 'screensaver_cycle_off_sec')) { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_cycle_off_sec INTEGER DEFAULT 0`); console.log('Migrated: added screensaver_cycle_off_sec column to screens'); }
 // Presentations: which deck this screen is showing (NULL = none) and how: 'auto' (timed) or 'manual' (stepped by hand).
 if (!columnExists('screens', 'presentation_deck_id')) { db.exec(`ALTER TABLE screens ADD COLUMN presentation_deck_id INTEGER`); console.log('Migrated: added presentation_deck_id column to screens'); }
 // Presentations: turning pages (a PDF page can be on its side). The deck's turn, and a turn of a page's own.
@@ -1834,6 +1837,7 @@ const defaultSettings = {
   news_world_priority: '0',
   news_local_enabled: '0',
   news_local_priority: '0',
+  news_edition: '',                 // which country's Google News edition ('' = match the household language; codes in src/news-editions.js)
   news_local_location: '',          // city/region, e.g. "Columbus" or "Columbus, OH"
   news_keywords_enabled: '0',
   news_keywords_priority: '0',
@@ -5258,7 +5262,7 @@ async function registerWithHost(base) {
       const lookChanged = changed('ambient_fade_transition') || changed('ambient_fade_duration') || changed('ambient_photo_interval') || changed('ambient_blur_bg');
       const tagChanged = changed('screensaver_tag');
       const photoIdChanged = changed('screensaver_photo_id');
-      const saverChanged = changed('screensaver_idle_sec') || changed('screensaver_mode') || changed('screensaver_schedule');
+      const saverChanged = changed('screensaver_idle_sec') || changed('screensaver_mode') || changed('screensaver_schedule') || changed('screensaver_cycle_on_sec') || changed('screensaver_cycle_off_sec');
       const orientationChanged = changed('screen_orientation') || changed('screen_rotation');
       const infoCornerChanged = changed('info_corner');
       const anyChanged = ambientChanged || cornerChanged || fitChanged || tagChanged || photoIdChanged || saverChanged || lookChanged
@@ -5270,13 +5274,13 @@ async function registerWithHost(base) {
             screensaver_tag = ?, screensaver_photo_id = ?, ambient_mode = ?,
             ambient_clock_corner = ?, ambient_photo_fit = ?,
             ambient_fade_transition = ?, ambient_fade_duration = ?, ambient_photo_interval = ?, ambient_blur_bg = ?,
-            screensaver_idle_sec = ?, screensaver_mode = ?, screensaver_schedule = ?,
+            screensaver_idle_sec = ?, screensaver_mode = ?, screensaver_schedule = ?, screensaver_cycle_on_sec = ?, screensaver_cycle_off_sec = ?,
             tv_control_type = ?, tv_ip = ?, tv_schedule_on = ?, tv_schedule_off = ?
           WHERE device_id = ?`)
           .run(c.info_corner, c.screen_orientation, c.screen_rotation, c.screensaver_tag,
                c.screensaver_photo_id, c.ambient_mode, c.ambient_clock_corner, c.ambient_photo_fit,
                c.ambient_fade_transition === '0' ? '0' : '1', c.ambient_fade_duration || '2', c.ambient_photo_interval || '', c.ambient_blur_bg === '0' ? '0' : '1',
-               Number(c.screensaver_idle_sec) || 0, c.screensaver_mode || 'photo_datetime', c.screensaver_schedule || '[]',
+               Number(c.screensaver_idle_sec) || 0, c.screensaver_mode || 'photo_datetime', c.screensaver_schedule || '[]', Number(c.screensaver_cycle_on_sec) || 0, Number(c.screensaver_cycle_off_sec) || 0,
                c.tv_control_type, c.tv_ip, c.tv_schedule_on, c.tv_schedule_off, DEVICE_ID);
         broadcastUpdate('screens');
         // Fire the same LIVE commands the host's own PUT handler already issues for
@@ -5655,11 +5659,11 @@ const { geocodeAddress } = require('./src/travel-time.js')({ fetchWithTimeout, a
 
 // ── On This Day proxy (Wikipedia REST API, free, no key) ─────────────────────
 // This code lives in src/on-this-day.js. It runs here, at the same place in the file as before.
-const { fetchJsonWithUA } = require('./src/on-this-day.js')({ fetchWithTimeout, app, appNow, localDateStr });
+const { fetchJsonWithUA } = require('./src/on-this-day.js')({ fetchWithTimeout, app, appNow, localDateStr, db });
 
 // ── Daily Quote proxy (ZenQuotes, free, no key) ───────────────────────────────
 // This code lives in src/daily-quote.js. It runs here, at the same place in the file as before.
-require('./src/daily-quote.js')({ app, localDateStr, fetchJsonWithUA });
+require('./src/daily-quote.js')({ app, localDateStr, fetchJsonWithUA, db });
 
 // ── Sports Scores proxy (TheSportsDB, free tier via shared test key "3") ─────
 // This code lives in src/sports.js. It runs here, at the same place in the file as before.

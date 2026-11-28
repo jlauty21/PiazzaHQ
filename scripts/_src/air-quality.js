@@ -82,7 +82,8 @@ module.exports = function registerAirQuality({ fetchWithTimeout, app, db }) {
         updated: cur.time || null,
       });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      console.warn('[air-quality]', e && e.message);
+      res.status(500).json({ error: 'Could not reach air quality service' });
     }
   });
 };

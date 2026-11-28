@@ -1506,6 +1506,7 @@ async function renderSettings() {
       severe_weather_alerts_enabled: ($('s-wxalert-enabled') && $('s-wxalert-enabled').checked) ? '1' : '0',
       severe_weather_min_severity: $('s-wxalert-severity') ? $('s-wxalert-severity').value : 'Moderate',
       // News sources (priority is the ★ button's .on state)
+      news_edition: $('news-edition') ? $('news-edition').value : '',
       news_national_enabled: $('news-national-enabled').checked ? '1' : '0',
       news_national_priority: $('news-national-priority-btn').classList.contains('on') ? '1' : '0',
       news_world_enabled: $('news-world-enabled').checked ? '1' : '0',

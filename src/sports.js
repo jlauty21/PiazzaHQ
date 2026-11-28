@@ -103,7 +103,8 @@ module.exports = function registerSports({ app, fetchJsonWithUA }) {
       }
       res.json({ teams });
     } catch (e) {
-      res.status(500).json({ error: 'Could not reach TheSportsDB — ' + e.message });
+      console.warn('[sports]', e && e.message);
+      res.status(500).json({ error: 'Could not reach sports service' });
     }
   });
   // Cache per team id for a few minutes — schedule/final-score data doesn't need to be
@@ -140,7 +141,8 @@ module.exports = function registerSports({ app, fetchJsonWithUA }) {
       res.json(payload);
     } catch (e) {
       if (cached) return res.json({ ...cached.data, stale: true });
-      res.status(500).json({ error: 'Could not reach TheSportsDB — ' + e.message });
+      console.warn('[sports]', e && e.message);
+      res.status(500).json({ error: 'Could not reach sports service' });
     }
   });
 };

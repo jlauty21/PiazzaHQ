@@ -166,7 +166,8 @@ module.exports = function registerStocks({ fetchWithTimeout, app, db }) {
         : null;
       res.json(await getStocks(customTickers));
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      console.warn('[stocks]', e && e.message);
+      res.status(500).json({ error: 'Could not reach stock service' });
     }
   });
 

@@ -378,7 +378,7 @@ function renderAirQuality(widget) {
     <div class="aq-details">
       ${data.pm2_5 != null ? `<div class="aq-item"><span>PM2.5</span><span>${Math.round(data.pm2_5)} µg/m³</span></div>` : ''}
       ${data.pm10 != null ? `<div class="aq-item"><span>PM10</span><span>${Math.round(data.pm10)} µg/m³</span></div>` : ''}
-      ${showUV && data.uv != null ? `<div class="aq-item"><span>UV Index</span><span style="color:${data.uvInfo.color}">${data.uv} · ${escapeHtmlD(data.uvInfo.label)}</span></div>` : ''}
+      ${showUV && data.uv != null ? `<div class="aq-item"><span>UV Index</span><span style="color:${data.uvInfo.color}">${data.uv} · <span>${escapeHtmlD(data.uvInfo.label)}</span></span></div>` : ''}
       ${showPollen && pollenRows.length ? pollenRows.map(([name, v]) => `<div class="aq-item"><span>${name} pollen</span><span>${Math.round(v)}</span></div>`).join('') : ''}
     </div>
   </div>`;
@@ -386,6 +386,13 @@ function renderAirQuality(widget) {
 
 // ── Travel Time widget ───────────────────────────────────────────────────────
 const TRAVEL_MODE_ICON = { driving: '🚗', walking: '🚶', bicycling: '🚴' };
+// The distance in kilometers for a household on Celsius (Settings -> Weather -> Units), in miles otherwise; the number follows the household's decimal mark.
+function travelDistanceText(miles) {
+  const metric = ((state.settings || {}).weather_unit === 'celsius');
+  const v = metric ? miles * 1.609344 : miles;
+  const n = Math.round(v * 10) / 10;
+  return (typeof fmtNum === 'function' ? fmtNum(n, 0, 1) : String(n)) + (metric ? ' km' : ' mi');
+}
 function renderTravelTime(widget) {
   const w = widget || {};
   const fontPx = w.travelFontPx || 18;
@@ -405,7 +412,7 @@ function renderTravelTime(widget) {
     <div class="tv-label">${escapeHtmlD(label)}</div>
     <div class="tv-mode">${icon}</div>
     <div class="tv-duration">${data.durationMin}<span class="unit">min</span></div>
-    <div class="tv-distance">${data.distanceMiles} mi</div>
+    <div class="tv-distance">${travelDistanceText(data.distanceMiles)}</div>
     <div class="tv-traffic-tag ${data.trafficAware ? 'live' : 'typical'}">${data.trafficAware ? '● Live traffic' : 'Typical time'}</div>
   </div>`;
 }

@@ -97,7 +97,8 @@ module.exports = function registerMetar({ app, fetchJsonWithUA }) {
       res.json(payload);
     } catch (e) {
       if (cached) return res.json({ ...cached.data, stale: true });
-      res.status(500).json({ error: 'Could not reach the Aviation Weather Center — ' + e.message });
+      console.warn('[metar]', e && e.message);
+      res.status(500).json({ error: 'Could not reach the Aviation Weather Center' });
     }
   });
 };
