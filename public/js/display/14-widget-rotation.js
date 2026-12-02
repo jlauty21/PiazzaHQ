@@ -174,6 +174,8 @@ let rotSig = '';
 setInterval(() => {
   if (editModeActive) return;                               // Live Edit: the rotation stands still
   const now = Date.now();
+  // A popup is open (adding a calendar entry, event details...) or someone is typing: the rotation stands still, and every member gets a fresh turn once it closes.
+  if (typeof displayPopupOrTypingOpen === 'function' && displayPopupOrTypingOpen()) { rotGroups().forEach((l, id) => { rotRunOf(id).since = now; }); rotSyncRun.since = now; return; }
   let changed = false;
   const synced = [];
   rotGroups().forEach((list, id) => {

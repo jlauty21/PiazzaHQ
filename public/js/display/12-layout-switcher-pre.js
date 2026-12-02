@@ -121,6 +121,24 @@ function scheduleConflictIndices(rules) {
   }
   return conflicted;
 }
+// "Someone is busy on this screen": one of the display's own popups is open (add event, event details, screen settings, widget picker, selection), a text
+// field has focus (the keyboard is up), or the screen was touched in the last few seconds. Used by checkSchedules() so a scheduled switch never interrupts
+// a calendar entry being made. USER_BUSY_GRACE_MS is the wait after the last busy moment, so the person sees what they just saved before the screen changes.
+const USER_BUSY_GRACE_MS = 15_000;
+const USER_BUSY_TOUCH_MS = 15_000;
+const BUSY_OVERLAY_IDS = ['event-add-overlay', 'event-detail-overlay', 'screen-settings-overlay', 'widget-picker-overlay', 'edit-selection-overlay'];
+let _userBusyAt = 0;      // the last time a check found someone busy
+let _lastUserTouchAt = 0; // the last touch, click or key press on this screen
+['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, () => { _lastUserTouchAt = Date.now(); }, { capture: true, passive: true }));
+// A popup is open or a text field has focus. Rotating widgets (14-widget-rotation.js) stand still on this alone; a screen switch also waits after a touch.
+function displayPopupOrTypingOpen() {
+  if (BUSY_OVERLAY_IDS.some((id) => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; })) return true;
+  const a = document.activeElement;
+  return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable));
+}
+function displayUserIsBusy() {
+  return Date.now() - _lastUserTouchAt < USER_BUSY_TOUCH_MS || displayPopupOrTypingOpen();
+}
 const _scheduleFiredToday = {}; // ruleKey -> "YYYY-MM-DD" it last fired, self-cleaning by nature (see below)
 // Interval-mode's own tracking — ruleKey -> timestamp (ms) it last fired.
 // A rolling "how long since last fire" check, not a once-per-calendar-day
@@ -192,6 +210,10 @@ function checkSchedules() {
   // like something might be broken.
   const EDIT_EXIT_SCHEDULE_GRACE_MS = 15_000; // 15 seconds
   if (Date.now() - _editModeExitedAt < EDIT_EXIT_SCHEDULE_GRACE_MS) return;
+  // Someone is busy on this screen right now (a popup is open, they are typing, or they just touched it): do not swap the screen out from under them.
+  // A rule that falls due meanwhile waits (a rotation) or is skipped (a rule for one exact minute), the same as during Live Edit above.
+  if (displayUserIsBusy()) { _userBusyAt = Date.now(); return; }
+  if (Date.now() - _userBusyAt < USER_BUSY_GRACE_MS) return;
   const rules = getScheduleRulesInUse();
   // By explicit request: if this screen is currently showing a
   // schedule-driven override (see _scheduleOverrideActive's own comment)

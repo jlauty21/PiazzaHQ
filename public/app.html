@@ -396,6 +396,28 @@
   </div>
 </div>
 
+<!-- Occasional, gentle donation prompt — host device only, never in the first two months and then rarely (see maybeShowSupportPopup() in 09-init.js).
+     Same .overlay/.modal look as the feedback prompt above. The two buttons only show for a link the central server actually has. -->
+<div class="overlay" id="support-popup-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">☕ Enjoying Piazza HQ?</div>
+      <button class="icon-btn" id="sp-close-btn">✕</button>
+    </div>
+    <p style="font-size:14px;color:var(--muted);margin:0 0 12px;line-height:1.5">Piazza HQ is free, and it's built and looked after by one person who uses it at home every day too. If it has made your house a little easier to run, a small donation helps keep it going.</p>
+    <p style="font-size:14px;color:var(--muted);margin:0 0 16px;line-height:1.5">It pays for the servers behind updates and gives me more time to build the things you ask for.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <a id="sp-paypal" href="#" target="_blank" rel="noopener" class="settings-save" style="display:none;text-decoration:none;text-align:center;flex:1;min-width:140px">Donate with PayPal</a>
+      <a id="sp-venmo" href="#" target="_blank" rel="noopener" class="settings-save" style="display:none;text-decoration:none;text-align:center;flex:1;min-width:140px">Donate with Venmo</a>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);margin:14px 0 0;line-height:1.5">Completely optional. Everything in Piazza HQ stays free either way.</p>
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <button type="button" id="sp-snooze-btn" style="background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:6px 4px">Maybe later</button>
+      <button type="button" id="sp-optout-btn" style="background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:6px 4px">Don't ask again</button>
+    </div>
+  </div>
+</div>
+
 <!-- Copy Widgets From Another Layout — Editor sub-tab's "Copy from Another
      Layout…" button. Own standalone overlay (not the event-editing
      modal-overlay's state machine) for the same reason feedback-popup-overlay

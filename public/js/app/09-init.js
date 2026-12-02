@@ -17,6 +17,7 @@ function runSetupWizard(s0) {
   let role = null;          // 'host' | 'slave'
   let step = 1;
   let keyModeActive = false; // step 6: email signup vs. pasting an existing key directly
+  let keyEmailedTo = '';     // a brand-new signup: the key was emailed to this address; the step now waits for it to be pasted (or skipped)
 
   const stepEl = (n) => wiz.querySelector(`.wiz-step[data-step="${n}"]`);
   const showStep = (n) => {
@@ -239,6 +240,21 @@ function runSetupWizard(s0) {
         return;
       }
       if (!r || !r.ok) throw new Error((r && r.error) || 'Registration failed.');
+      if (r.emailed && r.created) {
+        // A brand-new address: the key goes out only by email (so the address has to be a real inbox). Stay on this step, switched to the key box, so the key can be
+        // pasted the moment it arrives - or Finish with the box empty to add it later in Settings (a device without a key works normally).
+        keyEmailedTo = email;
+        keyModeActive = true;
+        document.getElementById('wiz-email-mode').style.display = 'none';
+        document.getElementById('wiz-key-mode').style.display = 'block';
+        if (toggleKeyModeLink) toggleKeyModeLink.textContent = 'Don’t have a key yet? Use your email instead →';
+        status.style.color = '#9aa3b8';
+        status.textContent = `We've emailed your key to ${email}. Paste it here when it arrives, or press Finish to add it later in Settings → Version & License.`;
+        next.disabled = false;
+        next.textContent = 'Finish';
+        const ki = document.getElementById('wiz-license-key-direct'); if (ki) { ki.value = ''; ki.focus(); }
+        return;
+      }
       if (r.emailed) {
         // Existing email — the real key was emailed rather than returned
         // here (see /api/register-trial's own comment for why: this step
@@ -270,6 +286,10 @@ function runSetupWizard(s0) {
     const keyInput = document.getElementById('wiz-license-key-direct');
     const status = document.getElementById('wiz-email-status');
     const key = (keyInput.value || '').trim();
+    if (!key && keyEmailedTo) {   // the key is on its way by email: setup can finish now, the key is pasted in later
+      showToast(`Your key is on its way to ${keyEmailedTo} — paste it into Settings → Version & License when it arrives.`, 6000);
+      return finish();
+    }
     if (!key) {
       status.style.color = '#ff8585';
       status.textContent = 'Please enter your license key.';
@@ -719,6 +739,7 @@ async function init() {
         // banners above for attention on the very first paint — same
         // reasoning as startTour()'s own 600ms delay just above.
         setTimeout(() => { try { maybeShowFeedbackPopup(s); } catch (e) { console.error('feedback popup', e); } }, 1200);
+        setTimeout(() => { try { maybeShowSupportPopup(s); } catch (e) { console.error('support popup', e); } }, 6000);   // after the feedback prompt had its chance
       }
       // HA alert banner — host AND slave (a slave proxies the active list).
       checkHaAlertBannerApp();
@@ -1206,6 +1227,47 @@ function closeFeedbackPopup() {
       sendBtn.disabled = false;
     }
   });
+})();
+
+// ── Occasional donation prompt ───────────────────────────────────────────────
+// Much rarer than the feedback prompt above, and never in a household's first two months. Host-only, like the feedback prompt. Eligibility is one settings field,
+// support_popup_next_eligible_at (an ISO timestamp), kept the same way as the feedback prompt's: the first time this code runs on a device it only schedules
+// the first prompt SUPPORT_FIRST_DAYS out (a new install and an existing one that just updated both get the quiet period), "Maybe later" / closing waits
+// SUPPORT_SNOOZE_DAYS, tapping a donate link waits a year, and "Don't ask again" pushes it ~10 years out. It shows nothing at all unless the central server
+// has a PayPal or Venmo link, never in a demo, never over another open popup, and it is deliberately NOT in What's New.
+const SUPPORT_FIRST_DAYS = 60, SUPPORT_SNOOZE_DAYS = 90, SUPPORT_DONATED_DAYS = 365, SUPPORT_OPTOUT_DAYS = 3650;
+async function maybeShowSupportPopup(s) {
+  if (!s || window.__isDemo) return;
+  const nextEligible = s.support_popup_next_eligible_at ? new Date(s.support_popup_next_eligible_at).getTime() : 0;
+  if (!nextEligible) { await scheduleNextSupportPopup(SUPPORT_FIRST_DAYS); return; }   // never scheduled: start the quiet period, show nothing now
+  if (Date.now() < nextEligible) return;
+  if (document.querySelector('.overlay.open')) return;                                   // something else is open (the feedback prompt, an editor): try again next time
+  let links = null;
+  try { links = await apiFetch('/api/support-links'); } catch { return; }
+  const paypal = links && /^https:\/\//i.test(links.paypalUrl || '') ? links.paypalUrl : '';
+  const venmo = links && /^https:\/\//i.test(links.venmoUrl || '') ? links.venmoUrl : '';
+  if (!paypal && !venmo) return;                                                        // nowhere to send anyone: stay quiet
+  if (document.querySelector('.overlay.open')) return;
+  const set = (id, url) => { const a = document.getElementById(id); if (!a) return; a.href = url || '#'; a.style.display = url ? '' : 'none'; };
+  set('sp-paypal', paypal); set('sp-venmo', venmo);
+  const overlay = document.getElementById('support-popup-overlay');
+  if (overlay) overlay.classList.add('open');
+}
+async function scheduleNextSupportPopup(days) {
+  const next = new Date(Date.now() + days * 86_400_000).toISOString();
+  try { await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ support_popup_next_eligible_at: next }) }); } catch {}
+}
+(function wireSupportPopup() {
+  const overlay = document.getElementById('support-popup-overlay');
+  if (!overlay) return;
+  const close = () => overlay.classList.remove('open');
+  const later = async () => { close(); await scheduleNextSupportPopup(SUPPORT_SNOOZE_DAYS); };
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) later(); });
+  const closeBtn = document.getElementById('sp-close-btn'), snooze = document.getElementById('sp-snooze-btn'), optOut = document.getElementById('sp-optout-btn');
+  if (closeBtn) closeBtn.addEventListener('click', later);
+  if (snooze) snooze.addEventListener('click', later);
+  if (optOut) optOut.addEventListener('click', async () => { close(); await scheduleNextSupportPopup(SUPPORT_OPTOUT_DAYS); });
+  ['sp-paypal', 'sp-venmo'].forEach((id) => { const a = document.getElementById(id); if (a) a.addEventListener('click', async () => { close(); await scheduleNextSupportPopup(SUPPORT_DONATED_DAYS); }); });   // the link itself opens in a new tab
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════

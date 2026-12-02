@@ -7029,7 +7029,8 @@ app.post('/api/register-trial', async (req, res) => {
       // vulnerability that got fixed there, just reached through a
       // different door. Nothing to save locally yet; the wizard tells the
       // person to check their email and paste the key in themselves.
-      return res.json({ ok: true, emailed: true });
+      // The wizard is told whether this was a brand-new address (the key was emailed to it) or one that already had a key.
+      return res.json({ ok: true, emailed: true, created: !!result.created });
     }
     throw new Error('No license key returned.');
   } catch (e) {

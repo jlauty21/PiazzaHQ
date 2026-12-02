@@ -4469,6 +4469,17 @@
   "Google could not find a route between those addresses": "Google hat zwischen diesen Adressen keine Route gefunden",
   "Google did not say how long the route takes": "Google hat die Dauer der Route nicht angegeben",
   "Failed to parse {what} response": "Die Antwort ({what}) konnte nicht gelesen werden",
-  "Google refused the request. In the Google Cloud Console (APIs & Services > Library) switch on \"{api}\" for the project this API key belongs to, make sure billing is on for it and that the key is not restricted to other APIs, then try again. Google said: {detail}": "Google hat die Anfrage abgelehnt. Aktiviere in der Google Cloud Console (APIs & Dienste > Bibliothek) „{api}“ für das Projekt, zu dem dieser API-Schlüssel gehört, stelle sicher, dass die Abrechnung dafür aktiv ist und der Schlüssel nicht auf andere APIs beschränkt ist, und versuche es dann erneut. Google sagt: {detail}"
+  "Google refused the request. In the Google Cloud Console (APIs & Services > Library) switch on \"{api}\" for the project this API key belongs to, make sure billing is on for it and that the key is not restricted to other APIs, then try again. Google said: {detail}": "Google hat die Anfrage abgelehnt. Aktiviere in der Google Cloud Console (APIs & Dienste > Bibliothek) „{api}“ für das Projekt, zu dem dieser API-Schlüssel gehört, stelle sicher, dass die Abrechnung dafür aktiv ist und der Schlüssel nicht auf andere APIs beschränkt ist, und versuche es dann erneut. Google sagt: {detail}",
+  "We've emailed your key to {email}. Paste it here when it arrives, or press Finish to add it later in Settings → Version & License.": "Wir haben dir deinen Schlüssel an {email} geschickt. Füge ihn hier ein, sobald er ankommt, oder tippe auf „Fertigstellen“, um ihn später unter Einstellungen → Version & Lizenz hinzuzufügen.",
+  "Your key is on its way to {email} — paste it into Settings → Version & License when it arrives.": "Dein Schlüssel ist unterwegs an {email} – füge ihn unter Einstellungen → Version & Lizenz ein, sobald er ankommt.",
+  "That email address doesn't look right: its domain can't receive mail. Check it for a typo.": "Diese E-Mail-Adresse scheint nicht zu stimmen: Die Domain kann keine E-Mails empfangen. Prüfe sie auf einen Tippfehler.",
+  "Too many tries. Please wait a while and try again.": "Zu viele Versuche. Bitte warte eine Weile und versuche es dann erneut.",
+  "We couldn't email your key right now. Please try again in a few minutes.": "Wir konnten dir deinen Schlüssel gerade nicht per E-Mail schicken. Bitte versuche es in ein paar Minuten erneut.",
+  "☕ Enjoying Piazza HQ?": "☕ Gefällt dir Piazza HQ?",
+  "Piazza HQ is free, and it's built and looked after by one person who uses it at home every day too. If it has made your house a little easier to run, a small donation helps keep it going.": "Piazza HQ ist kostenlos und wird von einer einzelnen Person gebaut und gepflegt, die es zu Hause ebenfalls jeden Tag benutzt. Wenn es dir den Haushalt ein bisschen leichter gemacht hat, hilft eine kleine Spende, das Projekt am Laufen zu halten.",
+  "It pays for the servers behind updates and gives me more time to build the things you ask for.": "Sie bezahlt die Server hinter den Updates und gibt mir mehr Zeit, die Dinge zu bauen, die du dir wünschst.",
+  "Donate with PayPal": "Mit PayPal spenden",
+  "Donate with Venmo": "Mit Venmo spenden",
+  "Completely optional. Everything in Piazza HQ stays free either way.": "Völlig freiwillig. Alles in Piazza HQ bleibt in jedem Fall kostenlos."
  }
 }

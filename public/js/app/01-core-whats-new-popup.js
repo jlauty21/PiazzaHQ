@@ -30,6 +30,10 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.94.5': [
+    'Fixed: a scheduled screen switch no longer interrupts you while you add a calendar entry or type in a field.',
+    'Fixed: rotating widgets now pause while a popup is open or you are typing.',
+  ],
   '1.94.4': [
     'New: the screensaver can take turns with your layout (Devices → your screen → Photo Screensaver).',
     'New: choose which country your news comes from (Settings → News).',

@@ -4469,6 +4469,17 @@
   "Google could not find a route between those addresses": "Google no encontró ninguna ruta entre esas direcciones",
   "Google did not say how long the route takes": "Google no indicó cuánto dura la ruta",
   "Failed to parse {what} response": "No se pudo leer la respuesta ({what})",
-  "Google refused the request. In the Google Cloud Console (APIs & Services > Library) switch on \"{api}\" for the project this API key belongs to, make sure billing is on for it and that the key is not restricted to other APIs, then try again. Google said: {detail}": "Google rechazó la solicitud. En la Google Cloud Console (API y servicios > Biblioteca) activa «{api}» para el proyecto al que pertenece esta clave de API, asegúrate de que la facturación esté activa y de que la clave no esté restringida a otras API, y vuelve a intentarlo. Google dijo: {detail}"
+  "Google refused the request. In the Google Cloud Console (APIs & Services > Library) switch on \"{api}\" for the project this API key belongs to, make sure billing is on for it and that the key is not restricted to other APIs, then try again. Google said: {detail}": "Google rechazó la solicitud. En la Google Cloud Console (API y servicios > Biblioteca) activa «{api}» para el proyecto al que pertenece esta clave de API, asegúrate de que la facturación esté activa y de que la clave no esté restringida a otras API, y vuelve a intentarlo. Google dijo: {detail}",
+  "We've emailed your key to {email}. Paste it here when it arrives, or press Finish to add it later in Settings → Version & License.": "Hemos enviado tu clave a {email}. Pégala aquí cuando llegue, o pulsa Finalizar para añadirla más tarde en Ajustes → Versión y licencia.",
+  "Your key is on its way to {email} — paste it into Settings → Version & License when it arrives.": "Tu clave va de camino a {email}: pégala en Ajustes → Versión y licencia cuando llegue.",
+  "That email address doesn't look right: its domain can't receive mail. Check it for a typo.": "Esa dirección de correo no parece correcta: su dominio no puede recibir correo. Revisa que no tenga un error de escritura.",
+  "Too many tries. Please wait a while and try again.": "Demasiados intentos. Espera un rato e inténtalo de nuevo.",
+  "We couldn't email your key right now. Please try again in a few minutes.": "No hemos podido enviarte la clave por correo ahora mismo. Inténtalo de nuevo en unos minutos.",
+  "☕ Enjoying Piazza HQ?": "☕ ¿Te gusta Piazza HQ?",
+  "Piazza HQ is free, and it's built and looked after by one person who uses it at home every day too. If it has made your house a little easier to run, a small donation helps keep it going.": "Piazza HQ es gratis, y lo crea y lo mantiene una sola persona que también lo usa en casa todos los días. Si te ha hecho la casa un poco más fácil de llevar, una pequeña donación ayuda a que siga adelante.",
+  "It pays for the servers behind updates and gives me more time to build the things you ask for.": "Sirve para pagar los servidores de las actualizaciones y me da más tiempo para crear lo que pides.",
+  "Donate with PayPal": "Donar con PayPal",
+  "Donate with Venmo": "Donar con Venmo",
+  "Completely optional. Everything in Piazza HQ stays free either way.": "Totalmente opcional. Todo en Piazza HQ sigue siendo gratis en cualquier caso."
  }
 }
