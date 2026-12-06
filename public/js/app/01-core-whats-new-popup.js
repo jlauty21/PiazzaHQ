@@ -30,6 +30,9 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.2': [
+    'Fixed: the tap that wakes the screen from the photo screensaver no longer also presses whatever is underneath it, like opening a calendar or meal popup on slower screens.',
+  ],
   '1.95.1': [
     'Fixed: the weather location now finds your own country\'s ZIP or postal code and you can also search by city name or use your Home Assistant home.',
   ],

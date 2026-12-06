@@ -801,7 +801,10 @@ async function init() {
     }
     ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'].forEach((type) => window.addEventListener(type, (e) => {
       const now = performance.now();
-      if (active) { lastInput = now; previewUntil = 0; swallowUntil = now + 700; e.stopPropagation(); if (e.cancelable) e.preventDefault(); leave(); return; }
+      // The swallow window starts AFTER leave() has rebuilt the layout: on a slow Pi that rebuild can take most of a second, and the rest of the same
+      // tap (pointerup / mouseup / click) is queued behind it and only reaches us once it is done. Timing the window from the start of the touch let
+      // that tail through to whatever sits under the photo (a meal-planner or calendar popup opened by the wake-up tap).
+      if (active) { lastInput = now; previewUntil = 0; e.stopPropagation(); if (e.cancelable) e.preventDefault(); leave(); swallowUntil = performance.now() + 700; return; }
       if (now < swallowUntil) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); return; }   // the rest of the wake-up touch
       lastInput = now;
     }, { capture: true, passive: false }));
