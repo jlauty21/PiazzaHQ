@@ -688,48 +688,6 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
     });
 }
 
-function drawWidgetSettingsPanel_Wire_sports(_c) {
-  const { w } = _c;
-    if ($('sp-font-range')) $('sp-font-range').addEventListener('input', (e) => {
-      w.spFontPx = parseInt(e.target.value);
-      $('sp-font-val').textContent = w.spFontPx + 'px';
-    });
-    const renderResults = (teams) => {
-      const box = $('sp-results');
-      if (!box) return;
-      if (!teams.length) { box.innerHTML = `<p style="font-size:12px;color:var(--muted)">No teams found — try a different spelling.</p>`; return; }
-      box.innerHTML = teams.map(t => `
-        <button type="button" class="sp-result-pick" data-id="${t.id}" data-name="${escapeHtml(t.name)}" data-badge="${escapeHtml(t.badge||'')}"
-          style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 10px;cursor:pointer;text-align:left;width:100%">
-          ${t.badge ? `<img src="${escapeHtml(t.badge)}" style="width:30px;height:30px;object-fit:contain">` : '<span style="width:30px"></span>'}
-          <span style="flex:1"><b>${escapeHtml(t.name)}</b><br><span style="font-size:11px;color:var(--muted)">${escapeHtml(t.sport)}${t.league ? ' · ' + escapeHtml(t.league) : ''}</span></span>
-        </button>`).join('');
-      box.querySelectorAll('.sp-result-pick').forEach(btn => btn.addEventListener('click', () => {
-        w.spTeamId = btn.dataset.id;
-        w.spTeamName = btn.dataset.name;
-        w.spTeamBadge = btn.dataset.badge || null;
-        autoSaveLayout();
-        drawWidgetSettingsPanel();
-      }));
-    };
-    const doSearch = async () => {
-      const q = $('sp-search-input').value.trim();
-      if (!q) return;
-      $('sp-results').innerHTML = `<p style="font-size:12px;color:var(--muted)">Searching…</p>`;
-      try {
-        const r = await apiFetch(`/api/sports/search-team?q=${encodeURIComponent(q)}`);
-        renderResults(r.teams || []);
-      } catch { $('sp-results').innerHTML = `<p style="font-size:12px;color:var(--muted)">❌ Search failed.</p>`; }
-    };
-    if ($('sp-search-btn')) $('sp-search-btn').addEventListener('click', doSearch);
-    if ($('sp-search-input')) $('sp-search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-    if ($('sp-change-btn')) $('sp-change-btn').addEventListener('click', () => {
-      w.spTeamId = null; w.spTeamName = null; w.spTeamBadge = null;
-      autoSaveLayout();
-      drawWidgetSettingsPanel();
-    });
-}
-
 function drawWidgetSettingsPanel_Wire_stocks(_c) {
   const { w } = _c;
     $('stock-font-range').addEventListener('input', (e) => {

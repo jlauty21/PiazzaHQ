@@ -573,7 +573,8 @@ const WIDGET_DEFS = [
   { type:'onthisday', label:'On This Day', icon:'📜' },
   { type:'dailyquote', label:'Daily Quote', icon:'💬' },
   { type:'version', label:'Version', icon:'🔖' },
-  { type:'sports', label:'Sports Scores', icon:'🏈' },
+  { type:'gamehub', label:'Game Hub', icon:'🏟️' },
+  { type:'sports', label:'Sports Scores (replaced)', icon:'🏈' },   // not in any category: only here so a layout that still has one can name it and delete it
   { type:'metar', label:'METAR/TAF', icon:'✈️' },
   { type:'decoration', label:'Decoration', icon:'🌿' },
   { type:'entitystatus', label:'Entity Status', icon:'🏠' },
@@ -586,7 +587,7 @@ const WIDGET_CATEGORIES = [
   { id:'calendar', label:'Calendar', icon:'🗓️', types:['minical','upcoming','today','agenda'] },
   { id:'weather',  label:'Weather',  icon:'☀️', types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
   { id:'tasks',    label:'Tasks',    icon:'✅', types:['tasks','tasksCombined','todo'] },
-  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','sports','travel','flightmap','version'] },
+  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','sports','gamehub','travel','flightmap','version'] },
   { id:'photos',   label:'Photos',   icon:'🖼️', types:['photo'] },
   { id:'family',   label:'Family',   icon:'🧹', types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
   { id:'utility',  label:'Utility',  icon:'▦', types:['qrcode','webpage'] },
@@ -636,8 +637,8 @@ function buildNewWidgetDefaults(type) {
   else if (type === 'timer') { w.w = 22; w.h = 18; w.timerTitle = 'Timer'; w.timerMinutes = 5; w.timerFontPx = 32; }
   else if (type === 'onthisday') { w.w = 30; w.h = 40; w.otdFontPx = 15; w.otdMaxItems = 4; }
   else if (type === 'dailyquote') { w.w = 32; w.h = 20; w.dqFontPx = 20; }
+  else if (type === 'gamehub') { w.w = 34; w.h = 40; w.ghView = 'live'; w.ghVisibility = 'today'; w.ghLeadMin = 120; w.ghLingerMin = 30; w.ghFontPx = 20; }
   else if (type === 'version') { w.w = 30; w.h = 16; w.verFontPx = 20; w.verShowScreens = false; }
-  else if (type === 'sports') { w.w = 24; w.h = 32; w.spFontPx = 16; }
   else if (type === 'metar') { w.w = 26; w.h = 34; w.wxIcao = ''; w.wxShowTaf = true; w.wxFontPx = 16; }
   else if (type === 'agenda') { w.w = 32; w.h = 55; w.agDays = 7; }
   else if (type === 'tasksCombined') { w.w = 32; w.h = 55; w.projectIds = []; w.projectNames = {}; }

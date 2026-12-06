@@ -433,7 +433,7 @@ async function init() {
     _redrawTimer = setTimeout(() => { _redrawTimer = 0; try { renderLayout(); } catch (e) { console.error('init: render', e); } }, 300);
   };
   const _lookups = [fetchEvents(), fetchReminders(), fetchMessages(), fetchCameras(), fetchMeals(), fetchWeather(), fetchPhotos(), fetchProfiles(), fetchFlightmap(true),
-    fetchTasksForLayout(), fetchTodoForLayout(), fetchShoppingListForLayout(), fetchNews(), fetchStocks(), fetchChoreChart(), fetchStickersForLayout(), fetchAirQuality(), fetchTravelTimes(), fetchOnThisDay(), fetchDailyQuote(), fetchSports(), fetchMetarTaf(), fetchHaEntities()]
+    fetchTasksForLayout(), fetchTodoForLayout(), fetchShoppingListForLayout(), fetchNews(), fetchStocks(), fetchChoreChart(), fetchStickersForLayout(), fetchAirQuality(), fetchTravelTimes(), fetchOnThisDay(), fetchDailyQuote(), fetchMetarTaf(), fetchHaEntities()]
     .map((pr) => Promise.resolve(pr).then(redrawSoon, redrawSoon));
   await Promise.race([Promise.allSettled(_lookups), new Promise((r) => setTimeout(r, 1500))]);
   fetchEventHistory().then(renderLayout).catch(()=>{}); // deep history in background
@@ -532,7 +532,6 @@ async function init() {
   setInterval(async ()=>{ await fetchTravelTimes(); renderLayout(); }, 300_000);  // 5min — traffic conditions change fast
   setInterval(async ()=>{ await fetchOnThisDay(); renderLayout(); }, 3_600_000);  // hourly — server caches per-day anyway, this just catches midnight rollover
   setInterval(async ()=>{ await fetchDailyQuote(); renderLayout(); }, 3_600_000); // hourly — same reasoning
-  setInterval(async ()=>{ await fetchSports(); renderLayout(); }, 900_000);       // 15min — schedule/final scores, not live in-play
   setInterval(async ()=>{ await fetchMetarTaf(); renderLayout(); }, 600_000);     // 10min — matches server cache
 
   // Full-page auto-reload (like pressing F5), per-display setting, every 6 hours by default (0 = off). A

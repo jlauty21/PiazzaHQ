@@ -311,52 +311,9 @@ function renderDailyQuote(widget) {
   </div>`;
 }
 
-// ── Sports Scores widget ─────────────────────────────────────────────────────
-function renderSports(widget) {
-  const w = widget || {};
-  const fontPx = w.spFontPx || 16;
-  const style = `--sp-font:calc(${fontPx}px * var(--ui-scale,1))`;
-  if (!w.spTeamId) {
-    return `<div class="w-sports" style="${style}"><div class="no-data">Pick a team in widget settings</div></div>`;
-  }
-  const key = String(w.spTeamId);
-  const data = state.sports && state.sports[key];
-  const err = state.sportsError && state.sportsError[key];
-  if (!data) {
-    return `<div class="w-sports" style="${style}">
-      ${w.spTeamBadge ? `<img class="sp-badge" src="${escapeHtmlD(w.spTeamBadge)}" alt="">` : ''}
-      <div class="sp-team">${escapeHtmlD(w.spTeamName || 'Team')}</div>
-      <div class="no-data">${err ? escapeHtmlD(err) : 'Loading…'}</div>
-    </div>`;
-  }
-  const fmtGame = (e, isNext) => {
-    if (!e) return `<div class="sp-empty">${isNext ? 'No upcoming game found' : 'No recent game found'}</div>`;
-    const homeIsTeam = (e.home || '').toLowerCase() === (w.spTeamName || '').toLowerCase();
-    const scoreKnown = e.homeScore != null && e.awayScore != null;
-    let scoreLine = '';
-    if (scoreKnown) {
-      const teamScore = homeIsTeam ? e.homeScore : e.awayScore;
-      const oppScore = homeIsTeam ? e.awayScore : e.homeScore;
-      const result = teamScore > oppScore ? 'W' : teamScore < oppScore ? 'L' : 'T';
-      scoreLine = `<span class="sp-result sp-${result.toLowerCase()}">${result}</span> ${e.homeScore}–${e.awayScore}`;
-    }
-    return `
-      <div class="sp-matchup">${escapeHtmlD(e.home)} vs ${escapeHtmlD(e.away)}</div>
-      ${scoreKnown ? `<div class="sp-score">${scoreLine}</div>` : `<div class="sp-date">${escapeHtmlD(e.date)}${e.time ? ' · ' + escapeHtmlD(e.time) : ''}</div>`}
-    `;
-  };
-  return `<div class="w-sports" style="${style}">
-    ${w.spTeamBadge ? `<img class="sp-badge" src="${escapeHtmlD(w.spTeamBadge)}" alt="">` : ''}
-    <div class="sp-team">${escapeHtmlD(w.spTeamName || 'Team')}</div>
-    <div class="sp-section">
-      <div class="sp-label">Next Game</div>
-      ${fmtGame(data.nextEvent, true)}
-    </div>
-    <div class="sp-section">
-      <div class="sp-label">Last Game</div>
-      ${fmtGame(data.lastEvent, false)}
-    </div>
-  </div>`;
+// ── Sports Scores widget (replaced by Game Hub): a layout that still has one shows this message until the widget is deleted ──
+function renderSportsReplaced() {
+  return '<div class="w-sports"><div class="sp-replaced"><span class="sp-replaced-icon">🏈</span><span class="sp-replaced-text">This widget was replaced by Game Hub. Delete it and add a Game Hub widget.</span></div></div>';
 }
 
 // ── METAR/TAF widget ──────────────────────────────────────────────────────────
@@ -1303,7 +1260,7 @@ async function fetchAllWidgetDataSet() {
   await Promise.allSettled([
     fetchWeather(), fetchTasksForLayout(), fetchTodoForLayout(), fetchShoppingListForLayout(),
     fetchNews(), fetchStocks(), fetchChoreChart(), fetchStickersForLayout(), fetchAirQuality(), fetchTravelTimes(),
-    fetchOnThisDay(), fetchDailyQuote(), fetchSports(), fetchMetarTaf(),
+    fetchOnThisDay(), fetchDailyQuote(), fetchMetarTaf(),
   ]);
 }
 

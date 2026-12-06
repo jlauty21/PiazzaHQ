@@ -591,6 +591,9 @@ function renderSettings_Build_contentMarkup(_c) {
       </div>
     </div>
 
+    <div class="section-header">Game Hub</div>
+    <div class="settings-card" id="s-gh-card"></div>
+
     <div class="section-header">Cameras</div>
     <div class="settings-card">
       <p style="font-size:13px;color:var(--muted);margin:0 0 12px">The cameras Piazza HQ can show: as tiles on a tablet, or in a Camera widget on a display. Cameras from Home Assistant, Google Nest included, need no stream address.</p>

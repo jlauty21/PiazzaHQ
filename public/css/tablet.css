@@ -329,3 +329,10 @@ button { font-family: inherit; color: inherit; }
 /* a Home Assistant camera's live view (WebRTC by way of the server) */
 .tb-camvideo { width: 100%; max-height: 70vh; border-radius: 14px; background: #000; object-fit: contain; display: block; }
 .tb-camwait { color: var(--muted); font-size: 17px; text-align: center; margin: 24px 0; }
+
+/* Game Hub tile (js/tablet/11-gamehub.js): the wall display widget's drawing (css/display/08-gamehub.css, js/shared/gamehub-render.js) inside a tile. The text grows with the tile's width. */
+.tb-tile.gh-tile { container-type: inline-size; display: block; padding: 10px 12px; overflow: hidden; text-align: left; }
+.tb-tile.gh-tile .w-gamehub { color: inherit; --gh-font: clamp(11px, 4.4cqw, 21px); }
+.tb-tile.gh-tile.t-small .w-gamehub { --gh-font: clamp(10px, 3.8cqw, 18px); } .tb-tile.gh-tile.t-large .w-gamehub { --gh-font: clamp(13px, 5.2cqw, 25px); }
+.tb-ghbody { min-height: 120px; overflow: visible; height: auto; } .tb-ghpk { width: 100%; }
+.tb-sheet.tb-ghsheet { width: min(900px, 100%); }

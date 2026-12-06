@@ -19,6 +19,7 @@ const ROT_EMPTY = {
   tasks: (el) => !!el.querySelector('.no-data'),
   tasksCombined: (el) => !!el.querySelector('.no-data'),
   recipe: (el) => !!el.querySelector('.rcw-empty'),
+  gamehub: (el) => !!el.querySelector('.gh-empty'),
   kiddrawing: (el) => !!el.querySelector('.kd-empty'),
   mealplan: (el) => !!el.querySelector('.mp-hint'),
   messageboard: (el) => { const l = el.querySelector('.mb-list'); return !!l && !l.children.length; },
@@ -40,6 +41,12 @@ function rotSecondsOf(w, list) {
   if (own >= ROT_MIN_SECONDS) return Math.min(ROT_MAX_SECONDS, own);
   const every = Number(list[0].rotEvery);
   return every >= ROT_MIN_SECONDS ? Math.min(ROT_MAX_SECONDS, every) : ROT_DEFAULT_SECONDS;
+}
+// A Game Hub member set to "stay on this while a game is on" keeps its group on itself while one of its teams or leagues is playing (its lead time before the start to its linger time after the final).
+// Someone touching the wall still moves it for a minute, like any other rotation.
+function rotHoldIndex(list, now) {
+  if (typeof ghWidgetGameOn !== 'function') return -1;
+  return list.findIndex((m) => m.rotHold === true && m.type === 'gamehub' && rotAvail(m) && ghWidgetGameOn(m, now));
 }
 function rotIsEmpty(w) {
   const test = ROT_EMPTY[w.type], el = rotEl(w);
@@ -89,6 +96,7 @@ function applyRotations() {
     if (run.idx >= list.length) run.idx = 0;
     const none = !list.some((m) => rotAvail(m));                            // nobody is in their window: the space stays empty
     if (!none && !rotAvail(list[run.idx])) run.idx = rotNext(list, run.idx, 1, false);
+    if (!editModeActive && Date.now() >= run.pausedUntil) { const h = rotHoldIndex(list, Date.now()); if (h >= 0) run.idx = h; }      // a game is on for a member that stays on it
     if (!editModeActive && list[0].rotSkipEmpty !== false && rotIsEmpty(list[run.idx])) run.idx = rotNext(list, run.idx, 1, true);       // never open on an empty one
     list.forEach((m, i) => {
       const el = rotEl(m);
@@ -130,7 +138,11 @@ function drawRotControls(id, list, run) {
   box.style.cssText = 'left:' + cur.style.left + ';top:' + cur.style.top + ';width:' + cur.style.width + ';height:' + cur.style.height + ';z-index:' + ((parseInt(cur.style.zIndex, 10) || 0) + 1000);
   if (editModeActive) {
     box.className = 'rot-edit';
-    box.innerHTML = '<button type="button" data-dir="-1" aria-label="Previous">‹</button><span>' + (run.idx + 1) + ' / ' + list.length + '</span><button type="button" data-dir="1" aria-label="Next">›</button>';
+    // the Previous / counter / Next buttons sit just above the widget so they never cover its own header; a widget too near the top of the screen has no room above, so they go in its bottom-left corner instead
+    const barH = (document.getElementById('edit-mode-bar') || {}).offsetHeight || 56;       // the edit bar across the top must stay clear too
+    if (cur.offsetTop - 40 >= barH + 4) { box.style.top = (cur.offsetTop - 40) + 'px'; box.style.height = '36px'; }
+    else { box.style.alignItems = 'flex-end'; box.style.padding = '0 0 6px 6px'; box.style.boxSizing = 'border-box'; }
+    box.innerHTML ='<button type="button" data-dir="-1" aria-label="Previous">‹</button><span>' + (run.idx + 1) + ' / ' + list.length + '</span><button type="button" data-dir="1" aria-label="Next">›</button>';
   } else {
     box.className = 'rot-dots';
     box.innerHTML = '<div class="rot-dots-row">' + list.map((m, i) => rotAvail(m) ? '<button type="button" data-i="' + i + '" class="' + (i === run.idx ? 'on' : '') + '"></button>' : '').join('') + '</div>';
@@ -183,6 +195,8 @@ setInterval(() => {
     if (list[0].rotSync === true) { synced.push([id, list, run]); return; }       // these move together, below
     if (now < run.pausedUntil) return;
     if (run.idx >= list.length) run.idx = 0;
+    const hold = rotHoldIndex(list, now);
+    if (hold >= 0) { run.since = now; if (hold !== run.idx) { run.idx = hold; changed = true; } return; }       // stay on the game
     const skip = list[0].rotSkipEmpty !== false, cur = list[run.idx];
     const due = now - run.since >= rotSecondsOf(cur, list) * 1000, curEmpty = (skip && rotIsEmpty(cur)) || !rotAvail(cur);
     if (!due && !curEmpty) return;
@@ -196,6 +210,8 @@ setInterval(() => {
     const due = now - rotSyncRun.since >= beat * 1000;
     synced.forEach(([, list, run]) => {
       if (run.idx >= list.length) run.idx = 0;
+      const hold = rotHoldIndex(list, now);
+      if (hold >= 0) { run.since = now; if (hold !== run.idx) { run.idx = hold; changed = true; } return; }
       const skip = list[0].rotSkipEmpty !== false, curEmpty = (skip && rotIsEmpty(list[run.idx])) || !rotAvail(list[run.idx]);
       if (!due && !curEmpty) return;
       const j = rotNext(list, run.idx, 1, skip);
@@ -247,7 +263,7 @@ function rotWidgetName(w) {
   const same = (state.layout || []).filter((x) => x.type === w.type);
   return same.length > 1 ? base + ' (' + (same.indexOf(w) + 1) + ')' : base;
 }
-const ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays'];
+const ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
 function rotClear(w) { for (const f of ROT_FIELDS) delete w[f]; }
 function rotRenumber(list) { list.forEach((m, i) => { m.rotOrder = i; }); }
 // put w into target's rotation (a new one if target had none): same space, same size, last in the order, and the one on show
@@ -305,6 +321,7 @@ function openRotationPanel(id) {
       + (rotGroups().size > 1 ? '<div class="was-toggle-row"><label>Change at the same time as my other rotations</label><input type="checkbox" id="rot-sync"' + (list[0].rotSync === true ? ' checked' : '') + '></div><p class="was-hint" id="rot-sync-note">It only changes at the same time as other rotations that have this box ticked too.</p>' : '')
       + '<div class="was-section-label">This widget</div>'
       + '<div class="was-row"><label>Show this one for (seconds)</label><input class="form-input" id="rot-own" type="number" min="' + ROT_MIN_SECONDS + '" max="' + ROT_MAX_SECONDS + '" placeholder="Same as the others" value="' + (Number(w.rotSeconds) >= ROT_MIN_SECONDS ? Number(w.rotSeconds) : '') + '"></div>'
+      + (w.type === 'gamehub' ? '<div class="was-toggle-row"><label>Stay on this while a game is on</label><input type="checkbox" id="rot-hold"' + (w.rotHold === true ? ' checked' : '') + '></div><p class="was-hint">While one of this widget\'s teams or leagues is playing (from the minutes before the start to the minutes after the final), the rotation stays on it. A touch on the wall still moves it for a minute.</p>' : '')
       + '<div class="was-section-label">Schedule</div>'
       + '<div class="was-row"><label>Show only from</label><input class="form-input" id="rot-from" type="time" value="' + escapeHtmlD(w.rotFrom || '') + '"></div>'
       + '<div class="was-row"><label>until</label><input class="form-input" id="rot-to" type="time" value="' + escapeHtmlD(w.rotTo || '') + '"></div>'
@@ -330,6 +347,8 @@ function openRotationPanel(id) {
   if (every) every.addEventListener('change', () => setAll('rotEvery', Math.max(ROT_MIN_SECONDS, Math.min(ROT_MAX_SECONDS, parseInt(every.value, 10) || ROT_DEFAULT_SECONDS))));
   if (fxSel) fxSel.addEventListener('change', () => setAll('rotFx', fxSel.value));
   if (skip) skip.addEventListener('change', () => setAll('rotSkipEmpty', skip.checked));
+  const holdBox = document.getElementById('rot-hold');
+  if (holdBox) holdBox.addEventListener('change', () => { if (holdBox.checked) w.rotHold = true; else delete w.rotHold; rotCommit(w.id); });
   const syncBox = document.getElementById('rot-sync');
   if (syncBox) syncBox.addEventListener('change', () => { setAll('rotSync', syncBox.checked ? true : undefined); });
   const schedule = (field, value) => { if (value) w[field] = value; else delete w[field]; rotCommit(w.id); };

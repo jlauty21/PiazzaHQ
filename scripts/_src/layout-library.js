@@ -9,7 +9,10 @@ module.exports = function registerLayoutLibrary({ app, db, broadcastUpdate, reso
 
   // Helper: create a new display from explicit layout JSON strings + theme.
   function createDisplayFromLayouts(name, landscapeJson, portraitJson, theme) {
-    const displayName = (name && name.trim()) ? name.trim() : 'Display';
+    let displayName = (name && name.trim()) ? name.trim() : 'Display';
+    // never a second layout with the same name: "Evening" becomes "Evening 2"
+    const taken = new Set(db.prepare(`SELECT name FROM displays`).all().map((d) => String(d.name || '').trim().toLowerCase()));
+    const wanted = displayName; for (let n = 2; taken.has(displayName.toLowerCase()); n++) displayName = `${wanted} ${n}`;
     const slug = slugify(displayName);
     const maxOrder = db.prepare(`SELECT MAX(sort_order) as m FROM displays`).get().m || 0;
     const tx = db.transaction(() => {

@@ -481,7 +481,7 @@ const WIDGET_BASIC_SETTINGS = {
   onthisday:     { fontField: 'otdFontPx',      fontDefault: 15, fontMin: 8,  fontMax: 64,  fontStep: 1 },
   dailyquote:    { fontField: 'dqFontPx',       fontDefault: 20, fontMin: 10, fontMax: 80,  fontStep: 1 },
   version:       { fontField: 'verFontPx',      fontDefault: 20, fontMin: 10, fontMax: 64,  fontStep: 1, titleField: 'verTitle', titlePlaceholder: 'Piazza HQ' },
-  sports:        { fontField: 'spFontPx',       fontDefault: 16, fontMin: 8,  fontMax: 64,  fontStep: 1 },
+  gamehub:       { fontField: 'ghFontPx',       fontDefault: 20, fontMin: 8,  fontMax: 64,  fontStep: 1 },
   metar:         { fontField: 'wxFontPx',       fontDefault: 16, fontMin: 8,  fontMax: 64,  fontStep: 1 },
   text:          { fontField: 'textFontPx',     fontDefault: 28, fontMin: 10, fontMax: 480, fontStep: 2 },
   decoration:    { fontField: 'decorFontPx',    fontDefault: 60, fontMin: 16, fontMax: 300, fontStep: 2 },
@@ -861,7 +861,7 @@ async function deleteWidget(id) {
 // separately-built settings UI ported field-for-field from app.html's own
 // drawWidgetSettingsPanel(), not a generic renderer. Add to this list only
 // alongside actually building that type's render/wire functions.
-const WIDGET_ADVANCED_TYPES = ['actions', 'webpage', 'minical', 'weather', 'weatherCurrent', 'weatherForecast', 'weatherHourly', 'weatherComboForecast', 'todo', 'shoppinglist', 'chorechart', 'chorelb', 'countdown', 'radar', 'qrcode', 'timer', 'moonphase', 'airquality', 'onthisday', 'dailyquote', 'metar', 'clock', 'date', 'news', 'stocks', 'travel', 'sports', 'text', 'decoration', 'upcoming', 'today', 'agenda', 'photo', 'tasks', 'tasksCombined', 'entitystatus', 'smarthomeDashboard', 'groupcontrol', 'messageboard', 'mealplan', 'recipe', 'whiteboard', 'kiddrawing', 'camera', 'flightmap'];
+const WIDGET_ADVANCED_TYPES = ['gamehub', 'actions', 'webpage', 'minical', 'weather', 'weatherCurrent', 'weatherForecast', 'weatherHourly', 'weatherComboForecast', 'todo', 'shoppinglist', 'chorechart', 'chorelb', 'countdown', 'radar', 'qrcode', 'timer', 'moonphase', 'airquality', 'onthisday', 'dailyquote', 'metar', 'clock', 'date', 'news', 'stocks', 'travel', 'text', 'decoration', 'upcoming', 'today', 'agenda', 'photo', 'tasks', 'tasksCombined', 'entitystatus', 'smarthomeDashboard', 'groupcontrol', 'messageboard', 'mealplan', 'recipe', 'whiteboard', 'kiddrawing', 'camera', 'flightmap'];
 
 function openWidgetSettingsPanel(id) {
   const w = state.layout.find(x => String(x.id) === String(id));
@@ -1209,6 +1209,15 @@ async function openWidgetAdvancedPanel(id) {
     if (String(selectedWidgetId) !== String(id)) return;
     body.innerHTML = renderWeatherAdvancedSettings(w, wxSettings);
     wireWeatherAdvancedSettings(w, wxSettings);
+  } else if (w.type === 'gamehub') {
+    title.textContent = 'Game Hub Settings';
+    body.innerHTML = '<p class="was-hint">Loading…</p>';
+    let followed = [];
+    try { const r = await (await fetch('/api/scores/followed')).json(); if (r && Array.isArray(r.followed)) followed = r.followed; } catch {}
+    if (document.getElementById('widget-advanced-panel').style.display === 'none') return;
+    if (String(selectedWidgetId) !== String(id)) return;
+    body.innerHTML = renderGameHubAdvancedSettings(w, followed);
+    wireGameHubAdvancedSettings(w);
   } else if (w.type === 'tasks') {
     title.textContent = 'Tasks (Todoist) Settings';
     body.innerHTML = renderTasksAdvancedSettings(w);
@@ -1363,10 +1372,6 @@ async function openWidgetAdvancedPanel(id) {
     title.textContent = 'Travel Time Settings';
     body.innerHTML = renderTravelAdvancedSettings(w);
     wireTravelAdvancedSettings(w);
-  } else if (w.type === 'sports') {
-    title.textContent = 'Sports Settings';
-    body.innerHTML = renderSportsAdvancedSettings(w);
-    wireSportsAdvancedSettings(w);
   } else if (w.type === 'text') {
     title.textContent = 'Text Settings';
     body.innerHTML = renderTextAdvancedSettings(w);

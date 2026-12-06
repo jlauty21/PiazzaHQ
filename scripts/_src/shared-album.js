@@ -43,6 +43,8 @@ module.exports = function registerSharedAlbum({ path, fs, fetchWithTimeout, app,
   // partition; the list is just for resilience if one is down/renamed.
   const ICLOUD_BOOTSTRAP_HOSTS = ['p23', 'p52', 'p97', 'p113', 'p143', 'p161', 'p192']
     .map(p => `${p}-sharedstreams.icloud.com`);
+  // How long Apple gets to start answering one request (a big album's first answer can be slow). PIAZZA_ICLOUD_TIMEOUT_MS lets a test shorten it.
+  const ICLOUD_TIMEOUT_MS = parseInt(process.env.PIAZZA_ICLOUD_TIMEOUT_MS, 10) || 40000;
   const _icloudTransient = (e) =>
     /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|timed out|socket hang up|network|getaddrinfo/i
       .test(String((e && e.message) || e));
@@ -61,7 +63,7 @@ module.exports = function registerSharedAlbum({ path, fs, fetchWithTimeout, app,
           'User-Agent': 'PiazzaHQ/1.0', 'Origin': 'https://www.icloud.com', 'Accept': '*/*',
         },
         body: JSON.stringify(bodyObj || {}),
-        timeoutMs: 20000,
+        timeoutMs: ICLOUD_TIMEOUT_MS,
         timeoutMessage: 'iCloud request timed out',
       });
     } catch (e) {
@@ -76,7 +78,9 @@ module.exports = function registerSharedAlbum({ path, fs, fetchWithTimeout, app,
       // message silently defeated it, so every modern-token album failed
       // outright instead of trying the next host. Unwrap the real cause.
       const cause = e && e.cause;
-      throw new Error(cause && cause.message ? cause.message : e.message);
+      const why = cause && cause.message ? cause.message : e.message;
+      // Say WHICH Apple server did not answer, so a report from a customer's screen is enough to tell a blocked network from a slow album.
+      throw new Error(why === 'iCloud request timed out' ? `iCloud request timed out after ${Math.round(ICLOUD_TIMEOUT_MS / 1000)} s (${u.host} did not answer)` : why);
     }
     const text = await res.text().catch(() => '');
     let json = null;
@@ -105,10 +109,15 @@ module.exports = function registerSharedAlbum({ path, fs, fetchWithTimeout, app,
       seen.add(k);
       return true;
     });
-    let lastErr;
+    let lastErr, timeouts = 0;
     for (const start of candidates) {
       try { return await icloudStreamFollow(start, token, endpoint, bodyObj); }
-      catch (e) { lastErr = e; if (!_icloudTransient(e)) throw e; }
+      catch (e) {
+        lastErr = e; if (!_icloudTransient(e)) throw e;
+        // A host that goes quiet stays quiet: two silent answers means the next partitions (which all point at the same album host) will not do better, so stop
+        // instead of holding the sync for minutes. A name that does not resolve is quick, so those still fall through to the next one.
+        if (/timed out/i.test(String(e && e.message))) { timeouts++; if (timeouts >= 2) break; }
+      }
     }
     throw lastErr || new Error(`iCloud "${endpoint}": no reachable partition host`);
   }

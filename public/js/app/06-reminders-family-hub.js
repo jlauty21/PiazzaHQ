@@ -977,7 +977,9 @@ async function drawWidgetSettingsPanel() {
       <p style="font-size:11px;color:var(--muted);margin-top:6px">Shows the version this device runs and whether an update is waiting. On a Docker install it says when to update the image. On a mirror screen it also shows how the main host is doing.</p>
     `;
   } else if (w.type === 'sports') {
-    drawWidgetSettingsPanel_Build_sports({ w, _st });
+    _st.typeSpecificHtml = '<p style="font-size:13px;color:var(--muted);margin:0">This widget was replaced by Game Hub. Delete it, then add a Game Hub widget from the list.</p>';
+  } else if (w.type === 'gamehub') {
+    drawWidgetSettingsPanel_Build_gamehub({ w, _st });
   } else if (w.type === 'metar') {
     const fontPx = w.wxFontPx || 16;
     _st.typeSpecificHtml = `
@@ -1578,8 +1580,8 @@ async function drawWidgetSettingsPanel() {
     });
   }
 
-  if (w.type === 'sports') {
-    drawWidgetSettingsPanel_Wire_sports({ w });
+  if (w.type === 'gamehub') {
+    drawWidgetSettingsPanel_Wire_gamehub({ w });
   }
 
   if (w.type === 'metar') {
@@ -1708,6 +1710,14 @@ async function renderRecipesFamilyTab() {
       openPresentController(screenId);
     },
   });
+}
+
+// Pick'em (Game Hub): the screen is js/shared/pickem-ui.js, the same one the phone Family Hub page uses.
+let _pickemUi = null;
+async function renderPickemFamilyTab() {
+  const content = $('content');
+  content.innerHTML = '<div id="pickem-root"></div>';
+  _pickemUi = PickemUI.mount($('pickem-root'), { api: (path, init) => apiFetch(path, init), toast: (m) => showToast(m) });
 }
 
 // Cook a planned recipe on a screen (from the Meals tab): pick the screen, start it at the recipe's own servings.

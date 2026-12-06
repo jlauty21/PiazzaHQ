@@ -104,6 +104,12 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     const { name, info_corner, screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_fade_duration, ambient_photo_interval, ambient_blur_bg, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec, fx_scale, fx_density, tv_control_type, tv_ip, floating_switcher_enabled, floating_switcher_presets, floating_switcher_schedule, floating_switcher_edge, floating_switcher_icon, floating_switcher_color, floating_switcher_style, floating_switcher_bar_mode, floating_switcher_reveal, alert_banner_position, alert_banner_size, alert_banner_style } = req.body;
     const existing = db.prepare(`SELECT device_id FROM screens WHERE device_id = ?`).get(req.params.deviceId);
     if (!existing) return res.status(404).json({ error: 'Screen not found' });
+    // two screens can't share a name (the pickers all over the app list screens by name). Nothing is saved until the name is different; a blank name stays allowed.
+    if (name !== undefined && String(name).trim()) {
+      const want = String(name).trim().toLowerCase();
+      const clash = db.prepare(`SELECT device_id, name FROM screens WHERE device_id != ?`).all(req.params.deviceId).some((s) => String(s.name || '').trim().toLowerCase() === want);
+      if (clash) return res.status(409).json({ error: "You can't have a name the same as another screen. Pick a different name." });
+    }
     if (name !== undefined) {
       db.prepare(`UPDATE screens SET name = ? WHERE device_id = ?`).run(String(name).trim(), req.params.deviceId);
     }

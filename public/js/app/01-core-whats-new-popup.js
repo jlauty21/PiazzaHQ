@@ -30,6 +30,11 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.0': [
+    'New: Game Hub, a widget for live scores, schedules, results and a family pick\'em for the teams you follow, in more than 60 leagues. Set it up in Settings > Game Hub.',
+    'Changed: the old Sports Scores widget is now Game Hub, in the same spot on your layout, and screens and layouts can no longer share a name.',
+    'Fixed: a clearer message when an iCloud shared album can\'t be reached.',
+  ],
   '1.94.5': [
     'Fixed: a scheduled screen switch no longer interrupts you while you add a calendar entry or type in a field.',
     'Fixed: rotating widgets now pause while a popup is open or you are typing.',
@@ -841,7 +846,7 @@ const SETTINGS_ICONS = {
   'Stocks':'📈', 'News':'📰', 'Daily Briefing':'✉️', 'Feedback & Ideas':'💬', 'Version & License':'⬆️', 'Security':'🔒', 'Multi-Device':'🖥️', 'Home Assistant':'🏠', 'Cameras':'📷', 'Home Assistant Control':'🏠', 'Severe Weather Alerts':'⚠️', 'App Preferences':'📱', 'Beta Checklist':'✅',
   'Support the Project':'☕',
   'Push to iCloud Calendar':'📅', 'Push to Google Calendar':'📅', 'Handwriting input':'✍️',
-  'Family profiles':'👥',
+  'Family profiles':'👥', 'Game Hub':'🏟️',
 };
 // Sections nested inside a named group's own mini-accordion, rather than
 // sitting as top-level accordion items — cuts the scanning distance for a

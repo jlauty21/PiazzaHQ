@@ -472,37 +472,6 @@ function drawWidgetSettingsPanel_Build_layoutswitcher(_c) {
     `;
 }
 
-function drawWidgetSettingsPanel_Build_sports(_c) {
-  const { w, _st } = _c;
-    const fontPx = w.spFontPx || 16;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Team</label>
-        ${w.spTeamId ? `
-          <div style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px">
-            ${w.spTeamBadge ? `<img src="${escapeHtml(w.spTeamBadge)}" style="width:36px;height:36px;object-fit:contain">` : ''}
-            <div style="flex:1"><b>${escapeHtml(w.spTeamName||'')}</b></div>
-            <button type="button" class="btn" id="sp-change-btn" style="background:var(--bg);border:1px solid var(--border);padding:6px 12px;font-size:12px">Change</button>
-          </div>
-        ` : `
-          <div style="display:flex;gap:8px">
-            <input class="form-input" id="sp-search-input" placeholder="e.g. Kansas City Chiefs" style="flex:1;font-size:15px;padding:12px 14px">
-            <button type="button" class="btn btn-primary" id="sp-search-btn" style="padding:0 16px">Search</button>
-          </div>
-        `}
-        <div id="sp-results" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
-      </div>
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="sp-font-range" min="8" max="64" step="1" value="${fontPx}">
-          <span class="range-val" id="sp-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px">Shows the next scheduled game and the most recent final score. Real-time in-play score updates aren't available on the free data source this uses.</p>
-    `;
-}
-
 function drawWidgetSettingsPanel_Build_text(_c) {
   const { w, _st } = _c;
     const preset = w.textPreset || 'plain';

@@ -7,6 +7,7 @@
 <title>Family Hub</title>
 <script src="/js/shared/i18n.js"></script>
 <script src="/js/shared/recipes-ui.js"></script>
+<script src="/js/shared/pickem-ui.js"></script>
 <script src="/js/shared/pantry-ui.js"></script>
 <script src="/js/shared/draw-ui.js"></script>
 <link rel="manifest" href="/manifest.json">
@@ -292,6 +293,7 @@
         <button id="subtab-shopping"><span class="ic">🛒</span>Shopping</button>
         <button id="subtab-recipes"><span class="ic">🍳</span>Recipes</button>
         <button id="subtab-board" style="display:none"><span class="ic">🖍️</span>Board</button>
+        <button id="subtab-pickem" style="display:none"><span class="ic">🏆</span>Pick'em</button>
       </div>
       <div id="home-subviews">
         <div id="view-chores" class="subview active">
@@ -328,6 +330,10 @@
         <div id="view-board" class="subview">
           <div id="board-bar" style="display:none;padding:8px 12px"><select id="board-select" style="width:100%;padding:10px;border-radius:10px;background:var(--card);color:var(--text);border:1px solid var(--border,#333);font-size:15px"></select></div>
           <div id="board-host" style="flex:1;min-height:0;padding:0 8px 8px"></div>
+        </div>
+
+        <div id="view-pickem" class="subview">
+          <div id="pickem-root" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
         </div>
 
         <div id="view-recipes" class="subview">
@@ -564,6 +570,8 @@ function showSubtab(subtab) {
   $('subtab-shopping').classList.toggle('active', subtab === 'shopping');
   $('subtab-recipes').classList.toggle('active', subtab === 'recipes');
   $('view-recipes').classList.toggle('active', subtab === 'recipes');
+  $('subtab-pickem').classList.toggle('active', subtab === 'pickem');
+  $('view-pickem').classList.toggle('active', subtab === 'pickem');
   $('subtab-board').classList.toggle('active', subtab === 'board');
   $('view-board').classList.toggle('active', subtab === 'board');
   if (subtab !== 'board') closeBoard();
@@ -575,7 +583,14 @@ function showSubtab(subtab) {
   if (subtab === 'todos') loadTodoLists();
   if (subtab === 'shopping') loadShoppingList();
   if (subtab === 'recipes') loadRecipesTab();
+  if (subtab === 'pickem') loadPickemTab();
   if (subtab === 'board') loadBoardTab();
+}
+// Pick'em (Game Hub): the screen lives in js/shared/pickem-ui.js (the control app's Family Hub uses the same one). Mounted once, redrawn on a live "scores" update.
+let pickemUi = null;
+function loadPickemTab() {
+  if (pickemUi) { pickemUi.refresh(); return; }
+  pickemUi = PickemUI.mount($('pickem-root'), { api: (path, init) => api(path, init), toast: (m) => showToastKid(m) });
 }
 // Recipes: the screens live in js/shared/recipes-ui.js (the control app uses the same ones). Mounted once, redrawn when a live update arrives.
 let recipesUi = null;
@@ -623,7 +638,7 @@ function enterHomeTab() {
   let subtab = 'chores';
   try { subtab = localStorage.getItem(SUBTAB_KEY) || 'chores'; } catch {}
   if (!lastEnabledState[subtab]) {
-    subtab = ['chores', 'todos', 'shopping', 'recipes', 'board'].find(t => lastEnabledState[t]);
+    subtab = ['chores', 'todos', 'shopping', 'recipes', 'pickem', 'board'].find(t => lastEnabledState[t]);
   }
   if (subtab) {
     showSubtab(subtab);
@@ -644,6 +659,7 @@ $('subtab-chores').addEventListener('click', () => showSubtab('chores'));
 $('subtab-todos').addEventListener('click', () => showSubtab('todos'));
 $('subtab-shopping').addEventListener('click', () => showSubtab('shopping'));
 $('subtab-recipes').addEventListener('click', () => showSubtab('recipes'));
+$('subtab-pickem').addEventListener('click', () => showSubtab('pickem'));
 
 // ── To-Dos ───────────────────────────────────────────────────────────────────
 const api = async (path, opts = {}) => {
@@ -1401,6 +1417,7 @@ try {
       if (d.topic === 'chores' && $('view-chores').classList.contains('active')) loadChoresTab();
       if (d.topic === 'boards' && boardCtl && $('view-board').classList.contains('active')) boardCtl.refresh();
       if (d.topic === 'recipes' && recipesUi && $('view-recipes').classList.contains('active')) recipesUi.refresh();
+      if (d.topic === 'scores' && pickemUi && $('view-pickem').classList.contains('active')) pickemUi.refresh();
       // The real fix for "toggle a feature, checkbox updates instantly, but
       // the tab never appears without a reload": the server broadcasts a
       // 'settings' topic on every settings change (from the full app, this
@@ -1784,6 +1801,11 @@ if ('serviceWorker' in navigator) {
 // app's Settings shouldn't be reachable here either, not just hidden in the
 // full app's own nav. Runs before the initial tab activation below so the
 // very first tab shown is already a valid, enabled one.
+// the Pick'em tab only shows once Game Hub is on and at least one team is followed (no door to nothing)
+function pickemWanted(settings) {
+  if (!settings || settings.gh_enabled === '0') return false;
+  try { return JSON.parse(settings.gh_followed || '[]').length > 0; } catch (e) { return false; }
+}
 async function applyFeatureVisibility() {
   let settings = {};
   try { settings = await api('/api/settings'); } catch {}
@@ -1793,6 +1815,7 @@ async function applyFeatureVisibility() {
     shopping: settings.shopping_enabled === '1',
     recipes: settings.recipes_enabled !== '0',  // recipes default ON, like chores
     smarthome: settings.smarthome_enabled === '1',
+    pickem: pickemWanted(settings),   // Game Hub is on and someone follows a team
     board: false,
   };
   try { const bl = await api('/api/boards'); enabled.board = Array.isArray(bl) && bl.length > 0 && typeof DrawUI !== 'undefined'; } catch {}   // there is a Whiteboard widget on some wall layout
@@ -1807,7 +1830,8 @@ async function applyFeatureVisibility() {
   $('subtab-shopping').style.display = enabled.shopping ? '' : 'none';
   $('subtab-recipes').style.display = enabled.recipes ? '' : 'none';
   $('subtab-board').style.display = enabled.board ? '' : 'none';
-  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes || enabled.board;
+  $('subtab-pickem').style.display = enabled.pickem ? '' : 'none';
+  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes || enabled.board || enabled.pickem;
   $('tab-home').style.display = anyHomeFeature ? '' : 'none';
   $('tab-smarthome').style.display = enabled.smarthome ? '' : 'none';
   return enabled;
@@ -1852,7 +1876,7 @@ async function syncTabVisibilityAndFallback() {
   const enabled = await applyFeatureVisibility();
   let currentTab = 'home';
   try { currentTab = localStorage.getItem(TAB_KEY) || 'home'; } catch {}
-  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes;
+  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes || enabled.pickem;
   const currentTabStillUsable = currentTab === 'home' ? anyHomeFeature : enabled.smarthome;
 
   if (!currentTabStillUsable) {
@@ -1874,7 +1898,7 @@ async function syncTabVisibilityAndFallback() {
     let currentSubtab = 'chores';
     try { currentSubtab = localStorage.getItem(SUBTAB_KEY) || 'chores'; } catch {}
     if (!enabled[currentSubtab]) {
-      const fallbackSubtab = ['chores', 'todos', 'shopping', 'recipes'].find(t => enabled[t]);
+      const fallbackSubtab = ['chores', 'todos', 'shopping', 'recipes', 'pickem'].find(t => enabled[t]);
       if (fallbackSubtab) showSubtab(fallbackSubtab);
     }
   }
@@ -1905,7 +1929,7 @@ $('hs-smarthome-enabled').addEventListener('change', (e) => toggleHubFeature('sm
   const enabled = await applyFeatureVisibility();
   let initialTab = 'home';
   try { initialTab = localStorage.getItem(TAB_KEY) || 'home'; } catch {}
-  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes;
+  const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes || enabled.pickem;
   // The remembered/default tab might now be disabled (a feature the person
   // just turned off, or a stale localStorage value from before it was) — fall
   // back to whichever top-level tab is actually usable rather than showing

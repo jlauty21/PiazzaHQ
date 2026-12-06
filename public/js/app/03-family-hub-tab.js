@@ -9,7 +9,7 @@
 // than restructuring three large existing render functions.
 // The sub-tab bar: as many tabs as fit, the rest under "More". Which ones are in the bar is automatic (the ones used most, with recent use counting more) or
 // chosen by hand in "Arrange tabs", and the tab that is open is always in the bar. Kept per browser.
-const FAMILY_TABS = [['chores', '🧹', 'Chores'], ['todo', '✅', 'To-Do'], ['shopping', '🛒', 'Shopping'], ['reminders', '🗑️', 'Reminders'], ['board', '📝', 'Board'], ['meals', '🍽️', 'Meals'], ['recipes', '🍳', 'Recipes']];
+const FAMILY_TABS = [['chores', '🧹', 'Chores'], ['todo', '✅', 'To-Do'], ['shopping', '🛒', 'Shopping'], ['reminders', '🗑️', 'Reminders'], ['board', '📝', 'Board'], ['meals', '🍽️', 'Meals'], ['recipes', '🍳', 'Recipes'], ['pickem', '🏆', "Pick'em"]];
 const FAMILY_PREF_KEY = 'family_hub_tabs_v1';
 function familyPrefs() { try { return JSON.parse(localStorage.getItem(FAMILY_PREF_KEY) || 'null') || {}; } catch { return {}; } }
 function saveFamilyPrefs(p) { try { localStorage.setItem(FAMILY_PREF_KEY, JSON.stringify(p)); } catch { /* not kept */ } }
@@ -75,9 +75,10 @@ async function renderFamilyHubTab() {
     board: !!window._messageboardEnabled,
     meals: !!window._mealplanEnabled,
     recipes: window._recipesEnabled !== false,
+    pickem: !!window._pickemEnabled,
   };
   if (!enabled[familySubtab]) {
-    familySubtab = ['chores', 'todo', 'shopping', 'reminders', 'board', 'meals', 'recipes'].find(t => enabled[t]) || 'chores';
+    familySubtab = ['chores', 'todo', 'shopping', 'reminders', 'board', 'meals', 'recipes', 'pickem'].find(t => enabled[t]) || 'chores';
   }
   await renderFamilySubtab(familySubtab, enabled);
 }
@@ -90,6 +91,7 @@ async function renderFamilySubtab(subtab, enabled) {
   else if (subtab === 'board') await renderBoardFamilyTab();
   else if (subtab === 'meals') await renderMealsFamilyTab();
   else if (subtab === 'recipes') await renderRecipesFamilyTab();
+  else if (subtab === 'pickem') await renderPickemFamilyTab();
   else await renderChoresTab();
 
   enabled = enabled || {
@@ -100,6 +102,7 @@ async function renderFamilySubtab(subtab, enabled) {
     board: !!window._messageboardEnabled,
     meals: !!window._mealplanEnabled,
     recipes: window._recipesEnabled !== false,
+    pickem: !!window._pickemEnabled,
   };
   const content = $('content');
   const prefs = familyPrefs();
@@ -142,8 +145,11 @@ function updateFamilyHubVisibility(s) {
   window._mealplanEnabled = s.mealplan_enabled === '1';
   window._recipesEnabled = s.recipes_enabled !== '0';
   window._flightmapEnabled = s.flightmap_enabled === '1';
-  const enabled = { chores: window._choresEnabled, todo: window._todoEnabled, shopping: window._shoppingEnabled, reminders: window._remindersEnabled, board: window._messageboardEnabled, meals: window._mealplanEnabled, recipes: window._recipesEnabled };
-  const anyEnabled = enabled.chores || enabled.todo || enabled.shopping || enabled.reminders || enabled.board || enabled.meals || enabled.recipes;
+  // Pick'em (Game Hub) shows once Game Hub is on and someone follows a team: no door to nothing
+  // The Settings auto-save passes only the form's own fields, which never include the followed teams, so a save must not read "no teams" and hide the tab: only a body that carries Game Hub's own keys decides it.
+  if (s.gh_followed !== undefined || s.gh_enabled !== undefined) window._pickemEnabled = s.gh_enabled !== '0' && (() => { try { return JSON.parse(s.gh_followed || '[]').length > 0; } catch (e) { return false; } })();
+  const enabled = { chores: window._choresEnabled, todo: window._todoEnabled, shopping: window._shoppingEnabled, reminders: window._remindersEnabled, board: window._messageboardEnabled, meals: window._mealplanEnabled, recipes: window._recipesEnabled, pickem: window._pickemEnabled };
+  const anyEnabled = enabled.chores || enabled.todo || enabled.shopping || enabled.reminders || enabled.board || enabled.meals || enabled.recipes || enabled.pickem;
   const familyTabEl = document.getElementById('tab-family');
   if (familyTabEl) {
     familyTabEl.style.display = anyEnabled ? '' : 'none';
@@ -151,7 +157,7 @@ function updateFamilyHubVisibility(s) {
       const calTab = document.querySelector('.tab[data-tab="calendars"]');
       if (calTab) calTab.click();
     } else if (familyTabEl.classList.contains('active') && !enabled[familySubtab]) {
-      renderFamilySubtab(['chores', 'todo', 'shopping', 'reminders', 'board', 'meals', 'recipes'].find(t => enabled[t]), enabled);
+      renderFamilySubtab(['chores', 'todo', 'shopping', 'reminders', 'board', 'meals', 'recipes', 'pickem'].find(t => enabled[t]), enabled);
     }
   }
 }
@@ -1813,11 +1819,13 @@ function wireProfilesList(displays) {
 
   document.querySelectorAll('.display-rename-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const newName = prompt('Rename profile:', btn.dataset.name);
-      if (!newName || !newName.trim() || newName.trim() === btn.dataset.name) return;
-      await apiFetch(`/api/displays/${btn.dataset.id}`, {
-        method: 'PUT', body: JSON.stringify({ name: newName.trim() }),
+      const others = [...document.querySelectorAll('.display-rename-btn')].filter(b => b !== btn).map(b => b.dataset.name);
+      const newName = askUniqueName('Rename profile:', btn.dataset.name, others, 'layout');
+      if (!newName || newName === btn.dataset.name) return;
+      const r = await apiFetch(`/api/displays/${btn.dataset.id}`, {
+        method: 'PUT', body: JSON.stringify({ name: newName }),
       });
+      if (r && r.error) { alert(r.error); return; }
       showToast('Profile renamed ✓');
       renderLayoutProfilesSubTab();
     });
@@ -1917,6 +1925,7 @@ async function renderLayoutProfilesSubTab() {
   $('display-add-btn').addEventListener('click', async () => {
     const name = $('display-new-name').value.trim();
     if (!name) { showToast('Enter a name for the display'); return; }
+    if (displays.some(d => String(d.name || '').trim().toLowerCase() === name.toLowerCase())) { alert("You can't have a name the same as another layout. Pick a different name."); return; }
     const result = await apiFetch('/api/displays', {
       method: 'POST', body: JSON.stringify({ name }),
     });

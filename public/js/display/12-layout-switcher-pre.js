@@ -167,6 +167,29 @@ function intervalToMs(value, unit) {
   return n * (perUnit[unit] || perUnit.minutes);
 }
 
+// Puts this screen back on its own true layout and theme after a schedule rule or a game-day switch had it showing something else (the same thing for both).
+function revertScheduleOverride() {
+  _scheduleOverrideActive = false;
+  // Deliberately bypasses fetchLayout()'s own echo-suppression guard
+  // (LAYOUT_ECHO_SUPPRESS_MS) — that guard exists to ignore an unwanted
+  // echo of this screen's OWN still-in-flight save, which is exactly
+  // backwards here: this IS the intentional, deliberate re-fetch, not
+  // something to suppress.
+  _lastLocalLayoutSaveAt = 0;
+  fetchLayoutAndRender(currentOrientation);
+  // Also re-fetches and re-applies the screen's own true display-level
+  // config — found missing via direct browser testing, not assumed:
+  // applyLocally() (the schedule-driven switch itself) can override
+  // displayConfig.theme (and calls applyTheme() when it does), but
+  // fetchLayoutAndRender() alone only ever touches widgets/layout, never
+  // displayConfig. Without this, a rotation target with a different
+  // theme than the screen's own assigned display would leave the theme
+  // stuck on whatever the rotation last set, even after everything else
+  // correctly reverted.
+  fetchDisplayConfig().then(() => { try { applyTheme(); } catch {} });
+}
+// true while Game Hub has this screen switched to its game-day display (js/display/19-gameday.js)
+let _gameDayEngaged = false;
 // Checked on a periodic interval (see its own setup near init()). By
 // explicit request, fires a time-mode rule only on an EXACT match against
 // the current minute — not "at or after, as long as it hasn't fired yet
@@ -222,25 +245,9 @@ function checkSchedules() {
   // screen's own true, pre-defined layout. Checked before the "no rules"
   // early return below specifically so this fires whether the rules were
   // disabled OR deleted entirely, not just one of those two cases.
+  if (_gameDayEngaged) return;   // a followed team is playing and Game Hub has this screen on its game-day display: no schedule rule swaps it away (js/display/19-gameday.js)
   if (_scheduleOverrideActive && !rules.some(r => r && r.enabled !== false)) {
-    _scheduleOverrideActive = false;
-    // Deliberately bypasses fetchLayout()'s own echo-suppression guard
-    // (LAYOUT_ECHO_SUPPRESS_MS) — that guard exists to ignore an unwanted
-    // echo of this screen's OWN still-in-flight save, which is exactly
-    // backwards here: this IS the intentional, deliberate re-fetch, not
-    // something to suppress.
-    _lastLocalLayoutSaveAt = 0;
-    fetchLayoutAndRender(currentOrientation);
-    // Also re-fetches and re-applies the screen's own true display-level
-    // config — found missing via direct browser testing, not assumed:
-    // applyLocally() (the schedule-driven switch itself) can override
-    // displayConfig.theme (and calls applyTheme() when it does), but
-    // fetchLayoutAndRender() alone only ever touches widgets/layout, never
-    // displayConfig. Without this, a rotation target with a different
-    // theme than the screen's own assigned display would leave the theme
-    // stuck on whatever the rotation last set, even after everything else
-    // correctly reverted.
-    fetchDisplayConfig().then(() => { try { applyTheme(); } catch {} });
+    revertScheduleOverride();
     return;
   }
   if (!rules.length) return;
@@ -472,7 +479,7 @@ async function switchToLayoutTarget(target, callerTag) {
           fetchTasksForLayout(), fetchTodoForLayout(), fetchShoppingListForLayout(),
           fetchNews(), fetchStocks(), fetchChoreChart(), fetchStickersForLayout(),
           fetchAirQuality(), fetchTravelTimes(), fetchOnThisDay(), fetchDailyQuote(),
-          fetchSports(), fetchMetarTaf(), fetchHaEntities(),
+          fetchMetarTaf(), fetchHaEntities(),
         ]);
         renderLayout();
       })();
@@ -1511,30 +1518,6 @@ async function fetchDailyQuote() {
     state.dailyQuote = null;
     state.dailyQuoteError = 'Could not reach quote service';
   }
-}
-
-async function fetchSports() {
-  const sportsWidgets = state.layout.filter(w => w.type === 'sports' && w.spTeamId);
-  if (!sportsWidgets.length) return;
-  state.sports = state.sports || {};
-  state.sportsError = state.sportsError || {};
-  // Multiple sports widgets could track different teams — fetch each team once
-  // (dedup by id) rather than once per widget instance.
-  const teamIds = [...new Set(sportsWidgets.map(w => String(w.spTeamId)))];
-  await Promise.allSettled(teamIds.map(async (id) => {
-    try {
-      const r = await fetch(`/api/sports/team/${encodeURIComponent(id)}`);
-      const data = await r.json();
-      if (data.error) {
-        state.sportsError[id] = data.error;
-      } else {
-        state.sports[id] = data;
-        state.sportsError[id] = null;
-      }
-    } catch {
-      state.sportsError[id] = 'Could not reach sports service';
-    }
-  }));
 }
 
 async function fetchMetarTaf() {

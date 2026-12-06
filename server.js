@@ -3434,7 +3434,9 @@ function requireAuth(req, res, next) {
     // resolution (screen-config), or plain proxied responses from free
     // external APIs with no credentials in the response body.
     { method: 'GET', path: '/api/metar-taf' },
-    { method: 'GET', path: '/api/sports' },
+    // Game Hub (src/scores.js): the display widget reads scores, logos and the pick'em board with no sign-in. Reads only; followed teams, picks and logo
+    // downloads are writes and stay behind the PIN like every other setting.
+    { method: 'GET', path: '/api/scores' },
     { method: 'GET', path: '/api/travel-time' },
     { method: 'GET', path: '/api/screen-config' },
     // The actual save for Live Editing (drag/resize a widget directly on
@@ -5665,9 +5667,9 @@ const { fetchJsonWithUA } = require('./src/on-this-day.js')({ fetchWithTimeout, 
 // This code lives in src/daily-quote.js. It runs here, at the same place in the file as before.
 require('./src/daily-quote.js')({ app, localDateStr, fetchJsonWithUA, db });
 
-// ── Sports Scores proxy (TheSportsDB, free tier via shared test key "3") ─────
-// This code lives in src/sports.js. It runs here, at the same place in the file as before.
-require('./src/sports.js')({ app, fetchJsonWithUA });
+// ── Game Hub: live scores, followed teams, family pick'em (ESPN's public scoreboard, no key) ───────────────────────────────────────
+// This code lives in src/scores.js (plan: GAME-HUB-PLAN.md). It runs here, at the same place in the file as before.
+require('./src/scores.js')({ app, db, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate, fetchWithTimeout, isSlave: () => isSlave(), hostBaseURL: () => hostBaseURL(), dataPath, fs, path });
 
 // ── METAR/TAF proxy (NOAA Aviation Weather Center, free, no key) ─────────────
 // This code lives in src/metar.js. It runs here, at the same place in the file as before.

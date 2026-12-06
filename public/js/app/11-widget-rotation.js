@@ -3,7 +3,7 @@
 // The layout editor shows one box per rotation (the member being edited) with a "2 of 3" badge; the others wait behind it.
 // Everything here edits the plain fields on the widgets; the layout API and the saved layouts carry them as they are.
 const APP_ROT_DEFAULT_SECONDS = 15, APP_ROT_MIN_SECONDS = 3, APP_ROT_MAX_SECONDS = 600;
-const APP_ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays'];
+const APP_ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
 
 function appRotClear(w) { for (const f of APP_ROT_FIELDS) delete w[f]; }
 function appRotMembers(gid) {
@@ -108,7 +108,7 @@ function appRotBadge(el, w) {
 function rotationSectionHtml(w) {
   const list = w.rotGroup ? appRotMembers(w.rotGroup) : [];
   const rotating = list.length > 1;
-  const typeOpts = '<option value="">Choose a widget…</option>' + WIDGET_DEFS.map((d) => '<option value="' + appRotEsc(d.type) + '">' + appRotEsc(d.icon + ' ' + d.label) + '</option>').join('');
+  const typeOpts = '<option value="">Choose a widget…</option>' + WIDGET_DEFS.filter((d) => d.type !== 'sports').map((d) => '<option value="' + appRotEsc(d.type) + '">' + appRotEsc(d.icon + ' ' + d.label) + '</option>').join('');
   let html = '<div class="settings-row" id="rot-section"><label>🔄 Rotation</label>'
     + '<div class="rot-hint">Show this widget and other widgets one at a time in the same space, changing every few seconds.</div>';
   if (rotating) {
@@ -122,6 +122,7 @@ function rotationSectionHtml(w) {
       + (new Set(layoutWidgets.filter((m) => m.rotGroup && m.rotGroup !== w.rotGroup).map((m) => m.rotGroup)).size ? '<label class="rot-check"><span>Change at the same time as my other rotations</span><input type="checkbox" id="app-rot-sync"' + (list[0].rotSync === true ? ' checked' : '') + '></label><div class="rot-hint" id="app-rot-sync-note">It only changes at the same time as other rotations that have this box ticked too.</div>' : '')
       + '<div class="rot-sub">This widget</div>'
       + '<div class="rot-line"><span>Show this one for (seconds)</span><input class="form-input" id="app-rot-own" type="number" min="' + APP_ROT_MIN_SECONDS + '" max="' + APP_ROT_MAX_SECONDS + '" value="' + (Number(w.rotSeconds) >= APP_ROT_MIN_SECONDS ? Number(w.rotSeconds) : '') + '"></div>'
+      + (w.type === 'gamehub' ? '<label class="rot-check"><span>Stay on this while a game is on</span><input type="checkbox" id="app-rot-hold"' + (w.rotHold === true ? ' checked' : '') + '></label><div class="rot-hint">While one of this widget\'s teams or leagues is playing (from the minutes before the start to the minutes after the final), the rotation stays on it. A touch on the wall still moves it for a minute.</div>' : '')
       + '<div class="rot-sub">Schedule</div>'
       + '<div class="rot-line"><span>Show only from</span><input class="form-input" id="app-rot-from" type="time" value="' + appRotEsc(w.rotFrom || '') + '"></div>'
       + '<div class="rot-line"><span>until</span><input class="form-input" id="app-rot-to" type="time" value="' + appRotEsc(w.rotTo || '') + '"></div>'
@@ -147,6 +148,8 @@ function wireRotationSection(w) {
   if (every) every.addEventListener('change', () => setAll('rotEvery', Math.max(APP_ROT_MIN_SECONDS, Math.min(APP_ROT_MAX_SECONDS, parseInt(every.value, 10) || APP_ROT_DEFAULT_SECONDS))));
   if (fx) fx.addEventListener('change', () => setAll('rotFx', fx.value));
   if (skip) skip.addEventListener('change', () => setAll('rotSkipEmpty', skip.checked));
+  const holdBox = $r('app-rot-hold');
+  if (holdBox) holdBox.addEventListener('change', () => { snapshotLayout(); if (holdBox.checked) w.rotHold = true; else delete w.rotHold; commit(w.id); if (typeof ghHintRefresh === 'function') ghHintRefresh(w); });
   const syncBox = $r('app-rot-sync');
   if (syncBox) syncBox.addEventListener('change', () => { snapshotLayout(); members().forEach((m) => { if (syncBox.checked) m.rotSync = true; else delete m.rotSync; }); commit(w.id); });
   const schedule = (field, value) => { snapshotLayout(); if (value) w[field] = value; else delete w[field]; commit(w.id); };

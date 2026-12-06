@@ -4,11 +4,11 @@
 const TM_CARD_LABELS = { tonight_dinner: "Tonight's dinner", shopping_count: 'Shopping list', todo_count: 'To-do list', next_up: 'Next up', send_message: 'Send a message', screen_health: 'Screens status', update_status: 'Update status', clock: 'Clock', weather: 'Weather', agenda: "Today's calendar", chores: 'Chores', messages: 'Message board',
   add_shopping: 'Add to shopping list', add_todo: 'Add a to-do', add_event: 'Add an event', add_chore: 'Add a chore', give_sticker: 'Give a sticker', redeem_reward: 'Redeem a reward', chores_progress: "Today's chores progress", sticker_balances: 'Sticker balances',
   tv_power: 'TV power', photo_frame: 'Photo frame', switch_layout: 'Switch layout', family_hub_qr: 'Family Hub QR', timer: 'Kitchen timers', countdown: 'Countdown', photos: 'Photo slideshow',
-  presentation: 'Presentation', whiteboard: 'Whiteboard', bonus_chores: 'Bonus chores' };
-const TM_CARD_SIZES = { clock: [2, 1], weather: [2, 1], agenda: [2, 2], chores: [2, 2], shopping_count: [2, 2], todo_count: [2, 2], messages: [2, 2], tonight_dinner: [2, 1], chores_progress: [2, 1], sticker_balances: [2, 2], timer: [2, 1], countdown: [2, 1], photos: [2, 2], presentation: [2, 1], whiteboard: [2, 2], bonus_chores: [2, 2] };
+  presentation: 'Presentation', whiteboard: 'Whiteboard', bonus_chores: 'Bonus chores', gamehub: 'Game Hub' };
+const TM_CARD_SIZES = { clock: [2, 1], weather: [2, 1], agenda: [2, 2], chores: [2, 2], shopping_count: [2, 2], todo_count: [2, 2], messages: [2, 2], tonight_dinner: [2, 1], chores_progress: [2, 1], sticker_balances: [2, 2], timer: [2, 1], countdown: [2, 1], photos: [2, 2], presentation: [2, 1], whiteboard: [2, 2], bonus_chores: [2, 2], gamehub: [2, 2] };
 // The Piazza HQ tiles that open a sheet when tapped (the list, the week, the board...), and the options each one has (saved in the tile's card_config).
 const TM_CARD_OPENABLE = ['shopping_count', 'todo_count', 'chores', 'agenda', 'next_up', 'tonight_dinner', 'messages', 'weather', 'screen_health',
-  'add_shopping', 'add_todo', 'add_event', 'add_chore', 'give_sticker', 'redeem_reward', 'chores_progress', 'sticker_balances', 'tv_power', 'photo_frame', 'switch_layout', 'family_hub_qr', 'timer', 'photos', 'presentation', 'whiteboard', 'bonus_chores'];
+  'add_shopping', 'add_todo', 'add_event', 'add_chore', 'give_sticker', 'redeem_reward', 'chores_progress', 'sticker_balances', 'tv_power', 'photo_frame', 'switch_layout', 'family_hub_qr', 'timer', 'photos', 'presentation', 'whiteboard', 'bonus_chores', 'gamehub'];
 const TM_ITEM_CHOICES = [['', 'Automatic'], ['3', '3 items'], ['5', '5 items'], ['8', '8 items'], ['12', '12 items']];
 // Where the choices of a select-type option come from: the server addresses to ask, and how to turn the answers into [value, label] rows. Used by both editors.
 const TM_OPTION_SOURCES = {
@@ -17,9 +17,38 @@ const TM_OPTION_SOURCES = {
   kid: { urls: ['/api/kids'], blank: 'Everyone', rows: ([l]) => (l || []).map((x) => [String(x.id), x.name]) },
   screen: { urls: ['/api/screens'], blank: 'The first one', rows: ([l]) => (l || []).filter((x) => !String(x.device_id || '').startsWith('preview_')).map((x) => [String(x.device_id), x.name || x.device_id]) },
   board: { urls: ['/api/boards'], blank: 'The first board', rows: ([l]) => (l || []).map((x) => [String(x.id), x.name]) },
+  team: { urls: ['/api/scores/choices'], blank: 'All the teams I follow', rows: ([l]) => (l || []).map((x) => [x.league + ':' + x.id, x.name]) },
+  league: { urls: ['/api/scores/choices?what=leagues'], blank: 'The leagues of the teams I follow', rows: ([l]) => (l || []).map((x) => [String(x.key), x.name]) },
   presentation: { urls: ['/api/decks', '/api/playlists'], blank: 'Let me choose each time', rows: ([d, p]) => [...(d || []).map((x) => ['deck:' + x.id, x.name]), ...(p || []).map((x) => ['playlist:' + x.id, x.name + ' (playlist)'])] },
 };
 const tmOptionRows = (type, lists) => { const src = TM_OPTION_SOURCES[type]; return src ? [['', src.blank], ...src.rows((lists || []).map((l) => (Array.isArray(l) ? l : [])))] : []; };
+// The Game Hub tile: the same views and options as the wall display widget (js/display/18-gamehub-widget.js), kept in the tile's card_config. A blank value is the usual one and is not stored.
+// tbGhOptions (js/tablet/11-gamehub.js) turns them into the widget's own names (ghView, ghTeam...) for the shared drawing in js/shared/gamehub-render.js.
+const TM_GH_SHOW = [['', 'Show'], ['off', 'Hide']], TM_GH_HIDE = [['', 'Hide'], ['on', 'Show']];
+const TM_GAMEHUB_OPTIONS = [
+  { key: 'view', label: 'What to show', type: 'choice', choices: [['', 'The game (live score card)'], ['scoreboard', 'Scoreboard'], ['next', 'Next game'], ['schedule', 'Schedule'], ['results', 'Results'], ['pickem', "Family pick'em"]] },
+  { key: 'team', label: 'Which team', type: 'team' },
+  { key: 'league', label: 'League (scoreboard)', type: 'league' },
+  { key: 'only', label: 'Scoreboard games', type: 'choice', choices: [['', 'Only my teams'], ['all', 'Every game in the league']] },
+  { key: 'count', label: 'Rows in a list', type: 'choice', choices: [['', 'Usual (6)'], ['3', '3'], ['4', '4'], ['8', '8'], ['10', '10'], ['12', '12']] },
+  { key: 'linger', label: 'Keep a final score up for', type: 'choice', choices: [['', '30 minutes'], ['0', 'Not at all'], ['60', '1 hour'], ['180', '3 hours'], ['1440', 'All day']] },
+  { key: 'board', label: "Pick'em standings", type: 'choice', choices: [['', 'This week'], ['season', 'The season']] },
+  { key: 'record', label: 'Win-loss records', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'rank', label: 'College rankings', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'venue', label: 'Stadium', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'tv', label: 'TV channel', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'odds', label: 'Betting line', type: 'choice', choices: TM_GH_HIDE },
+  { key: 'lastplay', label: 'Last play', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'winprob', label: 'Win chance bar', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'ghost', label: 'Faded logos behind', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'colors', label: 'Team colors', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'updated', label: 'Updated time', type: 'choice', choices: TM_GH_SHOW },
+  { key: 'alert', label: 'Announce a score', type: 'choice', choices: [['', 'Off'], ['flash', 'Flash'], ['banner', 'Banner'], ['full', 'Full screen']] },
+  { key: 'alertsec', label: 'Announcement stays up', type: 'choice', choices: [['', '8 seconds'], ['4', '4 seconds'], ['15', '15 seconds']] },
+  { key: 'delay', label: 'Wait for the TV', type: 'choice', choices: [['', 'No wait'], ['30', '30 seconds'], ['60', '1 minute'], ['120', '2 minutes']] },
+  { key: 'sound', label: 'Chime with the announcement', type: 'choice', choices: TM_GH_HIDE },
+  { key: 'refresh', label: 'Check for new scores while a game is on', type: 'choice', choices: [['', 'As set in Settings'], ['10', 'Every 10 seconds'], ['20', 'Every 20 seconds'], ['30', 'Every 30 seconds'], ['60', 'Every minute']] },
+];
 // Options for a Piazza HQ tile: [{ key, label, type }] where type is 'shopping_list', 'todo_list', 'kid' (the editor fills the choices from the server) or 'choice' (with `choices`).
 function tmCardOptions(ref) {
   if (ref === 'shopping_count') return [{ key: 'list', label: 'Which list', type: 'shopping_list' }, { key: 'items', label: 'Items shown on the tile', type: 'choice', choices: TM_ITEM_CHOICES }];
@@ -33,9 +62,10 @@ function tmCardOptions(ref) {
   if (ref === 'bonus_chores') return [{ key: 'kid', label: 'Who is claiming', type: 'kid' }];
   if (ref === 'countdown') return [{ key: 'title', label: 'What is it counting down to?', type: 'text' }, { key: 'date', label: 'On which day', type: 'date' }];
   if (ref === 'agenda') return [{ key: 'days', label: 'Days shown', type: 'choice', choices: [['', 'Today and tomorrow'], ['3', 'Three days'], ['7', 'A week']] }];
+  if (ref === 'gamehub') return TM_GAMEHUB_OPTIONS;
   return [];
 }
-const TM_CARD_ICONS = { tonight_dinner: 'meal', shopping_count: 'check', todo_count: 'check', next_up: 'cal', send_message: 'msg', screen_health: 'screen', update_status: 'up', clock: 'cal', weather: 'cloud', agenda: 'cal', chores: 'broom', messages: 'msg', add_shopping: 'cart', add_todo: 'plus', add_event: 'cal', add_chore: 'broom', give_sticker: 'star', redeem_reward: 'gift', chores_progress: 'broom', sticker_balances: 'star', tv_power: 'tv', photo_frame: 'photo', switch_layout: 'layers', family_hub_qr: 'qr', timer: 'timer', countdown: 'cal', photos: 'photo', presentation: 'screen', whiteboard: 'pencil', bonus_chores: 'star' };
+const TM_CARD_ICONS = { tonight_dinner: 'meal', shopping_count: 'check', todo_count: 'check', next_up: 'cal', send_message: 'msg', screen_health: 'screen', update_status: 'up', clock: 'cal', weather: 'cloud', agenda: 'cal', chores: 'broom', messages: 'msg', add_shopping: 'cart', add_todo: 'plus', add_event: 'cal', add_chore: 'broom', give_sticker: 'star', redeem_reward: 'gift', chores_progress: 'broom', sticker_balances: 'star', tv_power: 'tv', photo_frame: 'photo', switch_layout: 'layers', family_hub_qr: 'qr', timer: 'timer', countdown: 'cal', photos: 'photo', presentation: 'screen', whiteboard: 'pencil', bonus_chores: 'star', gamehub: 'ball' };
 const TM_SIZES = { small: [1, 1, 'Small'], medium: [2, 1, 'Medium'], large: [2, 2, 'Large'] };
 const TM_GROUP_DOMAINS = ['light', 'switch', 'fan', 'input_boolean', 'media_player'];
 const TM_ADD_SKIP = new Set(['automation', 'sensor', 'binary_sensor', 'update', 'person', 'zone', 'sun', 'weather', 'device_tracker', 'button', 'input_button', 'number', 'select', 'event', 'tts', 'stt', 'conversation', 'todo', 'calendar', 'image', 'text', 'scene', 'script', 'camera']);

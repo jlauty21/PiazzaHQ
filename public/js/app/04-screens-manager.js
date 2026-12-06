@@ -7,6 +7,20 @@
 // was happening: the accordion never remembered anything, so it looked like it
 // was randomly auto-collapsing a few seconds after any change.
 const openScreenAccordions = new Set();
+// Asks for a name in a popup until it is not the same as another's (case and spaces don't count). Returns the name, or null when cancelled. `what` is "screen" or "layout".
+// A name that is already a copy of another's is not accepted either, so a screen that already has a twin cannot be saved until it is renamed. Gives up after 5 tries.
+function askUniqueName(message, current, others, what) {
+  const taken = new Set((others || []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean));
+  let text = current || '';
+  for (let tries = 0; tries < 5; tries++) {
+    const answer = prompt(message, text);
+    if (answer === null) return null;
+    text = answer.trim();
+    if (!text || !taken.has(text.toLowerCase())) return text;
+    alert(what === 'screen' ? "You can't have a name the same as another screen. Pick a different name." : "You can't have a name the same as another layout. Pick a different name.");
+  }
+  return null;
+}
 // Same idea, one level deeper — which of a screen's own Display / Ambient
 // Mode / TV Control sub-sections is open. Keyed by "deviceId:subId" so each
 // screen's three sub-sections are tracked independently of every other
@@ -246,9 +260,11 @@ async function loadScreens() {
 
   list.querySelectorAll('.screen-rename-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const name = prompt('Name this display:', btn.dataset.name || '');
+      const others = [...list.querySelectorAll('.screen-rename-btn')].filter(b => b !== btn).map(b => b.dataset.name);
+      const name = askUniqueName('Name this display:', btn.dataset.name || '', others, 'screen');
       if (name === null) return;
-      await apiFetch(`/api/screens/${btn.dataset.id}`, { method:'PUT', body: JSON.stringify({ name: name.trim() }) });
+      const r = await apiFetch(`/api/screens/${btn.dataset.id}`, { method:'PUT', body: JSON.stringify({ name }) });
+      if (r && r.error) { alert(r.error); return; }
       loadScreens();
     });
   });

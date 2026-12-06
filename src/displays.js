@@ -163,9 +163,17 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
     });
   });
 
+  // two layouts (profiles) can't share a name; case and surrounding spaces don't count
+  const NAME_TAKEN = "You can't have a name the same as another layout. Pick a different name.";
+  const displayNameTaken = (name, exceptId) => {
+    const want = String(name || '').trim().toLowerCase();
+    return db.prepare(`SELECT id, name FROM displays`).all().some((d) => String(d.id) !== String(exceptId) && String(d.name || '').trim().toLowerCase() === want);
+  };
+
   app.post('/api/displays', (req, res) => {
     const { name } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: 'A display name is required' });
+    if (displayNameTaken(name, null)) return res.status(409).json({ error: NAME_TAKEN });
     const maxOrder = db.prepare(`SELECT MAX(sort_order) as m FROM displays`).get().m || 0;
     const slug = slugify(name);
     const result = db.prepare(`INSERT INTO displays (name, slug, sort_order) VALUES (?, ?, ?)`)
@@ -178,6 +186,7 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
     const existing = db.prepare(`SELECT * FROM displays WHERE id = ?`).get(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Display not found' });
     const { name, force_orientation, rotation, theme, fontFamily } = req.body;
+    if (name !== undefined && String(name).trim() && displayNameTaken(name, existing.id)) return res.status(409).json({ error: NAME_TAKEN });
     // Slug is intentionally NOT changed on rename — the physical screen's bookmarked
     // URL (?display=old-slug) would otherwise silently break.
     const validOrientations = ['auto', 'landscape', 'portrait'];

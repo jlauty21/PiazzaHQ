@@ -120,7 +120,8 @@ const WIDGET_DEFS = [
   { type:'onthisday', label:'On This Day', icon:'📜' },
   { type:'dailyquote', label:'Daily Quote', icon:'💬' },
   { type:'version', label:'Version', icon:'🔖' },
-  { type:'sports', label:'Sports Scores', icon:'🏈' },
+  { type:'gamehub', label:'Game Hub', icon:'🏟️' },
+  { type:'sports', label:'Sports Scores (replaced)', icon:'🏈' },   // not in any category: only here so a layout that still has one can name it and delete it
   { type:'metar', label:'METAR/TAF', icon:'✈️' },
   { type:'decoration', label:'Decoration', icon:'🌿' },
   { type:'entitystatus', label:'Entity Status', icon:'🏠' },
@@ -136,7 +137,7 @@ const WIDGET_CATEGORIES = [
   { id:'calendar', label:'Calendar', icon:'🗓️', types:['minical','upcoming','today','agenda'] },
   { id:'weather',  label:'Weather',  icon:'☀️', types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
   { id:'tasks',    label:'Tasks',    icon:'✅', types:['tasks','tasksCombined','todo'] },
-  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','sports','travel','flightmap','version'] },
+  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','gamehub','travel','flightmap','version'] },
   { id:'photos',   label:'Photos',   icon:'🖼️', types:['photo'] },
   { id:'family',   label:'Family',   icon:'🧹', types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
   { id:'utility',  label:'Utility',  icon:'▦', types:['qrcode','webpage','layoutswitcher'] },
@@ -229,7 +230,9 @@ function buildPreviewUrl(tw, th) {
   const current = (cachedDisplays || []).find(d => d.slug === currentDisplaySlug);
   const rotation = current ? (Number(current.rotation) || 0) : 0;
   const rotationParam = rotation ? `&previewRotation=${rotation}` : '';
-  return `${window.location.origin}/?display=${encodeURIComponent(currentDisplaySlug||'')}&previewOrientation=${layoutOrientation}&previewResolution=${tw}x${th}${rotationParam}&preview=1&allowEdit=1`;
+  // a Game Hub widget's "Preview with a sample game" (js/app/16-gamehub.js) makes the preview show a made-up game; it is only this preview, never the wall
+  const sampleParam = (typeof ghSamplePreview !== 'undefined' && ghSamplePreview) ? '&ghsample=1' : '';
+  return `${window.location.origin}/?display=${encodeURIComponent(currentDisplaySlug||'')}&previewOrientation=${layoutOrientation}&previewResolution=${tw}x${th}${rotationParam}&preview=1&allowEdit=1${sampleParam}`;
 }
 
 function updateLivePreview() {
@@ -768,8 +771,8 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
     if (def.type === 'version') {
       newWidget.w = 30; newWidget.h = 16; newWidget.verFontPx = 20; newWidget.verShowScreens = false;
     }
-    if (def.type === 'sports') {
-      newWidget.w = 24; newWidget.h = 32; newWidget.spFontPx = 16;
+    if (def.type === 'gamehub') {
+      newWidget.w = 34; newWidget.h = 40; newWidget.ghView = 'live'; newWidget.ghVisibility = 'today'; newWidget.ghLeadMin = 120; newWidget.ghLingerMin = 30; newWidget.ghFontPx = 20;
     }
     if (def.type === 'metar') {
       newWidget.w = 26; newWidget.h = 34; newWidget.wxIcao = ''; newWidget.wxShowTaf = true; newWidget.wxFontPx = 16;

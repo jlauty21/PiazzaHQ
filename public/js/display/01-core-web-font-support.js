@@ -1188,13 +1188,14 @@ function renderWidget(w) {
     case 'entitystatus': return renderEntityStatus(w);
     case 'groupcontrol': return renderGroupControl(w);
     case 'actions': return renderActions(w);
+    case 'gamehub': return renderGameHub(w);
     case 'qrcode': return renderQRCode(w);
     case 'webpage': return renderWebPage(w);
     case 'timer': return renderTimer(w);
     case 'onthisday': return renderOnThisDay(w);
     case 'dailyquote': return renderDailyQuote(w);
     case 'version': return renderVersion(w);
-    case 'sports': return renderSports(w);
+    case 'sports': return renderSportsReplaced(w);
     case 'metar': return renderMetarTaf(w);
     case 'decoration': return renderDecoration(w);
     case 'layoutswitcher': return renderLayoutSwitcher(w);

@@ -334,6 +334,7 @@ function tbLive() {
       Promise.all(Object.entries(TB_CARD_EXTRA).filter(([r, ex]) => ex.live === topic && ex.refresh && refs.has(r)).map(([, ex]) => ex.refresh())).then(tbRedraw);
       if (TB.openSheet && TB.openSheet.alive() && TB.openSheet.topics.includes(topic)) TB.openSheet.refresh();
     }
+    else if (topic === 'scores') { tbGhRefresh(true).then(tbRedraw); if (TB.openSheet && TB.openSheet.alive() && TB.openSheet.topics.includes(topic)) TB.openSheet.refresh(); }
     else if (['shopping', 'todos', 'meals', 'events', 'messages', 'chores'].includes(topic)) { tbRefreshCards().then(tbRedraw); if (TB.openSheet && TB.openSheet.alive() && TB.openSheet.topics.includes(topic)) TB.openSheet.refresh(); }
   };
 }

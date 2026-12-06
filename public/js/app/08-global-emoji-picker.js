@@ -1293,6 +1293,7 @@ async function renderSettings() {
   }
 
   if ($('s-cam-list')) renderSettings_Wire_sCameras();
+  if ($('s-gh-card')) ghSettingsWire();
   if ($('s-ha-test-btn')) {
     renderSettings_Wire_sHaTestBtn();
   }
