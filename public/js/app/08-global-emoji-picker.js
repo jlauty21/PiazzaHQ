@@ -1187,57 +1187,68 @@ async function renderSettings() {
     s.weather_location_auto = label || ''; // keep save-comparison baseline current
   }
 
-  // Renders one tappable button per candidate inside #zip-result when a ZIP/
-  // postal code matched more than one real, distinct place (e.g. a plain
-  // 5-digit code matching both a US ZIP and an unrelated postal code
-  // overseas) — built with real DOM nodes rather than an HTML string so a
-  // candidate's label never needs manual escaping.
-  function renderZipCandidates(zip, candidates) {
+  // Saves the chosen weather location (the same keys /api/geocode used to write) and shows it.
+  async function saveWeatherLocation(c, zipText) {
+    await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({
+      weather_lat: c.lat, weather_lon: c.lon, weather_zip: zipText, weather_location_auto: c.label,
+    }) });
+    if ($('s-zip')) $('s-zip').value = zipText;
+    applyZipSuccess(c.label);
+  }
+
+  // Renders one tappable button per candidate inside #zip-result when what was typed matched
+  // more than one real, distinct place (a postal code shared by several countries, a city name
+  // shared by several towns), or to confirm the one place Home Assistant reports. Built with
+  // real DOM nodes rather than an HTML string so a candidate's label never needs escaping.
+  function renderZipCandidates(zipText, candidates, promptText) {
     const wrap = $('zip-result');
     wrap.textContent = '';
     const prompt = document.createElement('div');
-    prompt.textContent = `That matched more than one place — which is yours?`;
+    prompt.textContent = promptText || 'That matched more than one place — which is yours?';
     prompt.style.marginBottom = '6px';
     wrap.appendChild(prompt);
     for (const c of candidates) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ghost small';
       btn.textContent = '📍 ' + (c.label || c.display_name || '');
-      btn.style.display = 'block';
-      btn.style.width = '100%';
-      btn.style.textAlign = 'left';
-      btn.style.marginTop = '4px';
+      btn.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer';
       btn.addEventListener('click', async () => {
         wrap.textContent = 'Saving…';
-        try {
-          await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({
-            weather_lat: c.lat, weather_lon: c.lon, weather_zip: zip, weather_location_auto: c.label,
-          }) });
-          applyZipSuccess(c.label);
-        } catch {
-          wrap.textContent = '❌ Could not save that selection — check your connection.';
-        }
+        try { await saveWeatherLocation(c, zipText || c.label); }
+        catch { wrap.textContent = '❌ Could not save that selection — check your connection.'; }
       });
       wrap.appendChild(btn);
     }
   }
 
-  $('zip-lookup-btn').addEventListener('click', async () => {
-    const zip = $('s-zip').value.trim();
-    if (!zip) { $('zip-result').textContent = 'Enter a ZIP/postal code first'; return; }
-    $('zip-lookup-btn').textContent = 'Looking up…';
-    $('zip-lookup-btn').disabled = true;
-    const r = await apiFetch('/api/geocode?zip=' + encodeURIComponent(zip));
-    $('zip-lookup-btn').textContent = 'Look up';
-    $('zip-lookup-btn').disabled = false;
-    if (r.error) {
-      $('zip-result').textContent = '❌ ' + r.error;
-    } else if (r.ambiguous) {
-      renderZipCandidates(zip, r.candidates || []);
-    } else {
-      applyZipSuccess(r.location_label || (r.display_name || '').split(',').slice(0, 2).join(','));
+  // Both buttons use this: ask the server for candidates, never guess between several.
+  // confirmSingle: ask before saving even a lone match (Home Assistant's location).
+  async function runLocationLookup(btn, url, zipText, { confirmSingle = false, confirmPrompt = '' } = {}) {
+    const idle = btn.textContent;
+    btn.textContent = 'Looking up…';
+    btn.disabled = true;
+    let r;
+    try { r = await apiFetch(url); } catch (e) { r = { error: (e && e.message) || 'Lookup failed' }; }
+    btn.textContent = idle;
+    btn.disabled = false;
+    if (!r || r.error) { $('zip-result').textContent = '❌ ' + ((r && r.error) || 'Lookup failed'); return; }
+    const list = r.candidates || [];
+    if (!list.length) { $('zip-result').textContent = '❌ Place not found.'; return; }
+    if (list.length === 1 && !confirmSingle) {
+      try { await saveWeatherLocation(list[0], zipText); }
+      catch { $('zip-result').textContent = '❌ Could not save that location — check your connection.'; }
+      return;
     }
+    renderZipCandidates(zipText, list, list.length === 1 ? confirmPrompt : undefined);
+  }
+
+  $('zip-lookup-btn').addEventListener('click', () => {
+    const q = $('s-zip').value.trim();
+    if (!q) { $('zip-result').textContent = 'Enter a ZIP / postal code or a city first'; return; }
+    runLocationLookup($('zip-lookup-btn'), '/api/location-search?q=' + encodeURIComponent(q), q);
+  });
+  if ($('zip-ha-btn')) $('zip-ha-btn').addEventListener('click', () => {
+    runLocationLookup($('zip-ha-btn'), '/api/ha/home-location', '', { confirmSingle: true, confirmPrompt: 'Home Assistant says your home is here — use it?' });
   });
 
   // ── iCloud CalDAV push ────────────────────────────────────────────────────

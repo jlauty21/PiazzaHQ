@@ -12,12 +12,13 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="section-header">Weather</div>
     <div class="settings-card">
       <div class="settings-row">
-        <label>ZIP / Postal Code</label>
+        <label>ZIP, postal code or city</label>
         <div style="display:flex;gap:8px">
-          <input class="form-input" id="s-zip" value="${s.weather_zip||''}" placeholder="e.g. 66215 or SW1A 1AA" style="flex:1">
+          <input class="form-input" id="s-zip" value="${s.weather_zip||''}" placeholder="e.g. 66215 or Kiel, Germany" style="flex:1">
           <button id="zip-lookup-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap">Look up</button>
         </div>
         <div id="zip-result" style="font-size:12px;color:var(--muted);margin-top:6px;min-height:18px">${s.weather_zip && s.weather_lat ? '📍 Location saved for ' + s.weather_zip : ''}</div>
+        ${s.ha_base_url ? '<button type="button" id="zip-ha-btn" style="margin-top:8px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">🏠 Use my Home Assistant home location</button>' : ''}
       </div>
       <div class="settings-row">
         <label>Location Name <span class="info-btn" onclick="showInfoPopup('location-name-help')">ⓘ</span></label>

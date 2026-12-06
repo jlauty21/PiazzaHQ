@@ -30,6 +30,9 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.1': [
+    'Fixed: the weather location now finds your own country\'s ZIP or postal code and you can also search by city name or use your Home Assistant home.',
+  ],
   '1.95.0': [
     'New: Game Hub, a widget for live scores, schedules, results and a family pick\'em for the teams you follow, in more than 60 leagues. Set it up in Settings > Game Hub.',
     'Changed: the old Sports Scores widget is now Game Hub, in the same spot on your layout, and screens and layouts can no longer share a name.',

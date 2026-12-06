@@ -5637,7 +5637,7 @@ function proxyJSONToHost(method, urlPath, bodyObj) {
 
 // ── Geocoding — zip code to lat/lon (nominatim, free, no key) ────────────────
 // This code lives in src/geocoding.js. It runs here, at the same place in the file as before.
-require('./src/geocoding.js')({ fetchWithTimeout, app, db, geocodeAddress: (...a) => geocodeAddress(...a) });
+require('./src/geocoding.js')({ fetchWithTimeout, app, db, geocodeAddress: (...a) => geocodeAddress(...a), haRequest: (...a) => haRequest(...a) });
 
 // ── Weather proxy (Open-Meteo, free, no API key) ─────────────────────────────
 // This code lives in src/weather-providers.js. It runs here, at the same place in the file as before.

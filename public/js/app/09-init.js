@@ -136,6 +136,7 @@ function runSetupWizard(s0) {
       status.style.color = '#9aa3b8'; status.textContent = 'Saved.';
       showStep(3);
     } else if (step === 3) {
+      await resolveLocation(true); // turns what was typed into coordinates now, asking which place if it matches several
       if (role === 'slave') { finish(); return; }
       showStep(4);
     } else if (step === 4) {
@@ -374,6 +375,53 @@ function runSetupWizard(s0) {
     document.getElementById('wiz-pin-confirm').style.display = wizPinInput.value.trim() ? 'block' : 'none';
   });
 
+  // The weather location typed on step 3, turned into coordinates. A postal code shared by several
+  // countries (German 24103 is also in South Korea and Poland) or a city name shared by several
+  // towns is ASKED about, not guessed. Cached per typed text so Next and Finish agree.
+  let locCache = null; // { text, picked }
+  function pickLocation(candidates) {
+    return new Promise((resolve) => {
+      const input = document.getElementById('wiz-loc');
+      const next = document.getElementById('wiz-next');
+      const box = document.createElement('div');
+      box.style.cssText = 'margin:-6px 0 16px';
+      const p = document.createElement('div');
+      p.textContent = 'That matched more than one place — which is yours?';
+      p.style.cssText = 'color:#cfd6e6;font-size:12px;margin-bottom:6px';
+      box.appendChild(p);
+      const back = document.getElementById('wiz-back');
+      const done = (c) => { box.remove(); next.disabled = false; back.disabled = false; resolve(c); };
+      const mk = (text, c, muted) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        b.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;background:#171c2c;border:1px solid #283149;border-radius:10px;padding:11px 13px;color:' + (muted ? '#9aa3b8' : '#fff') + ';font-size:14px;cursor:pointer';
+        b.addEventListener('click', () => done(c));
+        box.appendChild(b);
+      };
+      for (const c of candidates) mk('📍 ' + (c.label || c.display_name || ''), c, false);
+      mk('Skip — I’ll set it later in Settings', null, true);
+      input.insertAdjacentElement('afterend', box);
+      next.disabled = true; back.disabled = true; // the choice has to be made (or skipped) before leaving the step
+    });
+  }
+  async function resolveLocation(allowAsk) {
+    const loc = (document.getElementById('wiz-loc').value || '').trim();
+    if (!loc) return null;
+    if (locCache && locCache.text === loc) return locCache.picked;
+    const next = document.getElementById('wiz-next');
+    const label = next.textContent;
+    next.disabled = true; next.textContent = 'Looking up…';
+    let found = [];
+    try { const r = await apiFetch('/api/location-search?q=' + encodeURIComponent(loc)); found = (r && r.candidates) || []; } catch {}
+    next.textContent = label; next.disabled = false;
+    let picked = null;
+    if (found.length === 1) picked = found[0];
+    else if (found.length > 1 && allowAsk) picked = await pickLocation(found);
+    locCache = { text: loc, picked };
+    return picked;
+  }
+
   async function finish() {
     const pin = (document.getElementById('wiz-pin').value || '').trim();
     const pinConfirm = (document.getElementById('wiz-pin-confirm').value || '').trim();
@@ -411,19 +459,14 @@ function runSetupWizard(s0) {
     const name = (document.getElementById('wiz-name').value || '').trim();
     const loc  = (document.getElementById('wiz-loc').value || '').trim();
     if (name) payload.display_name = name;
-    let zipToGeocode = null;
-    if (loc) {
-      // Anything short, alphanumeric, and comma-free is treated as a postal
-      // code and sent to geocoding — covers US ZIPs (66215), ZIP+4
-      // (66215-1234), and non-US formats like UK (SW1A 1AA) or Canada
-      // (K1A 0B1). A comma, or anything long/wordy, reads as a typed
-      // description ("Denver, CO" or "our lake house") rather than a code,
-      // so it's stored as a manual label instead of sent to geocoding.
-      if (!loc.includes(',') && loc.length <= 10 && /^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(loc) && /\d/.test(loc)) {
-        zipToGeocode = loc;
-      } else {
-        payload.weather_location_manual = loc;
-      }
+    // The location was resolved on step 3 (or here, without asking, when step 3 was skipped past: then only a single
+    // clear match is used). Whatever did not resolve to coordinates and reads as a typed description ("our lake house")
+    // is kept as a label, as before.
+    const pickedLoc = loc ? await resolveLocation(false) : null;
+    if (pickedLoc) {
+      payload.weather_lat = pickedLoc.lat; payload.weather_lon = pickedLoc.lon; payload.weather_zip = loc; payload.weather_location_auto = pickedLoc.label;
+    } else if (loc && (loc.includes(',') || loc.length > 10 || !/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(loc) || !/\d/.test(loc))) {
+      payload.weather_location_manual = loc;
     }
     // A slave's PIN was already fully decided by the host-PIN field in step 2
     // (see its own comment) — this step's own PIN field only applies to a
@@ -473,16 +516,6 @@ function runSetupWizard(s0) {
         const main = Array.isArray(displays) ? (displays.find(d => d.slug === 'main') || displays[0]) : null;
         if (main) await apiFetch(`/api/displays/${main.id}`, { method: 'PUT', body: JSON.stringify({ theme: selectedTheme }) });
       } catch {} // best-effort — a failed theme apply shouldn't block finishing setup
-    }
-    if (zipToGeocode) {
-      // Real geocoding (ZIP -> lat/lon), not just saving the raw digits as a
-      // setting — that alone was a real bug: nothing ever converted it into
-      // coordinates, so the weather widget had nothing to actually fetch with
-      // and stayed stuck on "loading weather" forever. Same endpoint Settings'
-      // own "Zip lookup" button already uses. Best-effort: an invalid/
-      // unrecognized ZIP shouldn't block finishing setup, since it's easy to
-      // fix later from Settings.
-      try { await apiFetch('/api/geocode?zip=' + encodeURIComponent(zipToGeocode)); } catch {}
     }
     // Reload into the normal app now that setup is genuinely complete.
     window.location.reload();
