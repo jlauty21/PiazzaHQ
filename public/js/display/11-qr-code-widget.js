@@ -1189,6 +1189,15 @@ let SCREEN_ID = (() => {
     return 'scr_ephemeral_' + Math.random().toString(36).slice(2, 10);
   }
 })();
+// An EXTRA screen: a browser on another device (a smart TV, a tablet, a Fire Stick) opened with ?display=<profile> on a box that has its own kiosk screen. It must
+// not take on the box's identity (that would make it the same screen as the box's own display, so it could never be named or given its own layout in the
+// app). If it already did (an earlier version stored the box's id in this browser), it gets an id of its own. Returns true when it did.
+function separateFromHostIdentity(hostId) {
+  if (ALLOW_EDIT_IN_PREVIEW || !hostId || SCREEN_ID !== hostId) return false;
+  SCREEN_ID = 'scr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  if (!IS_PREVIEW) { try { localStorage.setItem('screen-device-id', SCREEN_ID); } catch {} }
+  return true;
+}
 // Adopt the Pi's canonical id; call before opening the live SSE connection.
 function adoptCanonicalScreenId(canonicalId) {
   // Never adopt the host's own canonical identity — not even in memory —

@@ -870,11 +870,31 @@ function renderWeather(widget) {
   // the location isn't in, so there's only ever one setting to manage
   // rather than two that could get set inconsistently.
   const locationAtBottom = (widget && widget.wxLocationPosition) === 'bottom';
-  const stacked = locationAtBottom ? `${curHtml}${locationHtml}` : `${locationHtml}${curHtml}`;
+  // "Show current conditions" off: just the location (if shown) and the forecast. "Layout: Side by side": the current conditions sit
+  // at the left and the forecast fills the space to their right, instead of the two stacking (feedback #64: the stacked layout leaves a
+  // lot of empty room beside the temperature). Both default to the old look, so a saved layout does not change on update.
+  const showCurrent = !widget || widget.wxShowCurrent !== false;
+  const sideBySide = showCurrent && !!widget && widget.wxLayout === 'side';
+  if (sideBySide) {
+    // The location follows its position setting: above the current conditions (left column) or above the forecast (right column).
+    return `<div class="w-weather w-weather-side" style="${weatherWidgetStyle(widget)}">
+      <div class="wx-side-cur">
+        ${locationAtBottom ? '' : locationHtml}
+        ${curHtml}
+        ${weatherStatRow(widget, cur)}
+        ${weatherSunRow(widget, daily)}
+      </div>
+      <div class="wx-side-fc">
+        ${locationAtBottom ? locationHtml : ''}
+        <div class="forecast">${forecast}</div>
+      </div>
+    </div>`;
+  }
+  const stacked = !showCurrent ? locationHtml : (locationAtBottom ? `${curHtml}${locationHtml}` : `${locationHtml}${curHtml}`);
   return `<div class="w-weather" style="${weatherWidgetStyle(widget)}">
     ${stacked}
-    ${weatherStatRow(widget, cur)}
-    ${weatherSunRow(widget, daily)}
+    ${showCurrent ? weatherStatRow(widget, cur) : ''}
+    ${showCurrent ? weatherSunRow(widget, daily) : ''}
     <div class="forecast">${forecast}</div>
   </div>`;
 }

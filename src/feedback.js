@@ -114,12 +114,40 @@ module.exports = function registerFeedback({ URL, path, fs, fetchWithTimeout, ap
   });
 
   // APP endpoint: user replies back on a thread.
-  app.post('/api/feedback-replies/:id', async (req, res) => {
+  // Text, a photo, or both: the app sends JSON for text alone and multipart form data when a photo comes along. The photo is passed on to the central server as base64
+  // (same as the first message) and the temporary copy is removed; nothing about it is kept on the device.
+  app.post('/api/feedback-replies/:id', upload.single('image'), async (req, res) => {
     const text = (req.body && req.body.text || '').trim();
-    if (!text) return res.status(400).json({ error: 'Message required' });
+    let imageB64 = '';
+    if (req.file) {
+      try {
+        const ext = (path.extname(req.file.filename).slice(1) || 'jpeg').toLowerCase();
+        const bytes = fs.readFileSync(req.file.path);
+        if (bytes.length) imageB64 = `data:image/${ext};base64,` + bytes.toString('base64');   // an empty file is no photo
+      } catch { /* an unreadable photo is sent as text only */ }
+      try { fs.unlinkSync(req.file.path); } catch {}
+    }
+    if (!text && !imageB64) return res.status(400).json({ error: 'Message required' });
     const out = await centralRequest('POST', `/api/v1/feedback-replies/${encodeURIComponent(req.params.id)}`,
-      { text, device: feedbackDeviceId(), key: resolveFeedbackKey() });
+      { text, device: feedbackDeviceId(), key: resolveFeedbackKey(), ...(imageB64 ? { image_base64: imageB64 } : {}) });
     res.json(out || { error: 'Could not reach the server.' });
+  });
+
+  // APP endpoint: a photo from one of this device's conversations, fetched from the central server so the thread can show it.
+  app.get('/api/feedback-image/:file', async (req, res) => {
+    const base = resolveFeedbackUrl();
+    const file = path.basename(String(req.params.file || ''));
+    if (!base || !/^[A-Za-z0-9._-]+\.[A-Za-z0-9]+$/.test(file)) return res.status(404).end();
+    try {
+      const key = resolveFeedbackKey();
+      const target = new URL(`${base}/api/v1/feedback-image/${encodeURIComponent(file)}?device=${encodeURIComponent(feedbackDeviceId())}`);
+      const r = await fetchWithTimeout(target, { method: 'GET', headers: key ? { 'x-feedback-key': key } : {}, timeoutMs: 15000 });
+      if (!r.ok) return res.status(404).end();
+      const type = String(r.headers.get('content-type') || '');
+      if (!/^image\//.test(type)) return res.status(404).end();
+      res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+      res.send(Buffer.from(await r.arrayBuffer()));
+    } catch { res.status(404).end(); }
   });
 
   // APP endpoint: mark a thread's developer replies as seen.

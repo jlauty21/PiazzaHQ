@@ -664,17 +664,20 @@ async function resolveAssignedProfile() {
     // On a SLAVE, this same call also returns the host-assigned slug by the server's
     // own identity — independent of any browser/localStorage id — which is the reliable
     // path for host-controlled profile switching.
-    let canonicalId = null, selfSlug = null, isSlaveRole = false;
+    let canonicalId = null, selfSlug = null, isSlaveRole = false, extraScreen = false;
     try {
       const pre = await fetch('/api/screen-config');
       if (pre.ok) {
         const c = await pre.json();
         canonicalId = c.canonicalId || null;
         if (c.role === 'slave') { isSlaveRole = true; selfSlug = c.assigned_display_slug || ''; }
+        // A browser on another device, opened with a profile in its address, on a box that has its own screen: an extra screen with an identity of its own.
+        extraScreen = !!URL_DISPLAY_SLUG && c.role !== 'slave' && c.local === false && c.hostHasLocalScreen === true;
       }
     } catch {}
     isSlaveDevice = isSlaveRole;
-    if (canonicalId) adoptCanonicalScreenId(canonicalId);
+    if (extraScreen) separateFromHostIdentity(canonicalId);
+    else if (canonicalId) adoptCanonicalScreenId(canonicalId);
 
     // On a slave, trust the server's self-resolved slug and apply it directly.
     if (isSlaveRole && !URL_DISPLAY_SLUG) {
@@ -684,7 +687,7 @@ async function resolveAssignedProfile() {
       }
     }
 
-    const r = await fetch(`/api/screen-config?screen=${encodeURIComponent(SCREEN_ID)}`);
+    const r = await fetch(`/api/screen-config?screen=${encodeURIComponent(SCREEN_ID)}${extraScreen ? `&extra=1&display=${encodeURIComponent(URL_DISPLAY_SLUG)}` : ''}`);
     if (r.ok) {
       const cfg = await r.json();
       // On a SLAVE, the profile is decided by the host (resolved above from the

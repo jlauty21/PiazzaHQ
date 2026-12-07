@@ -633,6 +633,18 @@ async function drawWidgetSettingsPanel_Build_weather(_c) {
         </div>
       </div>
       ${forecastSlider}
+      ${(w.type === 'weather') ? `
+      <div class="settings-row">
+        <label>Layout ${infoBtn("Stacked puts the current conditions above the forecast. Side by side puts them to the left of the forecast, which uses a wide box better.")}</label>
+        <select class="form-input" id="wx-layout-select">
+          <option value="stacked" ${w.wxLayout !== 'side' ? 'selected' : ''}>Stacked — current conditions above the forecast</option>
+          <option value="side"    ${w.wxLayout === 'side' ? 'selected' : ''}>Side by side — current conditions left of the forecast</option>
+        </select>
+      </div>
+      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
+        <label style="margin-bottom:0">Show current conditions</label>
+        <input type="checkbox" id="wx-show-current" ${w.wxShowCurrent !== false ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)">
+      </div>` : ''}
       ${comboStyleControl}
       ${hourlyStyleControl}
       ${hoursSlider}

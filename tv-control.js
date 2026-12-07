@@ -13,6 +13,7 @@
 const { execFile } = require('child_process');
 const http = require('http');
 const os = require('os');
+const fs = require('fs');
 const path = require('path');
 let WebSocket;
 try { WebSocket = require('ws'); } catch { WebSocket = null; } // only needed for Samsung
@@ -83,8 +84,11 @@ function xEnv() {
 }
 function dpmsSetPower(on) {
   return new Promise((resolve, reject) => {
-    execFile('xset', ['dpms', 'force', on ? 'on' : 'off'], { timeout: 5000, env: xEnv() }, (err, stdout) => {
+    execFile('xset', ['dpms', 'force', on ? 'on' : 'off'], { timeout: 5000, env: xEnv() }, (err, stdout, stderr) => {
       if (err) return reject(err);
+      // On the Wayland desktop (Raspberry Pi OS since Bookworm) the X server inside it has no DPMS: xset says so but still exits 0, which used to count as success while nothing happened.
+      const said = String(stdout || '') + String(stderr || '');
+      if (/does not have (the )?(extension|DPMS)|unknown option|unable to open display/i.test(said)) return reject(new Error(said.trim().split('\n')[0] || 'DPMS is not available'));
       resolve(stdout);
     });
   });
@@ -116,20 +120,75 @@ function vcgencmdDisplayPower(on) {
     });
   });
 }
-async function setHdmiSignal(on) {
-  try {
-    return await dpmsSetPower(on);
-  } catch (dpmsErr) {
-    try {
-      return await xrandrSetPower(on);
-    } catch (xrandrErr) {
-      try {
-        return await vcgencmdDisplayPower(on);
-      } catch (vcgencmdErr) {
-        throw new Error(`Could not control the display output. dpms: ${dpmsErr.message} — xrandr: ${xrandrErr.message} — vcgencmd: ${vcgencmdErr.message}`);
+// Whether the display output is switched off right now, so nothing else on this machine wakes it by accident. Any mouse movement (even one made by a program, such as
+// the pointer nudge in src/pointer.js) wakes a monitor that was put to sleep with DPMS. The X server knows the true state (`xset q`: "Monitor is Off"); where it cannot
+// say (Wayland, no X server), the last thing this driver did stands in for it.
+let hdmiOutputOff = false;
+// Wayland (labwc, the default Raspberry Pi desktop since Bookworm): the output is switched off and on with wlr-randr. This is the only way that works there; a disabled output
+// stays off until it is switched on again (touch, mouse and programs moving the pointer do not wake it).
+function waylandEnv() {
+  const uid = typeof process.getuid === 'function' ? process.getuid() : null;
+  const dir = process.env.XDG_RUNTIME_DIR || (uid !== null ? '/run/user/' + uid : '');
+  let sock = process.env.WAYLAND_DISPLAY || '';
+  if (!sock && dir) { try { sock = fs.readdirSync(dir).filter((f) => /^wayland-\d+$/.test(f)).sort()[0] || ''; } catch { sock = ''; } }
+  return sock && dir ? { ...process.env, XDG_RUNTIME_DIR: dir, WAYLAND_DISPLAY: sock } : null;
+}
+function wlrOutputs(env) {
+  return new Promise((resolve, reject) => {
+    execFile('wlr-randr', [], { timeout: 5000, env }, (err, stdout) => {
+      if (err) return reject(err);
+      const outs = [];
+      for (const line of String(stdout || '').split('\n')) {
+        if (line && !/^\s/.test(line)) outs.push({ name: line.split(/\s+/)[0], enabled: true });
+        else if (outs.length && /^\s+Enabled:\s*no/i.test(line)) outs[outs.length - 1].enabled = false;
       }
-    }
+      resolve(outs);
+    });
+  });
+}
+async function wlrSetPower(on) {
+  const env = waylandEnv();
+  if (!env) throw new Error('No Wayland session.');
+  const outs = await wlrOutputs(env);
+  if (!outs.length) throw new Error('wlr-randr found no output.');
+  const targets = outs.filter((o) => /^HDMI/i.test(o.name));
+  for (const o of (targets.length ? targets : outs)) {
+    await new Promise((resolve, reject) => execFile('wlr-randr', ['--output', o.name, on ? '--on' : '--off'], { timeout: 5000, env }, (err) => (err ? reject(err) : resolve())));
   }
+}
+async function wlrState() {
+  const env = waylandEnv();
+  if (!env) return 'unknown';
+  try {
+    const outs = await wlrOutputs(env);
+    if (!outs.length) return 'unknown';
+    return outs.some((o) => !o.enabled) ? 'off' : 'on';
+  } catch { return 'unknown'; }
+}
+function dpmsMonitorState() {
+  return new Promise((resolve) => {
+    execFile('xset', ['q'], { timeout: 3000, env: xEnv() }, (err, stdout) => {
+      if (err) return resolve('unknown');
+      const m = /Monitor is (On|Off|in Standby|in Suspend)/i.exec(String(stdout || ''));
+      resolve(!m ? 'unknown' : /on/i.test(m[1]) ? 'on' : 'off');
+    });
+  });
+}
+async function screenIsOff() {
+  let st = await dpmsMonitorState();
+  if (st === 'unknown') st = await wlrState();
+  return st === 'unknown' ? hdmiOutputOff : st === 'off';
+}
+async function setHdmiSignal(on) {
+  // Wayland first where there is one (xset has nothing to talk to there), then real DPMS, then xrandr, then vcgencmd
+  const steps = [];
+  if (waylandEnv()) steps.push(['wlr-randr', wlrSetPower]);
+  steps.push(['dpms', dpmsSetPower], ['xrandr', xrandrSetPower], ['vcgencmd', vcgencmdDisplayPower]);
+  const errs = [];
+  for (const [name, fn] of steps) {
+    try { const r = await fn(on); hdmiOutputOff = !on; return r; } catch (e) { errs.push(`${name}: ${e.message}`); }
+  }
+  throw new Error('Could not control the display output. ' + errs.join(' — '));
 }
 const hdmiSignalDriver = {
   powerOn:  () => setHdmiSignal(true),
@@ -238,4 +297,4 @@ const samsungDriver = {
 };
 
 const DRIVERS = { cec: cecDriver, 'hdmi-signal': hdmiSignalDriver, roku: rokuDriver, samsung: samsungDriver };
-module.exports = { DRIVERS };
+module.exports = { DRIVERS, screenIsOff };

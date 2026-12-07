@@ -190,6 +190,13 @@
     .wx-sun-pt { display:flex; align-items:center; gap:calc(5px * var(--wx-scale)); }
     .wx-sun-pt svg { flex-shrink:0; width:calc(13px * var(--wx-scale)); height:calc(13px * var(--wx-scale)); }
     .wx-sun-pt b { color:var(--text); font-weight:500; }
+    /* Layout "Side by side" on the combined weather widget: current conditions at the left, the forecast filling the rest. */
+    .w-weather-side { display:flex; flex-direction:row; align-items:center; gap:calc(16px * var(--wx-scale)); }
+    .w-weather-side .wx-side-cur { flex:0 0 auto; max-width:50%; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+    .w-weather-side .wx-side-fc { flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:8px; }
+    .w-weather-side .wx-side-fc .forecast { margin-top:0; flex-wrap:nowrap; }
+    .w-weather-side .wx-side-cur .wx-location { width:auto; }
+    .w-weather-side .fd { min-width:0; }
     .w-weather-forecast { justify-content:center; }
     .w-weather .forecast-only { margin-top:0; }
     .w-weather .forecast { display:flex; gap:calc(6px * var(--wx-scale)); margin-top:calc(8px * var(--wx-scale)); flex-wrap:wrap; }

@@ -1151,6 +1151,12 @@ function drawWidgetSettingsPanel_Wire_weather(_c) {
         w.wxComboAlign = e.target.value;
       });
     }
+    if ($('wx-layout-select')) {
+      $('wx-layout-select').addEventListener('change', (e) => { w.wxLayout = e.target.value === 'side' ? 'side' : 'stacked'; });
+    }
+    if ($('wx-show-current')) {
+      $('wx-show-current').addEventListener('change', (e) => { w.wxShowCurrent = e.target.checked; });
+    }
     if ($('wx-combo-show-current')) {
       $('wx-combo-show-current').addEventListener('change', (e) => {
         w.wxComboShowCurrent = e.target.checked;

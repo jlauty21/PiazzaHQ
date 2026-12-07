@@ -4761,6 +4761,7 @@ const LOCAL_ONLY_SETTINGS = new Set([
                           // and enforces on this locally on a mirror too, so
                           // syncing a host's value in would be actively wrong,
                           // not just redundant
+  'host_has_local_screen', // per-device: whether THIS box has its own kiosk browser on it
   'device_machine_id_cache', // per-device by definition — syncing this would defeat
                               // the whole point of using it to detect a copied database
   'screen_device_id_cache', // THE critical one, found live: this being absent from this
@@ -5990,7 +5991,7 @@ function setSetting(key, value) {
 // ── Wi-Fi power saving off (Pi only) ──
 // This code lives in src/wifi-power.js. It runs here, after setSetting(); it only starts a timer and adds no routes.
 // The mouse pointer on a Pi kiosk: the setting "Always show the mouse pointer" stops (or starts again) the pointer hider the installer set up. src/pointer.js.
-const pointer = require('./src/pointer.js')({ fs, path, os, execFile, spawn, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), app, log: (m) => console.log(m) });
+const pointer = require('./src/pointer.js')({ fs, path, os, execFile, spawn, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), app, log: (m) => console.log(m), isScreenOff: () => (tvDrivers.screenIsOff ? tvDrivers.screenIsOff() : false) });
 // "Rotate this screen at the system level" (Settings): the Pi's desktop turns the screen, so the mouse and touch follow. src/system-rotation.js.
 const systemRotation = require('./src/system-rotation.js')({ app, fs, path, os, execFile, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), IS_CONTAINER, IS_DEMO, log: (m) => console.log(m) });
 // Version status for the Version widget (GET /api/version-status): this device's version, the newest one, and each screen's version. src/version-status.js.

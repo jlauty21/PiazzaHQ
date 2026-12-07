@@ -1039,6 +1039,19 @@ function renderWeatherAdvancedSettings(w, wxSettings) {
       </select>
       ${w.type === 'weatherCurrent' ? `<p class="was-hint">Only visible when Forecast Days above is greater than 0 — otherwise there's no forecast for it to sit above.</p>` : ''}
     </div>` : '';
+  // The combined weather widget only: put the current conditions beside the forecast instead of above it, or leave the current conditions out.
+  const wxLayoutControl = (w.type === 'weather') ? `
+    <div class="was-row">
+      <label>Layout ${infoBtn("Stacked puts the current conditions above the forecast. Side by side puts them to the left of the forecast, which uses a wide box better.")}</label>
+      <select id="wx-layout-select">
+        <option value="stacked" ${w.wxLayout !== 'side' ? 'selected' : ''}>Stacked — current conditions above the forecast</option>
+        <option value="side"    ${w.wxLayout === 'side' ? 'selected' : ''}>Side by side — current conditions left of the forecast</option>
+      </select>
+    </div>
+    <div class="was-toggle-row">
+      <label>Show current conditions ${infoBtn("Turn off to show just the forecast (and the location name, if it is on).")}</label>
+      <input type="checkbox" id="wx-show-current" ${w.wxShowCurrent !== false ? 'checked' : ''}>
+    </div>` : '';
   // Off by default for every field — these only add visual weight to a
   // widget that's already tuned, so an existing saved layout shouldn't
   // change on update. Subset per widget type: weatherHourly is already
@@ -1093,6 +1106,7 @@ function renderWeatherAdvancedSettings(w, wxSettings) {
     </div>
     ${forecastSlider}
     ${locationPositionControl}
+    ${wxLayoutControl}
     ${comboStyleControl}
     ${hourlyStyleControl}
     ${hoursSlider}
@@ -1183,6 +1197,14 @@ function wireWeatherAdvancedSettings(w, wxSettings) {
       scheduleLayoutSave();
     });
   }
+  const layoutSelect = document.getElementById('wx-layout-select');
+  if (layoutSelect) {
+    layoutSelect.addEventListener('change', (e) => {
+      w.wxLayout = e.target.value === 'side' ? 'side' : 'stacked';
+      rerenderSingleWidget(w.id);
+      scheduleLayoutSave();
+    });
+  }
   document.getElementById('wx-show-location').addEventListener('change', (e) => {
     w.wxShowLocation = e.target.checked;
     rerenderSingleWidget(w.id);
@@ -1196,6 +1218,7 @@ function wireWeatherAdvancedSettings(w, wxSettings) {
       scheduleLayoutSave();
     });
   };
+  wireCheck('wx-show-current', 'wxShowCurrent');
   wireCheck('wx-show-feels', 'wxShowFeelsLike');
   wireCheck('wx-show-humidity', 'wxShowHumidity');
   wireCheck('wx-show-gust', 'wxShowWindGust');

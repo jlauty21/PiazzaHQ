@@ -32,7 +32,7 @@ function renderGameHubAdvancedSettings(w, followed) {
   const detailsInner = `
     ${tog('gh-ed-record', 'Team records', onD(w.ghRecord, true))}${tog('gh-ed-rank', 'College rankings', onD(w.ghRank, true))}${tog('gh-ed-venue', 'Stadium and city', onD(w.ghVenue, true))}${tog('gh-ed-tv', 'TV channel', onD(w.ghTv, true))}
     ${tog('gh-ed-odds', 'Betting line (off by default)', onD(w.ghOdds, false))}${tog('gh-ed-last', 'Last play', onD(w.ghLastPlay, true))}${tog('gh-ed-winp', 'Win probability bar', onD(w.ghWinProb, true))}
-    ${tog('gh-ed-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true))}${tog('gh-ed-colors', 'Team colors', onD(w.ghColors, true))}${tog('gh-ed-upd', 'Show when it last updated', onD(w.ghUpdated, true))}`;
+    ${tog('gh-ed-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true))}${tog('gh-ed-colors', 'Team colors', onD(w.ghColors, true))}${tog('gh-ed-upd', 'Show when it last updated', onD(w.ghUpdated, true))}${tog('gh-ed-fit', 'Shrink the card to fit a small box', onD(w.ghFit, true))}${tog('gh-ed-tapcycle', 'Tap the card to switch games', onD(w.ghTapCycle, true))}`;
   const alertsInner = `
     <div class="was-row"><label>Announce a score ${infoBtn('When a team you follow scores (a touchdown, a goal, a run) or its game ends, the widget can flash the score, drop a banner in the team\x27s color, or take over the whole screen for a moment. Basketball is left out because it scores every half minute. The scores come from ESPN a few seconds after the play, so use Wait for the TV if the screen would otherwise give a play away early.')}</label>
       ${sel('gh-ed-alert', [['off', 'Off'], ['flash', 'Flash the score'], ['banner', 'Banner'], ['full', 'Full screen']], w.ghAlert || 'off')}</div>
@@ -97,7 +97,7 @@ function wireGameHubAdvancedSettings(w) {
   $('gh-ed-count').addEventListener('input', (e) => { w.ghCount = parseInt(e.target.value, 10); $('gh-ed-count-val').textContent = w.ghCount; commit(); });
   $('gh-ed-board').addEventListener('change', (e) => set('ghPickBoard', e.target.value, 'week'));
   bool('gh-ed-onlyf', 'ghOnlyFollowed', true); bool('gh-ed-record', 'ghRecord', true); bool('gh-ed-rank', 'ghRank', true); bool('gh-ed-venue', 'ghVenue', true); bool('gh-ed-tv', 'ghTv', true);
-  bool('gh-ed-odds', 'ghOdds', false); bool('gh-ed-last', 'ghLastPlay', true); bool('gh-ed-winp', 'ghWinProb', true); bool('gh-ed-ghost', 'ghGhost', true); bool('gh-ed-colors', 'ghColors', true); bool('gh-ed-upd', 'ghUpdated', true);
+  bool('gh-ed-odds', 'ghOdds', false); bool('gh-ed-last', 'ghLastPlay', true); bool('gh-ed-winp', 'ghWinProb', true); bool('gh-ed-ghost', 'ghGhost', true); bool('gh-ed-colors', 'ghColors', true); bool('gh-ed-upd', 'ghUpdated', true); bool('gh-ed-fit', 'ghFit', true); bool('gh-ed-tapcycle', 'ghTapCycle', true);
   $('gh-ed-alert').addEventListener('change', (e) => { set('ghAlert', e.target.value, 'off'); syncAlert(); });
   syncAlert();
   $('gh-ed-alert-sec').addEventListener('change', (e) => set('ghAlertSec', Number(e.target.value), 8));

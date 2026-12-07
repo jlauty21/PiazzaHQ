@@ -7,7 +7,7 @@
 // Covered by test/unit/pointer.test.js.
 const HIDERS = ['unclutter-xfixes', 'unclutter'];
 
-module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataPath, getSetting, setSetting, broadcastUpdate, app, log, platform, kill, getuid }) {
+module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataPath, getSetting, setSetting, broadcastUpdate, app, log, platform, kill, getuid, isScreenOff }) {
   // (platform, kill and getuid are only passed in by the tests; the real ones are used otherwise)
   const PLATFORM = platform || process.platform;
   const KILL = kill || ((pid, sig) => process.kill(pid, sig));
@@ -155,6 +155,9 @@ module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataP
     const now = Date.now();
     if (now - lastBump < 4000) return { bumped: false, why: 'recently' };
     if (wanted()) return { bumped: false, why: 'pointer wanted' };
+    // A screen that has been switched off (TV control: Cut HDMI Signal, a schedule) must stay off: moving the pointer, even a few pixels, wakes a monitor that is asleep. (The arrow is
+    // hidden the next time the pointer moves anyway.)
+    if (isScreenOff) { let off = false; try { off = !!(await isScreenOff()); } catch (e) { off = false; } if (off) return { bumped: false, why: 'screen is off' }; }
     lastBump = now;
     const homeDir = (os && os.homedir && os.homedir()) || '';
     const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: homeDir, DISPLAY: process.env.DISPLAY || ':0', XAUTHORITY: path.join(homeDir, '.Xauthority') };

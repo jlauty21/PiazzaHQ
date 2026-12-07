@@ -575,8 +575,20 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     };
   }
 
+  // True only for a request made from this machine itself and not relayed (a tunnel or proxy adds forwarding headers).
+  const isLoopbackRequest = (req) => {
+    const ip = String((req.socket && req.socket.remoteAddress) || '');
+    return /^(::1|127\.\d+\.\d+\.\d+|::ffff:127\.\d+\.\d+\.\d+)$/.test(ip) && !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'];
+  };
+
   app.get('/api/screen-config', (req, res) => {
     const screenId = req.query.screen ? String(req.query.screen) : null;
+    // Is this request from the box itself (the Pi's own kiosk browser)? A browser on another device (a smart TV, a tablet, a Fire Stick) is a different screen,
+    // and the display page needs to know so it can keep its own identity instead of taking on this box's (see 'extra screen' in resolveAssignedProfile()).
+    const fromLocal = isLoopbackRequest(req);
+    if (fromLocal && getSetting('host_has_local_screen') !== '1') { try { db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('host_has_local_screen', '1')`).run(); } catch {} }
+    const hostHasLocalScreen = fromLocal || getSetting('host_has_local_screen') === '1';
+    const json = (o) => res.json({ ...o, local: fromLocal, hostHasLocalScreen });
     const addrs = getReachableAddresses();
     const port = addrs.override && addrs.port ? addrs.port : PORT;
     // The canonical, server-persisted identity of THIS Pi. The display adopts this
@@ -593,9 +605,9 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
       // the id to disambiguate, so it still returns empty here.)
       if (isSlave()) {
         let slug = getSetting('assigned_display_slug_remote') || '';
-        return res.json({ assigned_display_slug: slug, addresses: addrs, port, canonicalId, displayRes, role: 'slave' });
+        return json({ assigned_display_slug: slug, addresses: addrs, port, canonicalId, displayRes, role: 'slave' });
       }
-      return res.json({ assigned_display_slug: '', addresses: addrs, port, canonicalId, displayRes });
+      return json({ assigned_display_slug: '', addresses: addrs, port, canonicalId, displayRes });
     }
     const now = Date.now();
 
@@ -603,12 +615,21 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     // was swallowed, and so it never actually ran. It is removed rather than repaired: switching it on would delete rows (a second browser pointed at this Pi
     // looks exactly like a stray) that no customer has ever had deleted. Stray unnamed rows are removed by hand from the Devices list.)
 
+    // An extra screen opened with a profile in its address (a TV, a tablet, a Fire Stick: Devices > Add a Display) says which profile it was opened for. A new or
+    // not-yet-assigned screen is given that profile, so the app lists it as showing that layout instead of the first one.
+    const claimRow = req.query.extra === '1' && req.query.display ? resolveDisplay(String(req.query.display)) : null;
+    const claimSlug = (claimRow && claimRow.slug === String(req.query.display)) ? claimRow.slug : '';
     const existing = db.prepare(`SELECT * FROM screens WHERE device_id = ?`).get(screenId);
     // On a SLAVE, the profile is assigned by the HOST (synced into this setting). It
     // overrides any local screens-table value so the host has full control.
     const remoteSlug = isSlave() ? (getSetting('assigned_display_slug_remote') || '') : null;
     if (existing) {
       db.prepare(`UPDATE screens SET last_seen = ? WHERE device_id = ?`).run(now, screenId);
+      if (claimSlug && !isSlave() && !existing.assigned_display_slug) {
+        db.prepare(`UPDATE screens SET assigned_display_slug = ? WHERE device_id = ?`).run(claimSlug, screenId);
+        existing.assigned_display_slug = claimSlug;
+        broadcastUpdate('screens');
+      }
       // If the assigned profile no longer exists, fall back to default — but on a SLAVE
       // keep the host's assigned slug even if its profile row hasn't synced yet (the
       // display will resolve it once the next data sync lands the profile).
@@ -623,7 +644,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
       try { switcherPresets = JSON.parse(existing.floating_switcher_presets || '[]'); } catch {}
       let switcherSchedule = [];
       try { switcherSchedule = JSON.parse(existing.floating_switcher_schedule || '[]'); } catch {}
-      res.json({ assigned_display_slug: slug, named: !!existing.name, info_corner: existing.info_corner || '', addresses: addrs, port, canonicalId, displayRes,
+      json({ assigned_display_slug: slug, named: !!existing.name, info_corner: existing.info_corner || '', addresses: addrs, port, canonicalId, displayRes,
         floating_switcher_enabled: !!existing.floating_switcher_enabled, floating_switcher_presets: switcherPresets, floating_switcher_schedule: switcherSchedule,
         floating_switcher_edge: existing.floating_switcher_edge || 'bottom', floating_switcher_icon: existing.floating_switcher_icon || '🔀', floating_switcher_color: existing.floating_switcher_color || '#0a0e1a',
         floating_switcher_style: existing.floating_switcher_style || 'circles', floating_switcher_bar_mode: existing.floating_switcher_bar_mode || 'icons',
@@ -631,12 +652,12 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
         alert_banner_position: existing.alert_banner_position || 'top', alert_banner_size: existing.alert_banner_size || 'm', alert_banner_style: existing.alert_banner_style || 'solid',
         ...(demoSwitcherOverride() || {}) });
     } else {
-      db.prepare(`INSERT INTO screens (device_id, name, last_seen) VALUES (?, ?, ?)`).run(screenId, previewScreenName(screenId), now);
+      db.prepare(`INSERT INTO screens (device_id, name, last_seen, assigned_display_slug) VALUES (?, ?, ?, ?)`).run(screenId, previewScreenName(screenId), now, isSlave() ? '' : claimSlug);
       broadcastUpdate('screens');
-      let slug = (remoteSlug !== null ? remoteSlug : '');
+      let slug = (remoteSlug !== null ? remoteSlug : claimSlug);
       if (slug && remoteSlug === null && !resolveDisplay(slug)) slug = '';
       if (IS_DEMO && !slug) { const d0 = db.prepare(`SELECT slug FROM displays ORDER BY sort_order ASC, id ASC LIMIT 1`).get(); if (d0) slug = d0.slug; }
-      res.json({ assigned_display_slug: slug, named: false, info_corner: '', addresses: addrs, port, canonicalId, displayRes,
+      json({ assigned_display_slug: slug, named: false, info_corner: '', addresses: addrs, port, canonicalId, displayRes,
         floating_switcher_enabled: false, floating_switcher_presets: [], floating_switcher_schedule: [],
         floating_switcher_edge: 'bottom', floating_switcher_icon: '🔀', floating_switcher_color: '#0a0e1a',
         floating_switcher_style: 'circles', floating_switcher_bar_mode: 'icons', floating_switcher_reveal: 'always',

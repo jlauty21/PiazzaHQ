@@ -15,6 +15,12 @@
 .w-gamehub .gh-card { position: relative; display: flex; flex-direction: column; gap: .55em; padding: .8em .9em; border-radius: 1em; overflow: hidden; min-height: 0;
   background: linear-gradient(100deg, color-mix(in srgb, var(--gh-a, #7a8699) 26%, transparent), transparent 45%, transparent 55%, color-mix(in srgb, var(--gh-h, #7a8699) 26%, transparent)), color-mix(in srgb, var(--text) 7%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+/* Shrink to fit (JS sets .gh-fit and --gh-need, the card's height in text heights): when the widget's box is shorter than the card wants, the card's text gets smaller so all of it shows.
+   It never grows past the size chosen (1em is the widget's own text size); the line under the card (updated time) is kept clear. */
+.w-gamehub.gh-fit { container-type: size; }
+.w-gamehub.gh-fit .gh-card { font-size: min(1em, calc((100cqh - 1.7em) / var(--gh-need, 14))); }
+/* the rows of the card keep their height: in a box that is too short they used to be squeezed instead (the win bar down to a thin line), so nothing looked overfull and nothing shrank */
+.w-gamehub .gh-card > * { flex-shrink: 0; }
 .w-gamehub .gh-card.live { border-color: color-mix(in srgb, #e5484d 60%, transparent); }
 .w-gamehub .gh-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; font-size: .75em; position: relative; z-index: 1; }
 .w-gamehub .gh-league { text-transform: uppercase; letter-spacing: .08em; opacity: .7; }

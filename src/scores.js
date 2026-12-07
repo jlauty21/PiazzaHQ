@@ -5,8 +5,8 @@
 //
 // ESPN's scoreboard is an unofficial, undocumented API. So: nothing here throws at the screen (the last good data is kept and marked stale), polling is gentle and
 // adaptive (20 s while a followed game is live, 60 s close to kickoff, 10 minutes otherwise, one request per league however many screens ask), and a switch in
-// Settings (gh_enabled = 0) stops every request. Team logos are the teams' and leagues' trademarks: none are shipped or hosted; the "Download team logos" button makes
-// THIS device fetch them from ESPN's own address into its own data folder.
+// Settings (gh_enabled = 0) stops every request. Team logos are the teams' and leagues' trademarks: none are shipped or hosted; each device fetches the ones it needs from
+// ESPN's own address into its own data folder. Following a team means agreeing to that (the app says so where teams are added); "Remove them" in Settings turns it off.
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports';
 const LOGO_HOST = 'a.espncdn.com';
 
@@ -476,6 +476,7 @@ module.exports = function registerScores({ app, db, getSetting, setSetting, broa
       });
     }
     settleOldPicks().catch(() => {});
+    maybeAutoLogos(out);
     return out;
   }
 
@@ -524,6 +525,7 @@ module.exports = function registerScores({ app, db, getSetting, setSetting, broa
       const list = cleanFollowed(body.followed);
       if (!list) return res.status(400).json({ error: 'followed must be a list of teams.' });
       setSetting('gh_followed', JSON.stringify(list));
+      autoLogos.at = 0; autoLogos.wait = 10 * MIN;                // a newly followed team's logos are wanted at the next answer, not after the last try's wait
     }
     if (body.liveSec !== undefined) {
       const n = Number(body.liveSec);
@@ -596,47 +598,76 @@ module.exports = function registerScores({ app, db, getSetting, setSetting, broa
   });
   app.get('/api/scores/logos/status', (req, res) => {
     let count = 0; try { count = fs.readdirSync(logoDir()).filter((f) => f.endsWith('.png')).length; } catch {}
-    res.json({ count });
+    res.json({ count, auto: getSetting('gh_logos') !== '0' });
   });
+  // Fetches the logos this device is missing from ESPN's own address into this device's own folder: EVERY team of each league a team is followed in, for leagues of up to 100 teams (so a new season, a team that was not on
+  // the schedule yet, or the whole scoreboard never lacks a logo), plus the opponents on the followed teams' schedules (a college team's non-league opponents) and today's games in their leagues.
+  const LEAGUE_WIDE_MAX = 100;                                   // a league with more teams than this is not downloaded whole
+  async function downloadLogos() {
+    const wanted = new Map();                                  // league-id -> logo url
+    const add = (league, t) => { if (t && t.id && t.logo) wanted.set(league + '-' + t.id, { league, id: t.id, url: t.logo }); };
+    const followed = getFollowed();
+    const leaguesDone = new Set();
+    for (const f of followed) {
+      const list = await teamList(f.league);
+      add(f.league, list.find((t) => t.id === f.id));
+      if (!leaguesDone.has(f.league)) { leaguesDone.add(f.league); if (list.length <= LEAGUE_WIDE_MAX) for (const t of list) add(f.league, t); }   // college leagues list 360-760 teams (~60 KB each): they get the schedule's opponents and the day's games instead
+      const s = await teamGames(f);
+      for (const g of (s.games || []).slice(0, 40)) { add(g.league, g.home); add(g.league, g.away); }
+    }
+    for (const [k, c] of sbCache) for (const g of c.games) { if (mineIds(k).size) { add(k, g.home); add(k, g.away); } }
+    let done = 0, failed = 0, skipped = 0;
+    fs.mkdirSync(logoDir(), { recursive: true });
+    const items = [...wanted.values()].slice(0, 600);                 // the followed teams and their leagues come first, so the cap only ever trims the day's games
+    let i = 0;
+    async function worker() {
+      while (i < items.length) {
+        const it = items[i++];
+        if (hasLogo(it.league, it.id)) { skipped++; continue; }
+        try {
+          const u = new (require('url').URL)(it.url);
+          if (u.protocol !== 'https:' || u.hostname !== LOGO_HOST || !/.png$/i.test(u.pathname)) throw new Error('not an ESPN logo address');
+          const r = await fetchWithTimeout(u.toString(), { headers: { 'User-Agent': 'PiazzaHQ/1.0' }, timeoutMs: 8000 });
+          if (r.status !== 200) throw new Error('HTTP ' + r.status);
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length > 1.5 * 1024 * 1024 || buf.length < 100 || buf.slice(1, 4).toString() !== 'PNG') throw new Error('not a PNG picture');
+          fs.writeFileSync(logoFile(it.league, it.id), buf);
+          done++;
+        } catch (e) { failed++; say('logo ' + it.league + '-' + it.id + ': ' + (e && e.message)); }
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    return { ok: true, downloaded: done, alreadyHad: skipped, failed, total: items.length };
+  }
+  // Following a team means agreeing that its logos (and its opponents') are fetched from ESPN, so each device fetches the ones IT is missing by itself, in the background, with no button:
+  // a second screen, a Pi in another room, a newly followed team. Quiet when nothing is missing; at most one try every 10 minutes, and an hour after a try that fetched nothing.
+  // "Remove them" in Settings turns it off for the household (gh_logos = 0, which syncs to every device); "Download team logos" turns it on again.
+  const autoLogos = { at: 0, running: false, wait: 10 * MIN };
+  function logosMissing(out) {
+    const miss = (t) => t && t.id && t.logo && !t.logoLocal;
+    for (const k of Object.keys(out.leagues)) for (const g of out.leagues[k]) if (miss(g.home) || miss(g.away)) return true;
+    for (const t of out.teams) for (const g of [t.next, ...(t.upcoming || []), ...(t.recent || [])]) if (g && (miss(g.home) || miss(g.away))) return true;
+    return false;
+  }
+  function maybeAutoLogos(out) {
+    if (getSetting('gh_logos') === '0' || autoLogos.running || clock() - autoLogos.at < autoLogos.wait || !logosMissing(out)) return;
+    autoLogos.running = true; autoLogos.at = clock();
+    downloadLogos().then((r) => {
+      autoLogos.wait = r.downloaded ? 10 * MIN : 60 * MIN;
+      if (r.downloaded) { try { broadcastUpdate && broadcastUpdate('scores'); } catch {} }
+    }).catch((e) => { autoLogos.wait = 60 * MIN; say('automatic logo download: ' + (e && e.message)); }).finally(() => { autoLogos.running = false; });
+  }
   app.post('/api/scores/logos/download', async (req, res) => {
     try {
-      const wanted = new Map();                                  // league-id -> logo url
-      const add = (league, t) => { if (t && t.id && t.logo) wanted.set(league + '-' + t.id, { league, id: t.id, url: t.logo }); };
-      const followed = getFollowed();
-      for (const f of followed) {
-        const list = await teamList(f.league);
-        add(f.league, list.find((t) => t.id === f.id));
-        const s = await teamGames(f);
-        for (const g of (s.games || []).slice(0, 40)) { add(g.league, g.home); add(g.league, g.away); }
-      }
-      for (const [k, c] of sbCache) for (const g of c.games) { if (mineIds(k).size) { add(k, g.home); add(k, g.away); } }
-      let done = 0, failed = 0, skipped = 0;
-      fs.mkdirSync(logoDir(), { recursive: true });
-      const items = [...wanted.values()].slice(0, 150);
-      let i = 0;
-      async function worker() {
-        while (i < items.length) {
-          const it = items[i++];
-          if (hasLogo(it.league, it.id)) { skipped++; continue; }
-          try {
-            const u = new (require('url').URL)(it.url);
-            if (u.protocol !== 'https:' || u.hostname !== LOGO_HOST || !/\.png$/i.test(u.pathname)) throw new Error('not an ESPN logo address');
-            const r = await fetchWithTimeout(u.toString(), { headers: { 'User-Agent': 'PiazzaHQ/1.0' }, timeoutMs: 8000 });
-            if (r.status !== 200) throw new Error('HTTP ' + r.status);
-            const buf = Buffer.from(await r.arrayBuffer());
-            if (buf.length > 1.5 * 1024 * 1024 || buf.length < 100 || buf.slice(1, 4).toString() !== 'PNG') throw new Error('not a PNG picture');
-            fs.writeFileSync(logoFile(it.league, it.id), buf);
-            done++;
-          } catch (e) { failed++; say('logo ' + it.league + '-' + it.id + ': ' + (e && e.message)); }
-        }
-      }
-      await Promise.all([worker(), worker(), worker(), worker()]);
-      res.json({ ok: true, downloaded: done, alreadyHad: skipped, failed, total: items.length });
+      const r = await downloadLogos();
+      setSetting('gh_logos', '1');                              // switches the automatic fetching back on if Remove had turned it off (see maybeAutoLogos)
+      res.json(r);
     } catch (e) { say('logo download: ' + (e && e.message)); res.status(502).json({ error: 'Could not download the logos right now.' }); }
   });
   app.delete('/api/scores/logos', (req, res) => {
     let removedCount = 0;
     try { for (const f of fs.readdirSync(logoDir())) if (f.endsWith('.png')) { fs.unlinkSync(path.join(logoDir(), f)); removedCount++; } } catch {}
+    setSetting('gh_logos', '0');                                // removing them is a choice: no device fetches them again by itself
     res.json({ ok: true, removed: removedCount });
   });
 

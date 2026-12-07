@@ -428,12 +428,12 @@ function renderSettings_wireFeedback(_c) {
         threads.map(t => {
           const msgs = t.thread || [];
           const last = msgs[msgs.length - 1] || {};
-          const preview = (last.text || '').replace(/\s+/g, ' ').slice(0, 90);
+          const preview = ((last.text || '') || (last.image ? '📷 Photo' : '')).replace(/\s+/g, ' ').slice(0, 90);
           return `
           <button class="fb-thread-open" data-id="${t.id}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card);color:var(--text);cursor:pointer">
             <div style="flex:1;min-width:0">
               <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Your ${escapeHtml(t.kind||'feedback')} · ${msgs.length} message${msgs.length===1?'':'s'}</div>
-              <div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${last.text ? `<b>${last.from==='dev'?'Developer: ':'You: '}</b>${escapeHtml(preview)}` : '<span style="color:var(--muted)">Tap to open</span>'}</div>
+              <div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${preview ? `<b>${last.from==='dev'?'Developer: ':'You: '}</b>${escapeHtml(preview)}` : '<span style="color:var(--muted)">Tap to open</span>'}</div>
             </div>
             ${!showAll ? '<span style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex:0 0 auto"></span>' : ''}
             <span style="color:var(--muted);font-size:18px;flex:0 0 auto">›</span>
@@ -476,6 +476,13 @@ function renderSettings_wireFeedback(_c) {
         .fbt-input textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;background:var(--bg);color:var(--text);max-height:120px;line-height:1.4}
         .fbt-input button{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
         .fbt-input button:disabled{opacity:.5}
+        .fbt-input button.fbt-photo{background:var(--card);color:var(--text);border:1px solid var(--border);font-size:18px}
+        .fbt-img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-top:6px;cursor:pointer}
+        .fbt-bubble .fbt-img:first-child{margin-top:0}
+        .fbt-attach{flex:0 0 auto;display:none;align-items:center;gap:10px;padding:8px 12px 0;background:var(--card)}
+        .fbt-attach img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}
+        .fbt-attach span{flex:1;min-width:0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .fbt-attach button{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:6px}
       `;
       document.head.appendChild(st);
     }
@@ -491,7 +498,10 @@ function renderSettings_wireFeedback(_c) {
           <div><div class="fbt-title">Your ${escapeHtml(t.kind || 'feedback')}</div><div class="fbt-sub">Conversation with the developer</div></div>
         </div>
         <div class="fbt-body" id="fbt-body"></div>
+        <div class="fbt-attach" id="fbt-attach"></div>
         <div class="fbt-input">
+          <input type="file" id="fbt-file" accept="image/*" hidden>
+          <button type="button" id="fbt-photo" class="fbt-photo" aria-label="Add a photo">📷</button>
           <textarea id="fbt-text" rows="1" placeholder="Message…" autocomplete="off"></textarea>
           <button id="fbt-send" aria-label="Send">➤</button>
         </div>`;
@@ -503,13 +513,53 @@ function renderSettings_wireFeedback(_c) {
       const textEl = ov.querySelector('#fbt-text');
       const sendBtn = ov.querySelector('#fbt-send');
 
-      const renderMsgs = () => {
-        bodyEl.innerHTML = (t.thread || []).map(m => `
-          <div class="fbt-msg ${m.from === 'dev' ? 'them' : 'me'}">
-            <div class="fbt-bubble">${escapeHtml(m.text || '')}</div>
-            ${m.at ? `<div class="fbt-time">${escapeHtml(m.at)}</div>` : ''}
-          </div>`).join('');
+      const photoBtn2 = ov.querySelector('#fbt-photo');
+      const fileEl = ov.querySelector('#fbt-file');
+      const attachEl = ov.querySelector('#fbt-attach');
+      let pendingFile = null, pendingUrl = '';
+
+      // A photo in a message: one just sent from this screen shows from the local copy, one that came back from the server is fetched through the app.
+      // (Fetched with the session header rather than put in the address, so the app PIN's token never ends up in a URL.)
+      const fetchedPhotos = {};   // file name -> object URL, kept for the life of this conversation view
+      const loadPhoto = async (file) => {
+        if (fetchedPhotos[file]) return fetchedPhotos[file];
+        const headers = {};
+        if (typeof sessionToken !== 'undefined' && sessionToken) headers['x-session-token'] = sessionToken;
+        const r = await fetch('/api/feedback-image/' + encodeURIComponent(file), { headers });
+        if (!r.ok) throw new Error('photo ' + r.status);
+        return (fetchedPhotos[file] = URL.createObjectURL(await r.blob()));
       };
+      const renderMsgs = () => {
+        bodyEl.innerHTML = (t.thread || []).map(m => {
+          const img = m.localUrl ? `<img class="fbt-img" src="${escapeHtml(m.localUrl)}" alt="Photo">`
+            : m.image ? `<img class="fbt-img" data-file="${escapeHtml(m.image)}" alt="Photo">` : '';
+          return `
+          <div class="fbt-msg ${m.from === 'dev' ? 'them' : 'me'}">
+            <div class="fbt-bubble">${img}${m.text ? escapeHtml(m.text) : ''}</div>
+            ${m.at ? `<div class="fbt-time">${escapeHtml(m.at)}</div>` : ''}
+          </div>`;
+        }).join('');
+        bodyEl.querySelectorAll('img.fbt-img').forEach(im => {
+          // Loading a photo changes the height of the conversation; stay at the bottom.
+          im.addEventListener('load', toBottom, { once: true });
+          if (im.dataset.file) loadPhoto(im.dataset.file).then(u => { im.src = u; }).catch(() => { im.replaceWith(Object.assign(document.createElement('span'), { textContent: '📷 Photo unavailable' })); });
+        });
+      };
+      const showAttach = () => {
+        if (!pendingFile) { attachEl.style.display = 'none'; attachEl.innerHTML = ''; photoBtn2.textContent = '📷'; return; }
+        attachEl.style.display = 'flex';
+        attachEl.innerHTML = `<img src="${pendingUrl}" alt=""><span>${escapeHtml(pendingFile.name || 'Photo')}</span><button type="button" id="fbt-attach-clear" aria-label="Remove photo">✕</button>`;
+        attachEl.querySelector('#fbt-attach-clear').addEventListener('click', () => { clearPending(); fit(); });
+        photoBtn2.textContent = '🔄';
+      };
+      const clearPending = () => { pendingFile = null; pendingUrl = ''; fileEl.value = ''; showAttach(); };
+      photoBtn2.addEventListener('click', () => fileEl.click());
+      fileEl.addEventListener('change', () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        pendingFile = f; pendingUrl = URL.createObjectURL(f);
+        showAttach(); fit(); textEl.focus();
+      });
       const toBottom = () => { bodyEl.scrollTop = bodyEl.scrollHeight; };
       renderMsgs();
       requestAnimationFrame(toBottom);
@@ -540,6 +590,7 @@ function renderSettings_wireFeedback(_c) {
       const close = () => {
         if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
         ov.remove();
+        Object.values(fetchedPhotos).forEach(u => { try { URL.revokeObjectURL(u); } catch {} });
         document.body.style.overflow = prevOverflow;
         loadFeedbackReplies();
       };
@@ -547,13 +598,24 @@ function renderSettings_wireFeedback(_c) {
 
       const send = async () => {
         const text = textEl.value.trim();
-        if (!text) return;
+        const file = pendingFile;
+        if (!text && !file) return;
         sendBtn.disabled = true;
-        t.thread = [...(t.thread || []), { from: 'user', text, at: '' }];
+        t.thread = [...(t.thread || []), { from: 'user', text, at: '', localUrl: file ? pendingUrl : '' }];
         renderMsgs();
-        textEl.value = ''; autoGrow(); toBottom();
+        // The local preview URL now belongs to the message; just let go of the pending copy.
+        pendingFile = null; pendingUrl = ''; fileEl.value = ''; showAttach();
+        textEl.value = ''; autoGrow(); fit();
         try {
-          await apiFetch(`/api/feedback-replies/${t.id}`, { method: 'POST', body: JSON.stringify({ text }) });
+          let body;
+          if (file) {
+            // A photo goes as form data (the text rides along); text alone stays plain JSON.
+            body = new FormData();
+            body.append('text', text);
+            body.append('image', file);
+          } else body = JSON.stringify({ text });
+          const r = await apiFetch(`/api/feedback-replies/${t.id}`, { method: 'POST', body });
+          if (r && r.error) showToast(r.error);
         } catch { showToast('Could not send — check your connection'); }
         sendBtn.disabled = false;
         textEl.focus();

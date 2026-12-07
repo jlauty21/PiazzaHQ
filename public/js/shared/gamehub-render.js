@@ -67,15 +67,19 @@ function ghLR(g) { return g.homeFirst ? [g.home, g.away] : [g.away, g.home]; }
 const ghDecided = (g) => !!(g.home.winner || g.away.winner);
 function ghFinishedAt(g) { return g.finalSeenAt || (Date.parse(g.start) + (GH_LEN[g.kind] || 180) * 60000); }
 
-// the game to put on a card: one in progress, else one that just finished, else the next one to start
-function ghPickGame(games, w, now) {
+// the games a card can show, in the order it prefers them: the ones in progress, else the ones that just finished, else the ones still to start
+function ghCardGames(games, w, now) {
   const lingerMs = (w.ghLingerMin === undefined ? 30 : Number(w.ghLingerMin)) * 60000;
   const live = games.filter((g) => g.state === 'in').sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-  if (live.length) return live[0];
+  if (live.length) return live;
   const fresh = games.filter((g) => g.state === 'post' && now - ghFinishedAt(g) <= lingerMs).sort((a, b) => ghFinishedAt(b) - ghFinishedAt(a));
-  if (fresh.length) return fresh[0];
-  const soon = games.filter((g) => g.state === 'pre').sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-  return soon[0] || null;
+  if (fresh.length) return fresh;
+  return games.filter((g) => g.state === 'pre').sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+// the game to put on a card: the first of those, or the one a tap on the card moved on to (w.ghStep, the number of taps; see the display widget)
+function ghPickGame(games, w, now) {
+  const list = ghCardGames(games, w, now);
+  return list.length ? list[(Number(w.ghStep) || 0) % list.length] : null;
 }
 // should anything be on screen right now?
 function ghShouldShow(w, games, now) {

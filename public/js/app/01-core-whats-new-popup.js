@@ -30,6 +30,12 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.3': [
+    'Added: the Weather widget can show current conditions beside the forecast.',
+    "Added: Game Hub logos download automatically for your teams' leagues, and a small Game Hub card shrinks to fit (tap it to switch games).",
+    'Fixed: "Cut HDMI Signal" now works on the newer Raspberry Pi desktop.',
+    'Fixed: a TV or tablet opened with its own layout address now shows up in Devices as its own screen.',
+  ],
   '1.95.2': [
     'Fixed: the tap that wakes the screen from the photo screensaver no longer also presses whatever is underneath it, like opening a calendar or meal popup on slower screens.',
   ],

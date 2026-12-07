@@ -31,9 +31,10 @@ function ghSettingsMarkup() {
         <input class="form-input" id="gh-search" placeholder="Search teams, e.g. Broncos" style="flex:2 1 180px" maxlength="40">
       </div>
       <div id="gh-results" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+      <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0">By following a team you agree that the logos of its league's teams (for college teams, of its opponents) are downloaded from ESPN to your devices. Logos belong to their teams and leagues. You can turn this off under Team logos.</p>
     </div>
     <div class="settings-row">
-      <label>Team logos ${infoBtn("Logos belong to their teams and leagues, so Piazza HQ does not include any. This button makes this device download the logos of your followed teams and their opponents directly from ESPN and keep them here. Without them, each team shows in its colors with its abbreviation.")}</label>
+      <label>Team logos ${infoBtn("Logos belong to their teams and leagues, so Piazza HQ does not include any. Once you follow a team, every device downloads the logos of the teams in the leagues of your teams (for college teams, their opponents) directly from ESPN by itself and keeps them. Remove them deletes this device's logos and stops the downloading everywhere; Download turns it back on. Without logos, each team shows in its colors with its abbreviation.")}</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button type="button" class="btn" id="gh-logos-btn" style="background:var(--bg);color:var(--text);border:1px solid var(--border);width:auto;margin-top:0;padding:8px 14px;font-size:13px">Download team logos</button>
         <button type="button" class="btn" id="gh-logos-rm" style="background:var(--bg);color:var(--text);border:1px solid var(--border);width:auto;margin-top:0;padding:8px 14px;font-size:13px;display:none">Remove them</button>
@@ -108,16 +109,17 @@ async function ghSearchTeams() {
     const t = r.teams[Number(b.dataset.add)];
     if (_ghFollowed.some((f) => f.league === league && f.id === t.id)) { showToast('Already following ' + t.name); return; }
     if (await ghSave({ followed: [..._ghFollowed, { league, id: t.id, name: t.name, short: t.short, abbr: t.abbr, color: t.color, alt: t.alt }] })) {
-      ghDrawFollowed(); $('gh-search').value = ''; res.innerHTML = ''; showToast('Following ' + t.name);
-      ghOfferLogos();
+      ghDrawFollowed(); $('gh-search').value = ''; res.innerHTML = ''; showToast('Following ' + t.name + ' (the logos for its league download by themselves)');
+      ghKickLogos();
     }
   }));
 }
 async function ghLogosStatus() {
   const r = await apiFetch('/api/scores/logos/status');
   const n = r && r.count ? r.count : 0;
+  const off = !!(r && r.auto === false);   // Remove turned the automatic download off for the household; Download turns it back on
   for (const pre of ['gh-logos', 'gh-w-logos']) {
-    if ($(pre + '-status')) $(pre + '-status').textContent = n ? n + ' logos on this device' : 'No logos on this device';
+    if ($(pre + '-status')) $(pre + '-status').textContent = (n ? n + ' logos on this device' : 'No logos on this device') + (off ? '. Automatic download is off, tap Download to turn it on.' : '');
     if ($(pre + '-rm')) $(pre + '-rm').style.display = n ? '' : 'none';
   }
 }
@@ -132,13 +134,11 @@ async function ghLogosDownload(pre) {
   await ghLogosStatus();
   showToast(r.failed ? `Downloaded ${r.downloaded}, ${r.failed} could not be fetched` : `Downloaded ${r.downloaded} logos`);
 }
-// The first time a team is followed on a device with no logos, ask once whether to download them (they come straight from ESPN; the button in the card stays for later)
-async function ghOfferLogos() {
-  try { if (localStorage.getItem('gh_logos_asked') === '1') return; } catch (e) { /* no storage: ask */ }
-  const st = await apiFetch('/api/scores/logos/status');
-  if (st && st.count) return;
-  try { localStorage.setItem('gh_logos_asked', '1'); } catch (e) { /* asked again next time, harmless */ }
-  if (confirm('Download the logos for your teams now? They come straight from ESPN and stay on this device. Without them each team shows in its colors with its abbreviation.')) await ghLogosDownload('gh-logos');
+// A device looks for missing logos whenever somebody asks it for the scores (src/scores.js), and a screen with no Game Hub widget never does. So right after a team is followed this asks once
+// (which starts the download) and then refreshes the logo count a few times, so the card shows them arriving.
+function ghKickLogos() {
+  apiFetch('/api/scores/hub').catch(() => {});
+  for (const ms of [8000, 20000, 45000]) setTimeout(() => { try { ghLogosStatus(); } catch (e) { /* the card is closed */ } }, ms);
 }
 async function ghLogosRemove() { await apiFetch('/api/scores/logos', { method: 'DELETE' }); ghLogosStatus(); showToast('Logos removed from this device'); }
 
@@ -302,7 +302,7 @@ function drawWidgetSettingsPanel_Build_gamehub(_c) {
     ${sec('details', 'Details on the card', `
     ${tog('gh-record', 'Team records', onD(w.ghRecord, true))}${tog('gh-rank', 'College rankings', onD(w.ghRank, true))}${tog('gh-venue', 'Stadium and city', onD(w.ghVenue, true))}${tog('gh-tv', 'TV channel', onD(w.ghTv, true))}
     ${tog('gh-odds', 'Betting line (off by default)', onD(w.ghOdds, false))}${tog('gh-last', 'Last play', onD(w.ghLastPlay, true))}${tog('gh-winp', 'Win probability bar', onD(w.ghWinProb, true))}
-    ${tog('gh-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true))}${tog('gh-colors', 'Team colors', onD(w.ghColors, true))}${tog('gh-upd', 'Show when it last updated', onD(w.ghUpdated, true))}`)}
+    ${tog('gh-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true))}${tog('gh-colors', 'Team colors', onD(w.ghColors, true))}${tog('gh-upd', 'Show when it last updated', onD(w.ghUpdated, true))}${tog('gh-fit', 'Shrink the card to fit a small box', onD(w.ghFit, true))}${tog('gh-tapcycle', 'Tap the card to switch games', onD(w.ghTapCycle, true))}`)}
     ${sec('alerts', 'Score announcements', `
     <div class="settings-row"><label>Announce a score ${infoBtn("When a team you follow scores (a touchdown, a goal, a run) or its game ends, the widget can flash the score, drop a banner in the team\x27s color, or take over the whole screen for a moment. Basketball is left out because it scores every half minute. The scores come from ESPN a few seconds after the play, so use Wait for the TV if the screen would otherwise give a play away early.")}</label>${sel('gh-alert', [['off', 'Off'], ['flash', 'Flash the score'], ['banner', 'Banner'], ['full', 'Full screen']], w.ghAlert || 'off')}</div>
     <div id="gh-alert-more">
@@ -342,7 +342,7 @@ function drawWidgetSettingsPanel_Wire_gamehub(_c) {
   $('gh-count').addEventListener('input', (e) => { w.ghCount = parseInt(e.target.value, 10); $('gh-count-val').textContent = w.ghCount; });
   $('gh-board').addEventListener('change', (e) => set('ghPickBoard', e.target.value, 'week'));
   bool('gh-onlyf', 'ghOnlyFollowed', true); bool('gh-record', 'ghRecord', true); bool('gh-rank', 'ghRank', true); bool('gh-venue', 'ghVenue', true); bool('gh-tv', 'ghTv', true);
-  bool('gh-odds', 'ghOdds', false); bool('gh-last', 'ghLastPlay', true); bool('gh-winp', 'ghWinProb', true); bool('gh-ghost', 'ghGhost', true); bool('gh-colors', 'ghColors', true); bool('gh-upd', 'ghUpdated', true);
+  bool('gh-odds', 'ghOdds', false); bool('gh-last', 'ghLastPlay', true); bool('gh-winp', 'ghWinProb', true); bool('gh-ghost', 'ghGhost', true); bool('gh-colors', 'ghColors', true); bool('gh-upd', 'ghUpdated', true); bool('gh-fit', 'ghFit', true); bool('gh-tapcycle', 'ghTapCycle', true);
   const syncAlert = () => { const m = $('gh-alert-more'); if (m) m.style.display = ($('gh-alert').value === 'off') ? 'none' : ''; };
   $('gh-alert').addEventListener('change', (e) => { set('ghAlert', e.target.value, 'off'); syncAlert(); });
   syncAlert();
