@@ -617,6 +617,13 @@ function drawWidgetSettingsPanel_Build_entitystatus(_c) {
         <div id="ha-template-tools"></div>
       </div>
       <div class="settings-row">
+        <label>Graph This Entity (for a template) ${infoBtn("A template has no history of its own, so it cannot be graphed. Choose a sensor here and its trend graph is drawn under the template text. The graph range, unit and multiplier below apply to it.")}</label>
+        <div style="display:flex;gap:8px">
+          <button type="button" id="ha-graph-entity-btn" class="form-input" style="flex:1;text-align:left;cursor:pointer;color:${w.haGraphEntityId ? 'var(--text)' : 'var(--muted)'}">${w.haGraphEntityId ? escapeHtml(w.haGraphEntityId) : 'Tap to choose a sensor to graph…'}</button>
+          ${w.haGraphEntityId ? '<button type="button" id="ha-graph-entity-clear" class="form-input" style="width:auto;cursor:pointer">Remove</button>' : ''}
+        </div>
+      </div>
+      <div class="settings-row">
         <label>Template Alignment ${infoBtn("Which side of the widget the Template text lines up to. Left or Right keeps it snug against one edge, handy in a narrow column or a tight layout.")}</label>
         <select class="form-input" id="ha-align-select">
           <option value="center" ${(w.haAlign||'center')==='center'?'selected':''}>Center</option>

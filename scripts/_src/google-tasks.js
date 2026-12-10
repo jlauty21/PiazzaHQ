@@ -27,7 +27,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
     const r = await httpsRequest(GOOGLE_TOKEN_URL, 'POST', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: formEncode({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: refresh, grant_type: 'refresh_token' }) });
     let d = {}; try { d = JSON.parse(r.body || '{}'); } catch {}
     if (r.statusCode !== 200 || !d.access_token) {
-      if (d.error === 'invalid_grant') { disconnect(); throw new Error('Google Tasks access expired or was revoked - connect again in Settings.'); }
+      if (d.error === 'invalid_grant') { console.warn('[google] Tasks connection cleared: Google refused the saved login (' + d.error + (d.error_description ? ': ' + d.error_description : '') + ')'); disconnect(); throw new Error('Google Tasks access expired or was revoked - connect again in Settings.'); }
       throw new Error('Google token refresh failed: ' + (d.error || 'HTTP ' + r.statusCode));
     }
     setSetting('gtasks_access_token', d.access_token);
@@ -154,7 +154,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
     } catch (e) { res.status(502).json({ status: 'error', error: e.message }); }
   });
 
-  app.post('/api/google-tasks/disconnect', (req, res) => { disconnect(); broadcastUpdate('settings'); res.json({ ok: true }); });
+  app.post('/api/google-tasks/disconnect', (req, res) => { console.log('[google] Tasks disconnected on request (' + (req.ip || '?') + ')'); disconnect(); broadcastUpdate('settings'); res.json({ ok: true }); });
 
   return { connected, isGoogleId, lists, tasks, complete, create, reopen, rename, remove };
 };

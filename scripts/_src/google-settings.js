@@ -18,7 +18,7 @@ module.exports = function registerGoogleSettings({ app, db, getSetting, googleCl
   // coming from env). Tokens are NEVER set through here — only the device flow
   // writes them. push_enabled:'0' with disconnect:true fully unlinks the account.
   app.put('/api/google-settings', (req, res) => {
-    if (req.body.disconnect === true) { setGoogleDisconnected(); return res.json({ ok: true }); }
+    if (req.body.disconnect === true) { console.log('[google] Calendar disconnected on request (' + (req.ip || '?') + ')'); setGoogleDisconnected(); return res.json({ ok: true }); }
     const plain = ['google_push_enabled', 'google_calendar_id', 'google_calendar_name',
                    'google_oauth_client_id', 'google_oauth_client_secret'];
     const tx = db.transaction(() => {

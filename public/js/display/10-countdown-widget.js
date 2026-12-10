@@ -662,7 +662,13 @@ function renderEntityStatus(widget) {
     const t = (state.haTemplates || {})[tpl];
     const body = !t ? 'Loading…' : (t.error ? `<span class="no-data">${escapeHtmlD(t.error)}</span>` : haTemplateHtml(t.text));
     const alignClass = w.haAlign === 'left' || w.haAlign === 'right' ? ' ha-align-' + w.haAlign : '';
-    return `<div class="w-entitystatus ha-template-layout${alignClass}" style="${style}">${w.haLabel ? `<div class="ha-label">${escapeHtmlD(w.haLabel)}</div>` : ''}<div class="ha-template">${body}</div></div>`;
+    // "Graph this entity": a template has no history of its own, so a chosen sensor's graph is drawn under the text (the widget's range, unit and multiplier apply to it)
+    const graphId = String(w.haGraphEntityId || '').trim();
+    const graphScale = parseFloat(w.haScale);
+    const graph = (graphId && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(graphId) && w.haShowSparkline !== false)
+      ? `<div class="ha-sparkline" data-entity-id="${escapeHtmlD(graphId)}" data-spark-range="${w.haGraphRange === '7d' || w.haGraphRange === '30d' ? w.haGraphRange : '24h'}"${Number.isFinite(graphScale) && graphScale !== 0 && graphScale !== 1 ? ` data-spark-scale="${graphScale}"` : ''}${String(w.haUnit || '').trim() ? ` data-spark-unit="${escapeHtmlD(String(w.haUnit).trim().slice(0, 12))}"` : ''}></div>`
+      : '';
+    return `<div class="w-entitystatus ha-template-layout${alignClass}" style="${style}">${w.haLabel ? `<div class="ha-label">${escapeHtmlD(w.haLabel)}</div>` : ''}<div class="ha-template">${body}</div>${graph}</div>`;
   }
   if (!w.haEntityId) {
     return `<div class="w-entitystatus" style="${style}"><div class="no-data">Choose an entity in this widget's settings</div></div>`;

@@ -1121,7 +1121,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     if (res.statusCode !== 200 || !data.access_token) {
       // A revoked/expired refresh token is permanent — reflect that in the UI
       // rather than failing every push forever against a dead credential.
-      if (data.error === 'invalid_grant') setGoogleDisconnected();
+      if (data.error === 'invalid_grant') { console.warn('[google] Calendar connection cleared: Google refused the saved login (' + data.error + (data.error_description ? ': ' + data.error_description : '') + ')'); setGoogleDisconnected(); }
       throw new Error('Google token refresh failed: ' + (data.error || `HTTP ${res.statusCode}`));
     }
     setSetting('google_access_token', data.access_token);

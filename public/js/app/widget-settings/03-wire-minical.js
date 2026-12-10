@@ -343,19 +343,43 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
     }).filter(Boolean);
     const targetKey = (t) => `${t.type}:${t.id}`;
     const currentTargets = () => new Map(normTargets(w.switcherTargets || w.switcherPresetIds).map(t => [targetKey(t), t]));
+    // The lists of live displays and saved layouts arrive a moment after the panel opens; until they do, a button is named by its id.
+    let lsDisplays = [], lsPresets = [];
+    const targetName = (t) => {
+      if (t.type === 'display') { const d = lsDisplays.find((x) => x.slug === t.id); return d ? d.name : t.id; }
+      const p = lsPresets.find((x) => x.id === t.id);
+      return p ? p.name : 'Layout #' + t.id;
+    };
+    // one text box per button, named after what it switches to; an emptied box removes the custom name (and the whole field once none is left).
+    // force=false (a list just loaded) leaves the boxes alone while one is being typed in.
+    const renderNameRows = (force = true) => {
+      const host = $('ls-name-list');
+      if (!host) return;
+      if (!force && host.contains(document.activeElement) && document.activeElement.classList.contains('ls-name-input')) return;
+      const list = [...currentTargets().values()];
+      if (!list.length) { host.innerHTML = `<div style="font-size:12px;color:var(--muted)">Choose layouts or displays above first.</div>`; return; }
+      const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
+      host.innerHTML = list.map(t => `<div><div style="font-size:11px;color:var(--muted);margin-bottom:3px">${escapeHtml(targetName(t))}</div><input class="form-input ls-name-input" data-key="${escapeHtml(targetKey(t))}" maxlength="40" value="${escapeHtml(String(names[targetKey(t)] || ''))}" placeholder="${escapeHtml(targetName(t))}" aria-label="Button name for ${escapeHtml(targetName(t))}"></div>`).join('');
+      host.querySelectorAll('.ls-name-input').forEach(inp => inp.addEventListener('input', () => {
+        const v = inp.value.trim().slice(0, 40);
+        const next = Object.assign({}, (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {});
+        if (v) next[inp.dataset.key] = v; else delete next[inp.dataset.key];
+        if (Object.keys(next).length) w.switcherNames = next; else delete w.switcherNames;
+      }));
+    };
+    let renderScheduleRules = () => {};                                         // replaced once the schedule list is built, below
     const toggleTarget = (target, checked) => {
       const map = currentTargets();
       if (checked) map.set(targetKey(target), target); else map.delete(targetKey(target));
       w.switcherTargets = [...map.values()];
       delete w.switcherPresetIds; // fully migrated to the new field the moment this widget's selection is touched at all
-      // Schedule rules' own target dropdowns are now filtered to only the
-      // targets checked here — without this, toggling a checkbox wouldn't
-      // update what the schedule offers until some unrelated schedule edit
-      // happened to re-render it.
+      // The name boxes follow the checked buttons at once, and so do the schedule rules' own target dropdowns, which are filtered to only the
+      // targets checked here (without this, toggling a checkbox wouldn't update what the schedule offers until some unrelated schedule edit
+      // happened to re-render it).
+      renderNameRows();
       renderScheduleRules();
-      if (typeof renderNameRows === 'function') renderNameRows();
     };
-    let renderNameRows = null;                                                  // set below, once the display and layout names are known
+    renderNameRows();
     (async () => {
       const assigned = currentTargets();
 
@@ -363,6 +387,8 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
       if (displayListEl) {
         let displays = [];
         try { displays = await getDisplaysList(true); } catch {}
+        lsDisplays = Array.isArray(displays) ? displays : [];
+        renderNameRows(false);
         const others = (displays || []).filter(d => d.slug !== currentDisplaySlug);
         if (!others.length) {
           displayListEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">No other displays yet.</div>`;
@@ -381,6 +407,8 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
 
       let presets = [];
       try { presets = await apiFetch('/api/saved-layouts'); } catch {}
+      lsPresets = Array.isArray(presets) ? presets : [];
+      renderNameRows(false);
       const listEl = $('ls-preset-list');
       if (listEl) {
         if (!Array.isArray(presets) || !presets.length) {
@@ -453,23 +481,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
         const p = (Array.isArray(schedulePresets) ? schedulePresets : []).find(p => p.id === t.id);
         return p ? p.name : `Template #${t.id}`;
       };
-      // one text box per button, named after what it switches to; an emptied box removes the custom name (and the whole field once none is left)
-      renderNameRows = () => {
-        const host = $('ls-name-list');
-        if (!host) return;
-        const list = [...currentTargets().values()];
-        if (!list.length) { host.innerHTML = `<div style="font-size:12px;color:var(--muted)">Choose layouts or displays above first.</div>`; return; }
-        const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
-        host.innerHTML = list.map(t => `<div><div style="font-size:11px;color:var(--muted);margin-bottom:3px">${escapeHtml(targetLabel(t))}</div><input class="form-input ls-name-input" data-key="${escapeHtml(targetKey(t))}" maxlength="40" value="${escapeHtml(String(names[targetKey(t)] || ''))}" placeholder="${escapeHtml(targetLabel(t))}" aria-label="Button name for ${escapeHtml(targetLabel(t))}"></div>`).join('');
-        host.querySelectorAll('.ls-name-input').forEach(inp => inp.addEventListener('input', () => {
-          const v = inp.value.trim().slice(0, 40);
-          const next = Object.assign({}, (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {});
-          if (v) next[inp.dataset.key] = v; else delete next[inp.dataset.key];
-          if (Object.keys(next).length) w.switcherNames = next; else delete w.switcherNames;
-        }));
-      };
-      renderNameRows();
-      const renderScheduleRules = () => {
+      renderScheduleRules = () => {
         const listEl = $('ls-schedule-list');
         if (!listEl) return;
         const rules = Array.isArray(w.switcherSchedule) ? w.switcherSchedule : [];

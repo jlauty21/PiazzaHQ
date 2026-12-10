@@ -1624,6 +1624,11 @@ async function drawWidgetSettingsPanel() {
       // never silently overwrites what was just typed.
       $('ha-label-input').addEventListener('input', (e) => { w.haLabel = e.target.value; w.haLabelAutoFor = ''; });
     }
+    if ($('ha-graph-entity-btn')) $('ha-graph-entity-btn').addEventListener('click', () => openHaEntitySearch({
+      current: w.haGraphEntityId,
+      onPick: (newId) => { w.haGraphEntityId = newId; autoSaveLayout(); drawWidgetSettingsPanel(); },
+    }));
+    if ($('ha-graph-entity-clear')) $('ha-graph-entity-clear').addEventListener('click', () => { delete w.haGraphEntityId; autoSaveLayout(); drawWidgetSettingsPanel(); });
     if ($('ha-align-select')) {
       $('ha-align-select').addEventListener('change', (e) => { w.haAlign = e.target.value; });
     }

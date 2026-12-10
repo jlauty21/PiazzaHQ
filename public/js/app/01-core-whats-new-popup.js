@@ -30,6 +30,11 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.5': [
+    "New: a Home Assistant widget with your own template can show a trend graph under its text.",
+    "Fixed: the name boxes for Layout Switcher buttons now appear as soon as you tick a layout.",
+    "Other minor improvements.",
+  ],
   '1.95.4': [
     "New: Home Assistant widgets can have your own label size and color, a 7 or 30 day graph, a \"change since midnight\" value for meters that only count up, and a custom unit and decimals.",
     "New: a layout switcher button can have a name of your own.",

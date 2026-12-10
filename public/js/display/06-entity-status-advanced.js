@@ -22,6 +22,11 @@ function renderEntityStatusAdvancedSettings(w) {
       <div id="was-ha-template-tools"></div>
     </div>
     <div class="was-row">
+      <label>Graph This Entity (for a template) ${infoBtn("A template has no history of its own, so it cannot be graphed. Type or pick a sensor here and its trend graph is drawn under the template text. The graph range, unit and multiplier below apply to it. Leave it empty for no graph.")}</label>
+      <input type="text" id="was-ha-graphent" list="was-ha-graphent-list" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtmlD(w.haGraphEntityId || '')}" placeholder="sensor.sauna_temperature">
+      <datalist id="was-ha-graphent-list">${(cachedHaEntitiesD || []).filter(e => /^sensor\./.test(e.entity_id)).map(e => `<option value="${escapeHtmlD(e.entity_id)}">${escapeHtmlD(e.friendly_name || '')}</option>`).join('')}</datalist>
+    </div>
+    <div class="was-row">
       <label>Template Alignment ${infoBtn("Which side of the widget the Template text lines up to. Left or Right keeps it snug against one edge, handy in a narrow column or a tight layout.")}</label>
       <select id="was-ha-align">
           <option value="center" ${(w.haAlign||'center')==='center'?'selected':''}>Center</option>
@@ -157,6 +162,7 @@ function wireEntityStatusAdvancedSettings(w) {
   on('was-ha-labelpx', 'change', (e) => { const n = parseInt(e.target.value, 10); apply('haLabelPx', n >= 6 && n <= 200 ? n : undefined); });
   on('was-ha-labelcolor', 'change', (e) => { const st = document.getElementById('was-ha-labelcolor-state'); if (st) st.textContent = e.target.value; apply('haLabelColor', e.target.value); });
   on('was-ha-labelcolor-reset', 'click', () => { const st = document.getElementById('was-ha-labelcolor-state'); if (st) st.textContent = 'Automatic (the accent color)'; apply('haLabelColor', undefined); });
+  on('was-ha-graphent', 'change', (e) => { const v = e.target.value.trim(); apply('haGraphEntityId', /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(v) ? v : undefined); if (v && !/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(v)) e.target.value = ''; });
   on('was-ha-range', 'change', (e) => apply('haGraphRange', e.target.value === '24h' ? undefined : e.target.value));
   on('was-ha-today', 'change', (e) => apply('haToday', e.target.checked ? true : undefined));
   on('was-ha-unit', 'change', (e) => apply('haUnit', e.target.value.trim().slice(0, 12)));

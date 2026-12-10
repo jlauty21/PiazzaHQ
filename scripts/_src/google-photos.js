@@ -28,7 +28,7 @@ module.exports = function registerGooglePhotos({ crypto, path, fs, app, db, UPLO
     const r = await httpsRequest(GOOGLE_TOKEN_URL, 'POST', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: formEncode({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: refresh, grant_type: 'refresh_token' }) });
     let d = {}; try { d = JSON.parse(r.body || '{}'); } catch {}
     if (r.statusCode !== 200 || !d.access_token) {
-      if (d.error === 'invalid_grant') { disconnect(); throw new Error('Google Photos access expired or was revoked — connect again.'); }
+      if (d.error === 'invalid_grant') { console.warn('[google] Photos connection cleared: Google refused the saved login (' + d.error + (d.error_description ? ': ' + d.error_description : '') + ')'); disconnect(); throw new Error('Google Photos access expired or was revoked — connect again.'); }
       throw new Error('Google token refresh failed: ' + (d.error || 'HTTP ' + r.statusCode));
     }
     setSetting('gphotos_access_token', d.access_token);
@@ -202,7 +202,7 @@ module.exports = function registerGooglePhotos({ crypto, path, fs, app, db, UPLO
   app.post('/api/google-photos/cancel', (req, res) => { clearSession(); res.json({ ok: true }); });
 
   // Disconnect only (the photos stay) — or, with DELETE, remove what was imported too.
-  app.post('/api/google-photos/disconnect', (req, res) => { disconnect(); broadcastUpdate('settings'); res.json({ ok: true }); });
+  app.post('/api/google-photos/disconnect', (req, res) => { console.log('[google] Photos disconnected on request (' + (req.ip || '?') + ')'); disconnect(); broadcastUpdate('settings'); res.json({ ok: true }); });
   app.delete('/api/google-photos', (req, res) => {
     const rows = db.prepare(`SELECT id, filename FROM photos WHERE source = 'google'`).all();
     for (const row of rows) { try { fs.unlinkSync(path.join(UPLOAD_DIR, row.filename)); } catch {} }

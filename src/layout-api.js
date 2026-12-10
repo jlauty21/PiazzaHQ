@@ -2,6 +2,26 @@
 // Layout API: read and save a display's widget layout (per orientation), with the widget limit and the camera reload.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/layouts*.test.js.
+// One short line saying what a save changed: which widgets were added, removed or altered, and which of their settings. Read-only; it only feeds the log, so a layout that
+// changes by itself (an out-of-date screen saving its old copy over a newer one) shows up with who saved it and what it touched. Values are never written to the log.
+function describeLayoutChange(prev, next) {
+  const key = (w, i) => String((w && w.id) != null ? w.id : 'w' + i);
+  const before = new Map((Array.isArray(prev) ? prev : []).map((w, i) => [key(w, i), w || {}]));
+  const after = new Map((Array.isArray(next) ? next : []).map((w, i) => [key(w, i), w || {}]));
+  const parts = [];
+  for (const [id, w] of after) {
+    const old = before.get(id);
+    const label = id + (w.type ? ' ' + w.type : '');
+    if (!old) { parts.push('+' + label); continue; }
+    const keys = new Set([...Object.keys(old), ...Object.keys(w)]);
+    const changed = [...keys].filter((k) => JSON.stringify(old[k]) !== JSON.stringify(w[k]));
+    if (changed.length) parts.push(label + ' (' + changed.slice(0, 6).join(',') + (changed.length > 6 ? ',...' : '') + ')');
+  }
+  for (const [id, w] of before) if (!after.has(id)) parts.push('-' + id + (w.type ? ' ' + w.type : ''));
+  const shown = parts.slice(0, 8).join('; ') + (parts.length > 8 ? '; +' + (parts.length - 8) + ' more' : '');
+  return { count: after.size, changed: parts.length, text: shown };
+}
+
 module.exports = function registerLayoutApi({ app, db, markHostEditing, broadcastUpdate, reloadCameraService, resolveDisplay, updateSetting }) {
   // Layouts are scoped per display. ?display=<slug-or-id> selects which one;
   // omitting it falls back to the first display (keeps old bookmarked display
@@ -61,6 +81,11 @@ module.exports = function registerLayoutApi({ app, db, markHostEditing, broadcas
       }
     } catch { /* if the cache is missing/malformed, fail open rather than block a legitimate save */ }
 
+    try {
+      const prevRow = db.prepare(`SELECT widgets FROM layouts WHERE display_id = ? AND orientation = ?`).get(display.id, req.params.orientation);
+      const d = describeLayoutChange(prevRow ? JSON.parse(prevRow.widgets || '[]') : [], widgets);
+      if (d.changed) console.log('[layout] ' + display.slug + '/' + req.params.orientation + ' saved by ' + (req.ip || '?') + ' (' + String(req.get('user-agent') || '').replace(/^Mozilla\/5\.0 /, '').slice(0, 60) + '): ' + d.count + ' widgets, ' + d.changed + ' changed: ' + d.text);
+    } catch { /* logging only */ }
     db.prepare(`INSERT OR REPLACE INTO layouts (display_id, orientation, widgets) VALUES (?, ?, ?)`)
       .run(display.id, req.params.orientation, JSON.stringify(widgets));
     markHostEditing();           // frequent layout saves = active editing; slaves speed up
@@ -71,3 +96,4 @@ module.exports = function registerLayoutApi({ app, db, markHostEditing, broadcas
     res.json({ ok: true });
   });
 };
+module.exports.describeLayoutChange = describeLayoutChange;
