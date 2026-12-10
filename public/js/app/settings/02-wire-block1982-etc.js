@@ -476,7 +476,10 @@ function renderSettings_wireFeedback(_c) {
         .fbt-input textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;background:var(--bg);color:var(--text);max-height:120px;line-height:1.4}
         .fbt-input button{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
         .fbt-input button:disabled{opacity:.5}
-        .fbt-input button.fbt-photo{background:var(--card);color:var(--text);border:1px solid var(--border);font-size:18px}
+        /* the photo button sits inside the message box (bottom-right) instead of in a column of its own, so the box keeps its full width */
+        .fbt-field{flex:1;min-width:0;position:relative;display:flex}
+        .fbt-field textarea{width:100%;padding-right:44px}
+        .fbt-input button.fbt-photo{position:absolute;right:4px;bottom:4px;width:32px;height:32px;background:transparent;color:var(--text);border:none;font-size:18px;padding:0}
         .fbt-img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-top:6px;cursor:pointer}
         .fbt-bubble .fbt-img:first-child{margin-top:0}
         .fbt-attach{flex:0 0 auto;display:none;align-items:center;gap:10px;padding:8px 12px 0;background:var(--card)}
@@ -501,8 +504,10 @@ function renderSettings_wireFeedback(_c) {
         <div class="fbt-attach" id="fbt-attach"></div>
         <div class="fbt-input">
           <input type="file" id="fbt-file" accept="image/*" hidden>
-          <button type="button" id="fbt-photo" class="fbt-photo" aria-label="Add a photo">📷</button>
-          <textarea id="fbt-text" rows="1" placeholder="Message…" autocomplete="off"></textarea>
+          <div class="fbt-field">
+            <textarea id="fbt-text" rows="1" placeholder="Message…" autocomplete="off"></textarea>
+            <button type="button" id="fbt-photo" class="fbt-photo" aria-label="Add a photo">📷</button>
+          </div>
           <button id="fbt-send" aria-label="Send">➤</button>
         </div>`;
       document.body.appendChild(ov);
@@ -561,6 +566,22 @@ function renderSettings_wireFeedback(_c) {
         showAttach(); fit(); textEl.focus();
       });
       const toBottom = () => { bodyEl.scrollTop = bodyEl.scrollHeight; };
+      // Tap a photo to see it full size: a dark full-screen view, tap anywhere (or Escape) to close. One listener on the message list, so it survives every re-render.
+      bodyEl.addEventListener('click', (e) => {
+        const im = e.target.closest && e.target.closest('img.fbt-img');
+        if (!im || !im.src || im.naturalWidth === 0) return;     // still loading, or failed
+        const lb = document.createElement('div');
+        lb.className = 'fbt-lightbox';
+        lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Photo');
+        lb.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out';
+        lb.innerHTML = '<img alt="Photo" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px"><button type="button" aria-label="Close photo" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:20px;cursor:pointer">✕</button>';
+        lb.querySelector('img').src = im.src;
+        const close = () => { lb.remove(); document.removeEventListener('keydown', onKey, true); };
+        const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+        lb.addEventListener('click', close);
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(lb);
+      });
       renderMsgs();
       requestAnimationFrame(toBottom);
 
@@ -587,7 +608,29 @@ function renderSettings_wireFeedback(_c) {
       const autoGrow = () => { textEl.style.height = 'auto'; textEl.style.height = Math.min(textEl.scrollHeight, 120) + 'px'; };
       textEl.addEventListener('input', autoGrow);
 
+      // New messages while the conversation is open: ask the server again every 15 s and whenever the app comes back to the front (a phone freezes it in the background),
+      // and show anything that arrived. The developer is often replying right now. Nothing is marked or sent; a message still on its way out is kept as it is.
+      let checking = false;
+      const checkNew = async () => {
+        if (checking || document.visibilityState === 'hidden') return;
+        checking = true;
+        try {
+          const data = await apiFetch('/api/feedback-replies?all=1');
+          const fresh = ((data && data.threads) || []).find(x => x.id === t.id);
+          if (fresh && Array.isArray(fresh.thread) && fresh.thread.length > (t.thread || []).length && document.body.contains(ov)) {
+            const nearBottom = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 80, keep = bodyEl.scrollTop;
+            t.thread = fresh.thread;
+            renderMsgs();
+            if (nearBottom) toBottom(); else bodyEl.scrollTop = keep;
+            if (fresh.thread.some(m => m.from === 'dev')) window.__markFeedbackThreadSeen(t.id);
+          }
+        } catch {} finally { checking = false; }
+      };
+      const newTimer = setInterval(checkNew, 15000);
+      document.addEventListener('visibilitychange', checkNew);
+
       const close = () => {
+        clearInterval(newTimer); document.removeEventListener('visibilitychange', checkNew);
         if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
         ov.remove();
         Object.values(fetchedPhotos).forEach(u => { try { URL.revokeObjectURL(u); } catch {} });

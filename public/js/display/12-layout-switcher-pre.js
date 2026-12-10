@@ -341,6 +341,39 @@ function checkSchedules() {
   }
 }
 
+// Live Edit's Layout Switcher settings: a button name of the person's own per assigned layout or display (the same field the app's Button Names section writes,
+// w.switcherNames = { 'saved:12': 'Dinner', 'display:kitchen': 'Kitchen' }). Which layouts and displays the switcher offers is still chosen in the app.
+async function ensureSwitcherNames() {
+  try {
+    if (!state._switcherNamesCache) { const r = await fetch('/api/saved-layouts'); if (r.ok) state._switcherNamesCache = await r.json(); }
+    if (!state._switcherDisplayNamesCache) { const r = await fetch('/api/displays'); if (r.ok) state._switcherDisplayNamesCache = await r.json(); }
+  } catch (e) { /* the buttons then show their generic names until the page's own refresh loads them */ }
+}
+function renderLayoutSwitcherAdvancedSettings(w) {
+  const targets = normalizeSwitcherTargets(w.switcherTargets || w.switcherPresetIds);
+  if (!targets.length) return '<p class="was-hint">No layouts or displays are assigned to this switcher yet. Choose them in the app.</p>';
+  const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
+  return `
+    <p class="was-hint">Give a button a name of your own, such as Dinner instead of Saved Layout 3. Leave a name empty to keep the layout's or display's own name.</p>
+    <div class="was-section-label">Button Names</div>
+    ${targets.map(t => `
+      <div class="was-row">
+        <label>${escapeHtmlD(switcherTargetLabel(t))}</label>
+        <input type="text" class="was-ls-name" data-key="${escapeHtmlD(t.type + ':' + t.id)}" maxlength="40" value="${escapeHtmlD(String(names[t.type + ':' + t.id] || ''))}" placeholder="${escapeHtmlD(switcherTargetLabel(t))}">
+      </div>`).join('')}
+  `;
+}
+function wireLayoutSwitcherAdvancedSettings(w) {
+  document.querySelectorAll('#widget-advanced-body .was-ls-name').forEach(inp => inp.addEventListener('change', () => {
+    const next = Object.assign({}, (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {});
+    const v = inp.value.trim().slice(0, 40);
+    if (v) next[inp.dataset.key] = v; else delete next[inp.dataset.key];
+    if (Object.keys(next).length) w.switcherNames = next; else delete w.switcherNames;
+    rerenderSingleWidget(w.id);
+    scheduleLayoutSave();
+  }));
+}
+
 async function prefetchSwitcherPresets() {
   const targets = getSwitcherTargetsInUse();
   if (!targets.length) return; // nothing configured anywhere on this screen — skip entirely, no wasted work

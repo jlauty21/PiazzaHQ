@@ -473,7 +473,11 @@ function renderFineTune(w) {
       const startX = e.clientX, startY = e.clientY;
       const origX = w.x, origY = w.y, origW = w.w, origH = w.h;
       const origRight = origX + origW, origBottom = origY + origH;
-      const minSize = GRID * 2;
+      // Fine-Tune is for small adjustments, so it must not snap to the main canvas's 2% grid:
+      // at this zoom a 20px drag is about 1%, which the grid would round away to nothing.
+      // Tenths of a percent instead, with a smaller minimum so tiny widgets can be shrunk too.
+      const snap = (v) => Math.round(v * 10) / 10;
+      const minSize = 2;
       let movedSnapshotTaken = false;
       const mainEl = document.querySelector(`.editor-widget[data-id="${w.id}"]`);
 
@@ -522,15 +526,26 @@ function renderFineTune(w) {
           mainEl.style.left = w.x + '%'; mainEl.style.top = w.y + '%';
           mainEl.style.width = w.w + '%'; mainEl.style.height = w.h + '%';
         }
-        renderFineTune(w);
+        // Resize the box where it stands. The zoom and pan are worked out from the widget's size, so
+        // redrawing the whole view here would rescale it under the finger and the handle would slide
+        // away from it (and the handle being dragged would be replaced mid-drag). The view re-centers
+        // once the finger is lifted.
+        selEl.style.left = w.x + '%'; selEl.style.top = w.y + '%';
+        selEl.style.width = w.w + '%'; selEl.style.height = w.h + '%';
       }
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
-        if (movedSnapshotTaken) { renderLayerList(); autoSaveLayout(); }
+        window.removeEventListener('pointercancel', onUp);
+        if (movedSnapshotTaken) {
+          if (typeof appRotSyncGeometry === 'function') appRotSyncGeometry(w);
+          renderLayerList(); autoSaveLayout();
+        }
+        if ($('fine-tune-viewport')) renderFineTune(w);
       }
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   });
 }

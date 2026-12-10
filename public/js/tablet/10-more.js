@@ -82,7 +82,7 @@ async function tbBoardPicture(b) {
   const full = await tbApi('/api/boards/' + encodeURIComponent(b.id));
   if (!tbOk(full)) return;
   const url = await new Promise((resolve) => {
-    try { DrawUI.toPng(full.strokes || [], full.background || 'white', 4, 3, (blob) => resolve(blob ? URL.createObjectURL(blob) : ''), full.photo ? '/uploads/' + encodeURI(full.photo) : '', full.ink ? '/uploads/' + encodeURI(full.ink) : ''); } catch { resolve(''); }
+    try { DrawUI.toPng(full.strokes || [], full.background || 'white', 4, 3, (blob) => resolve(blob ? URL.createObjectURL(blob) : ''), full.photo ? '/uploads/' + encodeURI(full.photo) : '', full.ink ? '/uploads/' + encodeURI(full.ink) : '', full.fit || ''); } catch { resolve(''); }
     setTimeout(() => resolve(''), 8000);
   });
   if (have && have.url) URL.revokeObjectURL(have.url);

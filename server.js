@@ -1546,6 +1546,14 @@ if (!columnExists('whiteboards', 'ink')) {
   db.exec(`ALTER TABLE whiteboards ADD COLUMN ink TEXT DEFAULT ''`);
   console.log('Migrated: added ink column to whiteboards');
 }
+if (!columnExists('whiteboards', 'fit')) {
+  db.exec(`ALTER TABLE whiteboards ADD COLUMN fit TEXT DEFAULT ''`);   // 'fit' = the picture behind a board shows whole, not cropped to fill
+  console.log('Migrated: added fit column to whiteboards');
+}
+if (!columnExists('kid_drawings', 'fit')) {
+  db.exec(`ALTER TABLE kid_drawings ADD COLUMN fit TEXT DEFAULT ''`);
+  console.log('Migrated: added fit column to kid_drawings');
+}
 if (!columnExists('kid_drawings', 'ink')) {
   db.exec(`ALTER TABLE kid_drawings ADD COLUMN ink TEXT DEFAULT ''`);
   console.log('Migrated: added ink column to kid_drawings');
@@ -5991,7 +5999,9 @@ function setSetting(key, value) {
 // ── Wi-Fi power saving off (Pi only) ──
 // This code lives in src/wifi-power.js. It runs here, after setSetting(); it only starts a timer and adds no routes.
 // The mouse pointer on a Pi kiosk: the setting "Always show the mouse pointer" stops (or starts again) the pointer hider the installer set up. src/pointer.js.
-const pointer = require('./src/pointer.js')({ fs, path, os, execFile, spawn, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), app, log: (m) => console.log(m), isScreenOff: () => (tvDrivers.screenIsOff ? tvDrivers.screenIsOff() : false) });
+// What happened around a screen that was switched off, and a single log line if it comes back on by itself. src/screen-watch.js.
+const screenWatch = require('./src/screen-watch.js')({ isScreenOff: () => (tvDrivers.screenIsOff ? tvDrivers.screenIsOff() : false), log: (m) => console.log(m) });
+const pointer = require('./src/pointer.js')({ fs, path, os, execFile, spawn, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), app, log: (m) => console.log(m), isScreenOff: () => (tvDrivers.screenIsOff ? tvDrivers.screenIsOff() : false), onEvent: (w) => screenWatch.note(w) });
 // "Rotate this screen at the system level" (Settings): the Pi's desktop turns the screen, so the mouse and touch follow. src/system-rotation.js.
 const systemRotation = require('./src/system-rotation.js')({ app, fs, path, os, execFile, dataPath, getSetting: (k) => getSetting(k), setSetting: (k, v) => setSetting(k, v), broadcastUpdate: (t) => broadcastUpdate(t), IS_CONTAINER, IS_DEMO, log: (m) => console.log(m) });
 // Version status for the Version widget (GET /api/version-status): this device's version, the newest one, and each screen's version. src/version-status.js.
@@ -7805,8 +7815,8 @@ async function runTvAction(deviceId, action, extra = {}) {
 
   const driver = tvDrivers.DRIVERS[screen.tv_control_type];
   if (!driver) throw new Error(`No TV control configured for this screen (or "${screen.tv_control_type}" isn't recognized).`);
-  if (action === 'power-on') return driver.powerOn(screen);
-  if (action === 'power-off') return driver.powerOff(screen);
+  if (action === 'power-on') { const r = await driver.powerOn(screen); if (screen.tv_control_type === 'hdmi-signal') screenWatch.restored(); return r; }
+  if (action === 'power-off') { const r = await driver.powerOff(screen); if (screen.tv_control_type === 'hdmi-signal') screenWatch.cut(); return r; }
   if (action === 'input') return driver.setInput(screen, extra.input);
   if (action === 'pair') {
     if (!driver.pair) throw new Error(`${screen.tv_control_type} doesn't need pairing.`);
@@ -7884,6 +7894,7 @@ app.post('/api/screens/:deviceId/system-rotation/revert', async (req, res) => { 
 
 app.post('/api/screens/:deviceId/tv/:action', async (req, res) => {
   try {
+    screenWatch.note(`request to ${req.params.action} (the app, the host or a schedule on another device)`);
     const result = await runTvAction(req.params.deviceId, req.params.action, req.body || {});
     res.json({ ok: true, result });
   } catch (e) {
@@ -7952,6 +7963,7 @@ function checkTvSchedules() {
     const screen = db.prepare(`SELECT name FROM screens WHERE device_id = ?`).get(slot.device_id);
     const label = (screen && screen.name) || slot.device_id;
     const action = slot.action === 'on' ? 'power-on' : 'power-off';
+    screenWatch.note(`schedule: ${slot.action} at ${slot.time} for "${label}"`);
     runTvAction(slot.device_id, action)
       .then(() => console.log(`TV schedule: ${slot.action === 'on' ? 'powered on' : 'powered off'} "${label}" (${slot.time})`))
       .catch(e => console.error(`TV schedule: ${action} failed for "${label}" (${slot.time}): ${e.message}`));

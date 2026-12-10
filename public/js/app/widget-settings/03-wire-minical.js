@@ -353,7 +353,9 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
       // update what the schedule offers until some unrelated schedule edit
       // happened to re-render it.
       renderScheduleRules();
+      if (typeof renderNameRows === 'function') renderNameRows();
     };
+    let renderNameRows = null;                                                  // set below, once the display and layout names are known
     (async () => {
       const assigned = currentTargets();
 
@@ -451,6 +453,22 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
         const p = (Array.isArray(schedulePresets) ? schedulePresets : []).find(p => p.id === t.id);
         return p ? p.name : `Template #${t.id}`;
       };
+      // one text box per button, named after what it switches to; an emptied box removes the custom name (and the whole field once none is left)
+      renderNameRows = () => {
+        const host = $('ls-name-list');
+        if (!host) return;
+        const list = [...currentTargets().values()];
+        if (!list.length) { host.innerHTML = `<div style="font-size:12px;color:var(--muted)">Choose layouts or displays above first.</div>`; return; }
+        const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
+        host.innerHTML = list.map(t => `<div><div style="font-size:11px;color:var(--muted);margin-bottom:3px">${escapeHtml(targetLabel(t))}</div><input class="form-input ls-name-input" data-key="${escapeHtml(targetKey(t))}" maxlength="40" value="${escapeHtml(String(names[targetKey(t)] || ''))}" placeholder="${escapeHtml(targetLabel(t))}" aria-label="Button name for ${escapeHtml(targetLabel(t))}"></div>`).join('');
+        host.querySelectorAll('.ls-name-input').forEach(inp => inp.addEventListener('input', () => {
+          const v = inp.value.trim().slice(0, 40);
+          const next = Object.assign({}, (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {});
+          if (v) next[inp.dataset.key] = v; else delete next[inp.dataset.key];
+          if (Object.keys(next).length) w.switcherNames = next; else delete w.switcherNames;
+        }));
+      };
+      renderNameRows();
       const renderScheduleRules = () => {
         const listEl = $('ls-schedule-list');
         if (!listEl) return;

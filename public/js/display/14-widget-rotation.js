@@ -4,6 +4,7 @@
 //   rotGroup      a short id shared by the members            rotOrder    the member's place (0, 1, 2...)
 //   rotEvery      seconds each member shows (same on all)      rotSeconds  this member's own time (optional)
 //   rotFx         'fade' | 'slide' | 'none' (same on all)      rotSkipEmpty  false = show members that have nothing to show too (same on all; default true)
+//   rotNoDots     true = no dots at the bottom (same on all; swipe still moves between them; default: dots shown)
 // A group with one member is just a widget. Live Edit: the rotation stops, one member shows with a stepper, and a move or a resize applies to every member.
 const ROT_DEFAULT_SECONDS = 15, ROT_MIN_SECONDS = 3, ROT_MAX_SECONDS = 600, ROT_PAUSE_MS = 60000;
 const rotSyncRun = { since: Date.now(), pausedUntil: 0 };   // the one clock that rotations marked "change at the same time" share
@@ -144,6 +145,7 @@ function drawRotControls(id, list, run) {
     else { box.style.alignItems = 'flex-end'; box.style.padding = '0 0 6px 6px'; box.style.boxSizing = 'border-box'; }
     box.innerHTML ='<button type="button" data-dir="-1" aria-label="Previous">‹</button><span>' + (run.idx + 1) + ' / ' + list.length + '</span><button type="button" data-dir="1" aria-label="Next">›</button>';
   } else {
+    if (list[0].rotNoDots === true) return;                                       // "Show the dots" is switched off for this rotation (swipe still moves it)
     box.className = 'rot-dots';
     box.innerHTML = '<div class="rot-dots-row">' + list.map((m, i) => rotAvail(m) ? '<button type="button" data-i="' + i + '" class="' + (i === run.idx ? 'on' : '') + '"></button>' : '').join('') + '</div>';
     const dots = box.querySelectorAll('button[data-i]');
@@ -263,7 +265,7 @@ function rotWidgetName(w) {
   const same = (state.layout || []).filter((x) => x.type === w.type);
   return same.length > 1 ? base + ' (' + (same.indexOf(w) + 1) + ')' : base;
 }
-const ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
+const ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotNoDots', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
 function rotClear(w) { for (const f of ROT_FIELDS) delete w[f]; }
 function rotRenumber(list) { list.forEach((m, i) => { m.rotOrder = i; }); }
 // put w into target's rotation (a new one if target had none): same space, same size, last in the order, and the one on show
@@ -278,6 +280,7 @@ function rotJoin(w, target) {
   }
   const members = (state.layout || []).filter((m) => m.rotGroup === gid);
   w.rotGroup = gid; w.rotOrder = members.length; w.rotEvery = target.rotEvery; w.rotFx = target.rotFx; w.rotSkipEmpty = target.rotSkipEmpty; if (target.rotSync === true) w.rotSync = true; else delete w.rotSync;
+  if (target.rotNoDots === true) w.rotNoDots = true; else delete w.rotNoDots;
   delete w.rotSeconds;
   w.x = target.x; w.y = target.y; w.w = target.w; w.h = target.h; if (target.z !== undefined) w.z = target.z;
   const list = rotGroups().get(gid);
@@ -318,6 +321,7 @@ function openRotationPanel(id) {
       + '<div class="was-row"><label>Seconds each</label><input class="form-input" id="rot-every" type="number" min="' + ROT_MIN_SECONDS + '" max="' + ROT_MAX_SECONDS + '" value="' + (Number(list[0].rotEvery) || ROT_DEFAULT_SECONDS) + '"></div>'
       + '<div class="was-row"><label>Effect</label><select class="form-input" id="rot-fx"><option value="fade"' + (fx === 'fade' ? ' selected' : '') + '>Fade</option><option value="slide"' + (fx === 'slide' ? ' selected' : '') + '>Slide</option><option value="none"' + (fx === 'none' ? ' selected' : '') + '>None</option></select></div>'
       + '<div class="was-toggle-row"><label>Skip ones with nothing to show</label><input type="checkbox" id="rot-skip"' + (list[0].rotSkipEmpty === false ? '' : ' checked') + '></div>'
+      + '<div class="was-toggle-row"><label>Show the dots at the bottom</label><input type="checkbox" id="rot-dots"' + (list[0].rotNoDots === true ? '' : ' checked') + '></div><p class="was-hint">The small dots that show which one is on. Without them, swipe the widget on the wall to move between them.</p>'
       + (rotGroups().size > 1 ? '<div class="was-toggle-row"><label>Change at the same time as my other rotations</label><input type="checkbox" id="rot-sync"' + (list[0].rotSync === true ? ' checked' : '') + '></div><p class="was-hint" id="rot-sync-note">It only changes at the same time as other rotations that have this box ticked too.</p>' : '')
       + '<div class="was-section-label">This widget</div>'
       + '<div class="was-row"><label>Show this one for (seconds)</label><input class="form-input" id="rot-own" type="number" min="' + ROT_MIN_SECONDS + '" max="' + ROT_MAX_SECONDS + '" placeholder="Same as the others" value="' + (Number(w.rotSeconds) >= ROT_MIN_SECONDS ? Number(w.rotSeconds) : '') + '"></div>'
@@ -347,6 +351,8 @@ function openRotationPanel(id) {
   if (every) every.addEventListener('change', () => setAll('rotEvery', Math.max(ROT_MIN_SECONDS, Math.min(ROT_MAX_SECONDS, parseInt(every.value, 10) || ROT_DEFAULT_SECONDS))));
   if (fxSel) fxSel.addEventListener('change', () => setAll('rotFx', fxSel.value));
   if (skip) skip.addEventListener('change', () => setAll('rotSkipEmpty', skip.checked));
+  const dotsBox = document.getElementById('rot-dots');
+  if (dotsBox) dotsBox.addEventListener('change', () => { setAll('rotNoDots', dotsBox.checked ? undefined : true); });
   const holdBox = document.getElementById('rot-hold');
   if (holdBox) holdBox.addEventListener('change', () => { if (holdBox.checked) w.rotHold = true; else delete w.rotHold; rotCommit(w.id); });
   const syncBox = document.getElementById('rot-sync');

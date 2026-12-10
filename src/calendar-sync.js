@@ -49,7 +49,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     return body;
   }
 
-  function parseICS(icsText, feedId, feedColor, timeZone) {
+  function parseICS(icsText, feedId, feedColor, timeZone, pushedOut) {
     const events = [];
     // Resolve the timezone once for the whole feed (used to localize UTC times).
     const tz = timeZone || getLocalTimezone();
@@ -76,6 +76,8 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
             && !/^piazzahq-local-\d+@piazzahq\.local$/.test(current.uid)
             && !/^phqlocal\d+@google\.com$/i.test(current.uid)) {
           events.push(current);
+        } else if (pushedOut && current.uid && (/^phqlocal\d+@google\.com$/i.test(current.uid) || /^piazzahq-local-\d+@piazzahq\.local$/.test(current.uid)) && !current.rrule && !current.recurrenceId) {
+          pushedOut.push(current);                                    // handed back so a change made in Google or iCloud can reach the local copy (reconcilePushedFromIcs)
         }
         continue;
       }
@@ -119,6 +121,10 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
           }
         }
       }
+
+      // LAST-MODIFIED and DTSTAMP (UTC, e.g. 20261209T181852Z): when the provider last changed this event. DTSTAMP is only trusted for iCloud
+      // (Apple clients stamp it on every edit); Google stamps its calendar link with the time the link was made.
+      if (key === 'LAST-MODIFIED' || key === 'DTSTAMP') { const lm = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(value); if (lm) current[key === 'DTSTAMP' ? 'dtstamp' : 'lastModified'] = Date.UTC(+lm[1], +lm[2] - 1, +lm[3], +lm[4], +lm[5], +lm[6]); }
 
       // RRULE — recurrence pattern, e.g. "FREQ=YEARLY" or "FREQ=WEEKLY;BYDAY=MO,WE,FR"
       if (key === 'RRULE') current.rrule = value;
@@ -516,13 +522,13 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       .trim().slice(0, max);
   }
   // One Google event -> the row shape syncFeed writes, or null if it should not appear on the wall.
-  function googleItemToOccurrence(item, timeZone) {
+  function googleItemToOccurrence(item, timeZone, opts) {
     if (!item || item.status === 'cancelled') return null;
     const id = String(item.id || '');
     if (!id) return null;
     // Events this app pushed to Google itself (googleEventBody() gives them ids starting "phqlocal") already exist locally:
     // pulling them back would show every pushed event twice.
-    if (id.startsWith('phqlocal')) return null;
+    if (id.startsWith('phqlocal') && !(opts && opts.keepPushed)) return null;   // (keepPushed: used to read a change made in Google to one of them, see reconcilePushedGoogleEvents)
     if (item.eventType === 'workingLocation') return null;                       // "Home"/"Office" markers, clutter on a wall calendar
     if (Array.isArray(item.attendees) && item.attendees.some((a) => a && a.self && a.responseStatus === 'declined')) return null;
     const st = item.start || {}, en = item.end || {};
@@ -542,6 +548,74 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     }
     return null;
   }
+  // Events this device pushed to Google (ids phqlocal<N>) are not shown again from a Google feed, because they are already on the wall as the local
+  // copy. But that meant a change made in Google to one of them (moved to another day or time, renamed, deleted) was ignored for good: the wall kept
+  // the old copy (Markus, 2026-12-09). Now the local copy follows Google when Google's version is NEWER than what this device last sent. It is left
+  // alone when the last push failed (the local edit has not reached Google yet, so Google's copy is the stale one) and when Google's version is not
+  // known to be newer (a private calendar link can lag by hours, so an old copy in it must never undo a newer edit made here).
+  // remote = { title, date, end_date, start_time, end_time, notes, location } or null with cancelled = true; updatedMs = when Google last changed it (or null).
+  function followRemoteChange(row, remote, updatedMs, cancelled, via) {
+    const errField = via === 'caldav' ? 'caldav_push_error' : 'google_push_error', atField = via === 'caldav' ? 'caldav_pushed_at' : 'google_pushed_at';
+    if (!row || row[errField]) return false;
+    const pushedAt = Date.parse(row[atField] || '');
+    if (updatedMs !== null && updatedMs !== undefined && !isNaN(updatedMs) && !isNaN(pushedAt) && updatedMs <= pushedAt) return false;   // nothing newer than what we sent
+    if (cancelled) { db.prepare(`DELETE FROM events WHERE id = ?`).run(row.id); return true; }
+    if (!remote) return false;
+    const norm = (v) => (v === undefined || v === '' ? null : v);
+    const next = {
+      title: remote.title && String(remote.title).trim() ? String(remote.title).trim().slice(0, 120) : row.title,
+      date: remote.date,
+      end_date: norm(remote.end_date),
+      start_time: norm(remote.start_time),
+      end_time: norm(remote.end_time),
+      notes: String(remote.notes || '').slice(0, 500),
+      location: String(remote.location || '').slice(0, 300),
+    };
+    // we send a timed event with no end as ending when it starts; Google then answers with that, which is the same event
+    if (next.start_time && !norm(row.end_time) && next.end_time === next.start_time && !next.end_date) next.end_time = null;
+    if (!next.date) return false;
+    const cur = { title: row.title, date: row.date, end_date: norm(row.end_date), start_time: norm(row.start_time), end_time: norm(row.end_time), notes: row.notes || '', location: row.location || '' };
+    const diff = Object.keys(next).filter((k) => next[k] !== cur[k]);
+    if (!diff.length) return false;
+    db.prepare(`UPDATE events SET ${diff.map((k) => k + '=?').join(', ')} WHERE id = ?`).run(...diff.map((k) => next[k]), row.id);
+    return true;
+  }
+  const pushedRow = (n, gid) => db.prepare(`SELECT * FROM events WHERE id = ? AND google_event_id = ?`).get(Number(n), gid);
+  // From the Google Calendar API (a google:<calendar> feed): the items whose id is one of ours.
+  function reconcilePushedGoogleEvents(items, timeZone) {
+    if (isSlave()) return 0;                                                       // a mirror's events come from its host
+    let changed = 0;
+    for (const item of items || []) {
+      const m = /^phqlocal(\d+)$/.exec(String((item && item.id) || ''));
+      if (!m) continue;
+      const row = pushedRow(m[1], item.id);
+      if (!row) continue;
+      const updatedMs = item.updated ? Date.parse(item.updated) : null;
+      if (item.status === 'cancelled') { if (followRemoteChange(row, null, updatedMs, true)) changed++; continue; }
+      const occ = googleItemToOccurrence(item, timeZone, { keepPushed: true });
+      if (occ && followRemoteChange(row, { ...occ, title: item.summary ? occ.title : '' }, updatedMs, false)) changed++;
+    }
+    return changed;
+  }
+  // From a calendar read as .ics text (a pasted Google link, or an iCloud calendar over CalDAV): the VEVENTs that are ours, phqlocal<N>@google.com for Google
+  // and piazzahq-local-<N>@piazzahq.local for iCloud. Only trusted when the entry says when it was last changed (iCloud: DTSTAMP counts too, see parseICS).
+  // Deletes are not noticed here: a calendar read this way just stops listing a deleted event, and that cannot be told from one outside the read window.
+  function reconcilePushedFromIcs(list) {
+    if (isSlave()) return 0;
+    let changed = 0;
+    for (const e of list || []) {
+      const uid = String((e && e.uid) || '');
+      const g = /^phqlocal(\d+)@google\.com$/i.exec(uid), c = /^piazzahq-local-(\d+)@piazzahq\.local$/.exec(uid);
+      if (!g && !c) continue;
+      const when = g ? e.lastModified : (e.lastModified || e.dtstamp);
+      if (!when) continue;
+      const row = g ? pushedRow(g[1], 'phqlocal' + g[1])
+        : db.prepare(`SELECT * FROM events WHERE id = ? AND caldav_uid = ? AND caldav_url IS NOT NULL`).get(Number(c[1]), uid);
+      if (!row) continue;
+      if (followRemoteChange(row, e, when, e.status === 'CANCELLED', g ? 'google' : 'caldav')) changed++;
+    }
+    return changed;
+  }
   async function fetchGoogleOccurrences(feed) {
     const calId = googleFeedCalendarId(feed.url);
     let token;
@@ -555,21 +629,25 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     const now = Date.now();
     const timeMin = new Date(now - RECURRENCE_WINDOW_PAST_DAYS * 86400000).toISOString();
     const timeMax = new Date(now + RECURRENCE_WINDOW_FUTURE_DAYS * 86400000).toISOString();
-    const out = [];
+    const out = [], pushedBack = [];
     let pageToken = '';
     for (let page = 0; page < 8; page++) {
-      const qs = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', showDeleted: 'false', maxResults: '2500', timeMin, timeMax });
+      // showDeleted: an event deleted in Google comes back as cancelled, which is how a delete of one of OUR pushed events is noticed (every other cancelled one is dropped below)
+      const qs = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', showDeleted: 'true', maxResults: '2500', timeMin, timeMax });
       if (pageToken) qs.set('pageToken', pageToken);
       const r = await googleApi(`/calendars/${encodeURIComponent(calId)}/events?${qs}`, 'GET', { token });
       if (r.statusCode === 404) throw new Error(`Google could not find the calendar "${calId}". Check its id (in Google Calendar: Settings, pick the calendar, "Integrate calendar").`);
       if (r.statusCode === 403) throw new Error(`Google says this account is not allowed to read "${calId}". Check that calendar is shared with the connected account.`);
       if (r.statusCode === 401) throw new Error('Google no longer accepts this sign-in. Disconnect and connect your Google account again.');
       if (r.statusCode !== 200 || !r.json) throw new Error(`Google returned an error (HTTP ${r.statusCode}). It will be tried again at the next sync.`);
-      for (const item of (r.json.items || [])) { const occ = googleItemToOccurrence(item, tz); if (occ) out.push(occ); }
+      for (const item of (r.json.items || [])) {
+        if (item && /^phqlocal\d+$/.test(String(item.id || ''))) { pushedBack.push(item); continue; }
+        const occ = googleItemToOccurrence(item, tz); if (occ) out.push(occ);
+      }
       pageToken = r.json.nextPageToken || '';
       if (!pageToken) break;
     }
-    return out;
+    return { occurrences: out, pushedBack, timeZone: tz };
   }
 
   // ── iCloud calendar as a calendar SOURCE (pull) ──────────────────────────────────────────────────────────────────
@@ -626,7 +704,8 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
 
   // ICS text -> the rows we store: parse, then expand repeating events into one row per occurrence in the window.
   function occurrencesFromIcs(icsText, feed) {
-    const parsedEvents = parseICS(icsText, feed.id, feed.color, getLocalTimezone());
+    const pushed = [];
+    const parsedEvents = parseICS(icsText, feed.id, feed.color, getLocalTimezone(), pushed);
     const occurrences = [];
     for (const e of parsedEvents) {
       if (e.rrule) {
@@ -635,14 +714,17 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
         occurrences.push(e);
       }
     }
-    return { parsedCount: parsedEvents.length, occurrences };
+    return { parsedCount: parsedEvents.length, occurrences, pushed };
   }
 
   async function syncFeed(feed) {
     let occurrences = [], parsedCount = 0;
     if (isGoogleFeedUrl(feed.url)) {
-      occurrences = await fetchGoogleOccurrences(feed);
+      const got = await fetchGoogleOccurrences(feed);
+      occurrences = got.occurrences;
       parsedCount = occurrences.length;
+      const followed = reconcilePushedGoogleEvents(got.pushedBack, got.timeZone);
+      if (followed) { console.log(`Google feed "${feed.name}": ${followed} event(s) this device pushed were changed or deleted in Google, the local copies now follow`); broadcastUpdate('events'); }
     } else {
       let icsText;
       if (isIcloudFeedUrl(feed.url)) {
@@ -660,7 +742,10 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
           );
         }
       }
-      ({ parsedCount, occurrences } = occurrencesFromIcs(icsText, feed));
+      let pushed;
+      ({ parsedCount, occurrences, pushed } = occurrencesFromIcs(icsText, feed));
+      const followed = reconcilePushedFromIcs(pushed);
+      if (followed) { console.log(`Calendar "${feed.name}": ${followed} event(s) this device pushed out were changed there, the local copies now follow`); broadcastUpdate('events'); }
     }
 
     // Replace all events for this feed
@@ -1160,5 +1245,5 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     }
   }
   setInterval(retryFailedExternalPushes, 15 * 60 * 1000);
-  return { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS };
+  return { reconcilePushedGoogleEvents, reconcilePushedFromIcs, fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS };
 };

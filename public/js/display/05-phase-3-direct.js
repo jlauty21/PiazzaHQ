@@ -861,7 +861,7 @@ async function deleteWidget(id) {
 // separately-built settings UI ported field-for-field from app.html's own
 // drawWidgetSettingsPanel(), not a generic renderer. Add to this list only
 // alongside actually building that type's render/wire functions.
-const WIDGET_ADVANCED_TYPES = ['gamehub', 'actions', 'webpage', 'minical', 'weather', 'weatherCurrent', 'weatherForecast', 'weatherHourly', 'weatherComboForecast', 'todo', 'shoppinglist', 'chorechart', 'chorelb', 'countdown', 'radar', 'qrcode', 'timer', 'moonphase', 'airquality', 'onthisday', 'dailyquote', 'metar', 'clock', 'date', 'news', 'stocks', 'travel', 'text', 'decoration', 'upcoming', 'today', 'agenda', 'photo', 'tasks', 'tasksCombined', 'entitystatus', 'smarthomeDashboard', 'groupcontrol', 'messageboard', 'mealplan', 'recipe', 'whiteboard', 'kiddrawing', 'camera', 'flightmap'];
+const WIDGET_ADVANCED_TYPES = ['gamehub', 'actions', 'webpage', 'minical', 'weather', 'weatherCurrent', 'weatherForecast', 'weatherHourly', 'weatherComboForecast', 'todo', 'shoppinglist', 'chorechart', 'chorelb', 'countdown', 'radar', 'qrcode', 'timer', 'moonphase', 'airquality', 'onthisday', 'dailyquote', 'metar', 'clock', 'date', 'news', 'stocks', 'travel', 'text', 'decoration', 'upcoming', 'today', 'agenda', 'photo', 'tasks', 'tasksCombined', 'entitystatus', 'layoutswitcher', 'smarthomeDashboard', 'groupcontrol', 'messageboard', 'mealplan', 'recipe', 'whiteboard', 'kiddrawing', 'camera', 'flightmap'];
 
 function openWidgetSettingsPanel(id) {
   const w = state.layout.find(x => String(x.id) === String(id));
@@ -1423,6 +1423,14 @@ async function openWidgetAdvancedPanel(id) {
     if (String(selectedWidgetId) !== String(id)) return;
     body.innerHTML = renderEntityStatusAdvancedSettings(w);
     wireEntityStatusAdvancedSettings(w);
+  } else if (w.type === 'layoutswitcher') {
+    title.textContent = 'Layout Switcher Settings';
+    body.innerHTML = '<p class="was-hint">Loading…</p>';
+    await ensureSwitcherNames();
+    if (document.getElementById('widget-advanced-panel').style.display === 'none') return;
+    if (String(selectedWidgetId) !== String(id)) return;
+    body.innerHTML = renderLayoutSwitcherAdvancedSettings(w);
+    wireLayoutSwitcherAdvancedSettings(w);
   } else if (w.type === 'smarthomeDashboard') {
     title.textContent = 'Smart Home Grid Settings';
     body.innerHTML = '<p class="was-hint">Loading…</p>';

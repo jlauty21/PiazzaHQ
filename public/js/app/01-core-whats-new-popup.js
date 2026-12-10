@@ -30,6 +30,14 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.4': [
+    "New: Home Assistant widgets can have your own label size and color, a 7 or 30 day graph, a \"change since midnight\" value for meters that only count up, and a custom unit and decimals.",
+    "New: a layout switcher button can have a name of your own.",
+    "New: a whiteboard picture can be shown whole instead of cropped.",
+    "Improved: Fine-Tune Position can resize small widgets precisely.",
+    "Improved: an event you move or rename in Google Calendar or iCloud now follows here.",
+    "Other minor improvements and fixes.",
+  ],
   '1.95.3': [
     'Added: the Weather widget can show current conditions beside the forecast.',
     "Added: Game Hub logos download automatically for your teams' leagues, and a small Game Hub card shrinks to fit (tap it to switch games).",

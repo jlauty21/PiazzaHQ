@@ -288,8 +288,8 @@
     /* ── Home Assistant Entity Status widget ── */
     .w-entitystatus { align-items:center; justify-content:center; overflow:hidden; --ha-font: 20px; text-align:center; }
     .w-groupcontrol { align-items:center; justify-content:center; overflow:hidden; --ha-font: 20px; text-align:center; gap:8px; }
-    .w-entitystatus .ha-label { font-size:calc(var(--ha-font) * 0.55); font-weight:600; letter-spacing:0.5px;
-      text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+    .w-entitystatus .ha-label { font-size:var(--ha-label-size, calc(var(--ha-font) * 0.55)); font-weight:600; letter-spacing:0.5px;   /* --ha-label-size / --ha-label-color: the widget's own label size and color, when set */
+      text-transform:uppercase; color:var(--ha-label-color, var(--accent)); margin-bottom:8px; }
     .w-entitystatus .ha-value { font-size:calc(var(--ha-font) * 1.8); font-weight:800; line-height:1; }
     .w-entitystatus .ha-value .ha-unit { font-size:calc(var(--ha-font) * 0.7); font-weight:600; margin-left:4px; }
 

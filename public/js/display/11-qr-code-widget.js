@@ -262,8 +262,10 @@ function renderLayoutSwitcher(widget) {
   if (!targets.length) {
     return `<div class="w-layoutswitcher" style="${style}"><div class="no-data">No layouts assigned yet — set this up from the app.</div></div>`;
   }
+  // w.switcherNames: a button name of the person's own per target ({ 'saved:12': 'Dinner', 'display:kitchen': 'Kitchen' }); a target without one keeps the layout's or display's own name
+  const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
   const buttons = targets.map(t =>
-    `<button type="button" class="ls-btn" data-target-type="${t.type}" data-target-id="${escapeHtmlD(String(t.id))}">${escapeHtmlD(switcherTargetLabel(t))}</button>`
+    `<button type="button" class="ls-btn" data-target-type="${t.type}" data-target-id="${escapeHtmlD(String(t.id))}">${escapeHtmlD(String(names[`${t.type}:${t.id}`] || '').trim() || switcherTargetLabel(t))}</button>`
   ).join('');
   return `<div class="w-layoutswitcher" style="${style}"><div class="ls-buttons">${buttons}</div></div>`;
 }

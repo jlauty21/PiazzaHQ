@@ -449,6 +449,12 @@ function drawWidgetSettingsPanel_Build_layoutswitcher(_c) {
         <p style="font-size:11px;color:var(--muted);margin-top:6px">A fixed layout saved ahead of time (Layout tab → Saved) — not tied to any display, always switches to exactly what was saved.</p>
       </div>
       <div class="settings-row">
+        <label>Button Names ${infoBtn("Give a button a name of your own, such as Dinner instead of Saved Layout 3. Leave a name empty to keep the layout's or display's own name.")}</label>
+        <div id="ls-name-list" style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+          <div style="font-size:12px;color:var(--muted)">Choose layouts or displays above first.</div>
+        </div>
+      </div>
+      <div class="settings-row">
         <label>Font Size (px)</label>
         <div class="range-row">
           <input type="range" id="ls-font-range" min="10" max="40" step="1" value="${fontPx}">
@@ -640,6 +646,42 @@ function drawWidgetSettingsPanel_Build_entitystatus(_c) {
           <input type="range" id="ha-font-range" min="10" max="90" step="1" value="${fontPx}">
           <span class="range-val" id="ha-font-val">${fontPx}px</span>
         </div>
+      </div>
+      <div class="settings-row">
+        <label>Label Size (px) ${infoBtn("The size of the name above the value. Leave it empty and it follows the font size, as before.")}</label>
+        <input class="form-input" type="number" id="ha-label-px" min="6" max="200" step="1" value="${w.haLabelPx ? escapeHtml(String(w.haLabelPx)) : ''}" placeholder="Automatic">
+      </div>
+      <div class="settings-row">
+        <label>Label Color</label>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input type="color" id="ha-label-color" value="${/^#[0-9a-fA-F]{6}$/.test(w.haLabelColor || '') ? w.haLabelColor : '#8fb8ff'}" style="width:48px;height:36px;padding:0;border:none;background:none">
+          <span id="ha-label-color-state" style="font-size:12px;color:var(--muted)">${/^#[0-9a-fA-F]{6}$/.test(w.haLabelColor || '') ? escapeHtml(w.haLabelColor) : 'Automatic (the accent color)'}</span>
+          <button type="button" class="btn-mini" id="ha-label-color-reset">Automatic</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label>Graph Range ${infoBtn("How far back the trend graph under a numeric sensor reaches: 24 hours, 7 days or 30 days. Home Assistant has to keep that much history.")}</label>
+        <select class="form-input" id="ha-graph-range">
+          <option value="24h" ${(!w.haGraphRange || w.haGraphRange === '24h') ? 'selected' : ''}>24 hours</option>
+          <option value="7d" ${w.haGraphRange === '7d' ? 'selected' : ''}>7 days</option>
+          <option value="30d" ${w.haGraphRange === '30d' ? 'selected' : ''}>30 days</option>
+        </select>
+      </div>
+      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
+        <label style="margin-bottom:0">Show the Change Since Midnight ${infoBtn("For a meter that only counts up, like total energy or water: shows how much it went up today, starting again at zero each midnight. Works on numeric sensors.")}</label>
+        <input type="checkbox" id="ha-today" ${w.haToday ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)">
+      </div>
+      <div class="settings-row">
+        <label>Custom Unit ${infoBtn("Shown after the value instead of the sensor's own unit, for example kWh or €. Leave it empty to keep the sensor's unit.")}</label>
+        <input class="form-input" id="ha-unit-input" maxlength="12" value="${escapeHtml(w.haUnit || '')}" placeholder="Keep the sensor's own">
+      </div>
+      <div class="settings-row">
+        <label>Multiply By ${infoBtn("Converts the value before it is shown, for example 0.001 turns watt-hours into kilowatt-hours. Leave it empty for no change.")}</label>
+        <input class="form-input" type="number" step="any" id="ha-scale-input" value="${w.haScale ? escapeHtml(String(w.haScale)) : ''}" placeholder="1">
+      </div>
+      <div class="settings-row">
+        <label>Decimals ${infoBtn("How many digits after the decimal point. Leave it empty and the value is shown with up to two.")}</label>
+        <input class="form-input" type="number" min="0" max="6" step="1" id="ha-decimals-input" value="${(w.haDecimals === 0 || w.haDecimals) ? escapeHtml(String(w.haDecimals)) : ''}" placeholder="Automatic">
       </div>
       <p style="font-size:11px;color:var(--muted);margin-top:6px">Needs Home Assistant connected first — see Settings → Home Assistant.</p>
     `;

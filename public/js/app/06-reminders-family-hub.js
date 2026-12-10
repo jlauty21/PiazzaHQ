@@ -1650,6 +1650,16 @@ async function drawWidgetSettingsPanel() {
         $('ha-font-val').textContent = w.haFontPx + 'px';
       });
     }
+    // label size and color, graph range, change since midnight, custom unit / multiplier / decimals: an unset field is deleted so the widget stays exactly as it was
+    const setOrDelete = (key, val) => { if (val === undefined || val === null || val === '' || (typeof val === 'number' && !Number.isFinite(val))) delete w[key]; else w[key] = val; };
+    if ($('ha-label-px')) $('ha-label-px').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); setOrDelete('haLabelPx', n >= 6 && n <= 200 ? n : undefined); });
+    if ($('ha-label-color')) $('ha-label-color').addEventListener('input', (e) => { w.haLabelColor = e.target.value; $('ha-label-color-state').textContent = e.target.value; });
+    if ($('ha-label-color-reset')) $('ha-label-color-reset').addEventListener('click', () => { delete w.haLabelColor; $('ha-label-color-state').textContent = 'Automatic (the accent color)'; });
+    if ($('ha-graph-range')) $('ha-graph-range').addEventListener('change', (e) => setOrDelete('haGraphRange', e.target.value === '24h' ? undefined : e.target.value));
+    if ($('ha-today')) $('ha-today').addEventListener('change', (e) => setOrDelete('haToday', e.target.checked ? true : undefined));
+    if ($('ha-unit-input')) $('ha-unit-input').addEventListener('input', (e) => setOrDelete('haUnit', e.target.value.trim().slice(0, 12)));
+    if ($('ha-scale-input')) $('ha-scale-input').addEventListener('input', (e) => { const n = parseFloat(e.target.value); setOrDelete('haScale', Number.isFinite(n) && n !== 0 && n !== 1 ? n : undefined); });
+    if ($('ha-decimals-input')) $('ha-decimals-input').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); setOrDelete('haDecimals', e.target.value !== '' && n >= 0 && n <= 6 ? n : undefined); });
   } else if (w.type === 'smarthomeDashboard') {
     drawWidgetSettingsPanel_Wire_smarthomeDashboard({ w });
   } else if (w.type === 'actions') {

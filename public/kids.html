@@ -579,15 +579,30 @@ async function openDraw() {
   document.getElementById('draw-overlay').style.display = 'flex';
   document.getElementById('draw-title').textContent = tr('Draw') + ' · ' + currentKid.name;
   drawBoards = [];
-  if (drawLive) { try { const l = await api('/api/boards'); if (Array.isArray(l)) drawBoards = l; } catch {} }
+  await refreshBoardList(true);
   const sel = document.getElementById('draw-target');
-  sel.innerHTML = '<option value="mine">' + esc(tr('My drawing')) + '</option>' + drawBoards.map(b => '<option value="' + esc(b.id) + '">' + esc(tr('Live on the wall') + ': ' + b.name) + '</option>').join('');
-  sel.style.display = drawBoards.length ? '' : 'none';
   let want = 'mine'; try { want = localStorage.getItem('kids-draw-target') || 'mine'; } catch {}
   drawTarget = drawBoards.some(b => b.id === want) ? want : 'mine';
   sel.value = drawTarget;
   mountDraw();
 }
+// The boards a kid can draw on live (every Whiteboard widget on every wall layout). Asked for when the pad opens and again while it is open, so a board added to a layout
+// afterwards shows up without closing the pad; the menu is only redrawn when the boards changed, and the choice stays.
+async function refreshBoardList(force) {
+  if (!drawLive) return;
+  let l = null; try { l = await fetch('/api/boards', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)); } catch {}
+  if (!Array.isArray(l)) return;
+  const key = (a) => a.map(b => b.id + '|' + b.name).join(',');
+  const sel = document.getElementById('draw-target');
+  if (!force && key(l) === key(drawBoards)) return;
+  drawBoards = l;
+  const keep = sel.value;
+  sel.innerHTML = '<option value="mine">' + esc(tr('My drawing')) + '</option>' + drawBoards.map(b => '<option value="' + esc(b.id) + '">' + esc(tr('Live on the wall') + ': ' + b.name) + '</option>').join('');
+  sel.style.display = drawBoards.length ? '' : 'none';
+  if (!force) sel.value = drawBoards.some(b => b.id === keep) || keep === 'mine' ? keep : drawTarget;
+}
+setInterval(() => { if (document.getElementById('draw-overlay').style.display !== 'none' && !document.hidden) refreshBoardList(false); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.getElementById('draw-overlay').style.display !== 'none') refreshBoardList(false); });
 document.getElementById('draw-target').addEventListener('change', (e) => { drawTarget = e.target.value; try { localStorage.setItem('kids-draw-target', drawTarget); } catch {} mountDraw(); });
 function closeDraw() {
   document.getElementById('draw-overlay').style.display = 'none';

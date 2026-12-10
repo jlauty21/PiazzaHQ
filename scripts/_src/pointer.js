@@ -7,7 +7,7 @@
 // Covered by test/unit/pointer.test.js.
 const HIDERS = ['unclutter-xfixes', 'unclutter'];
 
-module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataPath, getSetting, setSetting, broadcastUpdate, app, log, platform, kill, getuid, isScreenOff }) {
+module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataPath, getSetting, setSetting, broadcastUpdate, app, log, platform, kill, getuid, isScreenOff, onEvent }) {
   // (platform, kill and getuid are only passed in by the tests; the real ones are used otherwise)
   const PLATFORM = platform || process.platform;
   const KILL = kill || ((pid, sig) => process.kill(pid, sig));
@@ -157,13 +157,14 @@ module.exports = function registerPointer({ fs, path, os, execFile, spawn, dataP
     if (wanted()) return { bumped: false, why: 'pointer wanted' };
     // A screen that has been switched off (TV control: Cut HDMI Signal, a schedule) must stay off: moving the pointer, even a few pixels, wakes a monitor that is asleep. (The arrow is
     // hidden the next time the pointer moves anyway.)
-    if (isScreenOff) { let off = false; try { off = !!(await isScreenOff()); } catch (e) { off = false; } if (off) return { bumped: false, why: 'screen is off' }; }
+    if (isScreenOff) { let off = false; try { off = !!(await isScreenOff()); } catch (e) { off = false; } if (off) { if (onEvent) onEvent('pointer nudge after a page load skipped (the screen is off)'); return { bumped: false, why: 'screen is off' }; } }
     lastBump = now;
     const homeDir = (os && os.homedir && os.homedir()) || '';
     const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: homeDir, DISPLAY: process.env.DISPLAY || ':0', XAUTHORITY: path.join(homeDir, '.Xauthority') };
     const move = (dx) => new Promise((resolve) => { execFile('xdotool', ['mousemove_relative', '--', String(dx), '0'], { env, timeout: 3000 }, (err) => resolve(!err)); });
     const first = await move(6);
     if (first) { await pause(250); await move(-6); }
+    if (first && onEvent) onEvent('pointer nudge after a page load (moves the mouse a few pixels)');
     return { bumped: first, why: first ? '' : 'xdotool did not run' };
   }
   app.post('/api/pointer/bump', async (req, res) => {

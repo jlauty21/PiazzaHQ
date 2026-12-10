@@ -41,6 +41,42 @@ function renderEntityStatusAdvancedSettings(w) {
       <label>Show Time in This State ${infoBtn("Adds a small line under the value saying how long it has been like this, e.g. \"Cycle complete · 2 hr. ago\" for a washing machine.")}</label>
       <input type="checkbox" id="was-ha-showsince" ${w.haShowSince ? 'checked' : ''}>
     </div>
+    <div class="was-row">
+      <label>Label Size (px) ${infoBtn("The size of the name above the value. Leave it empty and it follows the font size, as before.")}</label>
+      <input type="number" id="was-ha-labelpx" min="6" max="200" step="1" value="${w.haLabelPx ? escapeHtmlD(String(w.haLabelPx)) : ''}" placeholder="Automatic">
+    </div>
+    <div class="was-row">
+      <label>Label Color</label>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="color" id="was-ha-labelcolor" value="${/^#[0-9a-fA-F]{6}$/.test(w.haLabelColor || '') ? w.haLabelColor : '#8fb8ff'}" style="width:48px;height:36px;padding:0;border:none;background:none">
+        <span id="was-ha-labelcolor-state" class="was-hint" style="margin:0">${/^#[0-9a-fA-F]{6}$/.test(w.haLabelColor || '') ? escapeHtmlD(w.haLabelColor) : 'Automatic (the accent color)'}</span>
+        <button type="button" class="was-mini-btn" id="was-ha-labelcolor-reset">Automatic</button>
+      </div>
+    </div>
+    <div class="was-row">
+      <label>Graph Range ${infoBtn("How far back the trend graph under a numeric sensor reaches: 24 hours, 7 days or 30 days. Home Assistant has to keep that much history.")}</label>
+      <select id="was-ha-range">
+        <option value="24h" ${(!w.haGraphRange || w.haGraphRange === '24h') ? 'selected' : ''}>24 hours</option>
+        <option value="7d" ${w.haGraphRange === '7d' ? 'selected' : ''}>7 days</option>
+        <option value="30d" ${w.haGraphRange === '30d' ? 'selected' : ''}>30 days</option>
+      </select>
+    </div>
+    <div class="was-toggle-row">
+      <label>Show the Change Since Midnight ${infoBtn("For a meter that only counts up, like total energy or water: shows how much it went up today, starting again at zero each midnight. Works on numeric sensors.")}</label>
+      <input type="checkbox" id="was-ha-today" ${w.haToday ? 'checked' : ''}>
+    </div>
+    <div class="was-row">
+      <label>Custom Unit ${infoBtn("Shown after the value instead of the sensor's own unit, for example kWh or €. Leave it empty to keep the sensor's unit.")}</label>
+      <input type="text" id="was-ha-unit" maxlength="12" value="${escapeHtmlD(w.haUnit || '')}" placeholder="Keep the sensor's own">
+    </div>
+    <div class="was-row">
+      <label>Multiply By ${infoBtn("Converts the value before it is shown, for example 0.001 turns watt-hours into kilowatt-hours. Leave it empty for no change.")}</label>
+      <input type="number" step="any" id="was-ha-scale" value="${w.haScale ? escapeHtmlD(String(w.haScale)) : ''}" placeholder="1">
+    </div>
+    <div class="was-row">
+      <label>Decimals ${infoBtn("How many digits after the decimal point. Leave it empty and the value is shown with up to two.")}</label>
+      <input type="number" min="0" max="6" step="1" id="was-ha-decimals" value="${(w.haDecimals === 0 || w.haDecimals) ? escapeHtmlD(String(w.haDecimals)) : ''}" placeholder="Automatic">
+    </div>
   `;
 }
 function wireEntityStatusAdvancedSettings(w) {
@@ -111,6 +147,21 @@ function wireEntityStatusAdvancedSettings(w) {
     rerenderSingleWidget(w.id);
     scheduleLayoutSave();
   });
+  // label size and color, graph range, change since midnight, custom unit / multiplier / decimals: an unset field is deleted so the widget stays exactly as it was
+  const apply = (key, val) => {
+    if (val === undefined || val === null || val === '' || (typeof val === 'number' && !Number.isFinite(val))) delete w[key]; else w[key] = val;
+    rerenderSingleWidget(w.id);
+    scheduleLayoutSave();
+  };
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  on('was-ha-labelpx', 'change', (e) => { const n = parseInt(e.target.value, 10); apply('haLabelPx', n >= 6 && n <= 200 ? n : undefined); });
+  on('was-ha-labelcolor', 'change', (e) => { const st = document.getElementById('was-ha-labelcolor-state'); if (st) st.textContent = e.target.value; apply('haLabelColor', e.target.value); });
+  on('was-ha-labelcolor-reset', 'click', () => { const st = document.getElementById('was-ha-labelcolor-state'); if (st) st.textContent = 'Automatic (the accent color)'; apply('haLabelColor', undefined); });
+  on('was-ha-range', 'change', (e) => apply('haGraphRange', e.target.value === '24h' ? undefined : e.target.value));
+  on('was-ha-today', 'change', (e) => apply('haToday', e.target.checked ? true : undefined));
+  on('was-ha-unit', 'change', (e) => apply('haUnit', e.target.value.trim().slice(0, 12)));
+  on('was-ha-scale', 'change', (e) => { const n = parseFloat(e.target.value); apply('haScale', Number.isFinite(n) && n !== 0 && n !== 1 ? n : undefined); });
+  on('was-ha-decimals', 'change', (e) => { const n = parseInt(e.target.value, 10); apply('haDecimals', e.target.value !== '' && n >= 0 && n <= 6 ? n : undefined); });
 }
 
 // ── Smart Home Dashboard advanced settings (Live Edit parity) ───────────────

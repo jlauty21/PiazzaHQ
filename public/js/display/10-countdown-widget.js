@@ -453,7 +453,55 @@ function haDomainIcon(domain) { return HA_DOMAIN_ICONS[domain] || '🏠'; }
 // wires up dashboard tiles too, with zero new tap-handling code needed.
 // `label`/`showUnit` are passed in rather than read off a single widget, since
 // the dashboard has many entities (and many labels) per widget, not one.
-function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparkline) {
+// How a read-only number is shown (Entity Status): a unit of the person's own, a multiplier (Wh to kWh), a fixed number of decimals, and "the change since midnight" for a meter that
+// only counts up (its value now minus its value at local midnight; if the meter was reset today, its value now). `fmt` is { unit, scale, decimals, today } from the widget; anything
+// not set leaves the value exactly as Home Assistant gave it. base: the value at midnight, undefined until it is loaded, null if it could not be.
+function haFormatValue(data, fmt, base) {
+  const f = fmt || {};
+  const raw = String(data.state);
+  let unit = f.unit ? f.unit : (data.unit || '');
+  const n0 = parseFloat(data.state);
+  if (!Number.isFinite(n0)) return { text: raw, unit };
+  const scale = Number.isFinite(f.scale) && f.scale !== 0 ? f.scale : 1;
+  const wantsDecimals = Number.isInteger(f.decimals) && f.decimals >= 0 && f.decimals <= 6;
+  if (!f.today && scale === 1 && !wantsDecimals) return { text: raw, unit };
+  let n = n0;
+  if (f.today) {
+    if (base === undefined) return { text: '…', unit };
+    if (base === null) return { text: '—', unit };
+    n = n0 - base < 0 ? n0 : n0 - base;
+  }
+  n *= scale;
+  const text = wantsDecimals ? fmtNum(n, f.decimals, f.decimals) : fmtNum(Math.round(n * 100) / 100, 0, 2);
+  return { text, unit };
+}
+// The value an entity had at local midnight, for "change since midnight". Fetched once per entity per day (a failed try is repeated after a minute), then the widgets showing it are
+// drawn again. Returns the number, null (could not be loaded) or undefined (loading).
+const _haTodayCache = new Map();   // entityId -> { day, base, failedAt }
+const _haTodayPending = new Set();
+function haTodayBase(id) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  const day = d.getTime();
+  const c = _haTodayCache.get(id);
+  if (c && c.day === day) {
+    if (typeof c.base === 'number') return c.base;
+    if (c.failedAt && Date.now() - c.failedAt < 60000) return null;
+  }
+  if (!_haTodayPending.has(id)) {
+    _haTodayPending.add(id);
+    fetch(`/api/ha/history/${encodeURIComponent(id)}?from=${day}`).then((r) => r.json()).then((j) => {
+      const ok = j && typeof j.base === 'number';
+      _haTodayCache.set(id, { day, base: ok ? j.base : null, failedAt: ok ? 0 : Date.now() });
+    }).catch(() => { _haTodayCache.set(id, { day, base: null, failedAt: Date.now() }); })
+      .finally(() => {
+        _haTodayPending.delete(id);
+        (state.layout || []).filter((w) => w && w.type === 'entitystatus' && w.haEntityId === id && w.haToday).forEach((w) => { try { rerenderSingleWidget(w.id); } catch (e) { /* the next refresh draws it */ } });
+      });
+  }
+  return undefined;
+}
+
+function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparkline, fmt) {
   if (!data) return `<div class="ha-label">${escapeHtmlD(label)}</div><div class="no-data">Loading…</div>`;
   if (data.error) return `<div class="ha-label">${escapeHtmlD(label)}</div><div class="no-data">${escapeHtmlD(data.error)}</div>`;
   const domain = haDomainOf(entityId);
@@ -568,10 +616,12 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
   // plus, for a numeric sensor in the Entity Status widget, a 24h sparkline
   // (filled in after render by wireHaSparklines()).
   const numeric = Number.isFinite(parseFloat(data.state));
+  const range = fmt && (fmt.range === '7d' || fmt.range === '30d') ? fmt.range : '24h';
   const spark = (sparkline && domain === 'sensor' && numeric)
-    ? `<div class="ha-sparkline" data-entity-id="${escapeHtmlD(entityId)}"></div>` : '';
+    ? `<div class="ha-sparkline" data-entity-id="${escapeHtmlD(entityId)}" data-spark-range="${range}"${fmt && Number.isFinite(fmt.scale) && fmt.scale !== 0 && fmt.scale !== 1 ? ` data-spark-scale="${fmt.scale}"` : ''}${fmt && fmt.unit ? ` data-spark-unit="${escapeHtmlD(fmt.unit)}"` : ''}></div>` : '';
+  const shown = haFormatValue(data, fmt, (fmt && fmt.today && numeric) ? haTodayBase(entityId) : undefined);
   return `<div class="ha-label">${escapeHtmlD(label)}</div>
-    <div class="ha-value">${escapeHtmlD(data.state)}${(showUnit && data.unit) ? `<span class="ha-unit">${escapeHtmlD(data.unit)}</span>` : ''}</div>
+    <div class="ha-value">${escapeHtmlD(shown.text)}${(showUnit && shown.unit) ? `<span class="ha-unit">${escapeHtmlD(shown.unit)}</span>` : ''}</div>
     ${spark}`;
 }
 
@@ -601,7 +651,11 @@ function haSinceHtml(iso) {
 function renderEntityStatus(widget) {
   const w = widget || {};
   const fontPx = w.haFontPx || 20;
-  const style = `--ha-font:calc(${fontPx}px * var(--ui-scale,1))`;
+  // The label can have its own size and color (otherwise it follows the font size and the accent color, as before).
+  const labelPx = Number(w.haLabelPx), labelColor = /^#[0-9a-fA-F]{6}$/.test(String(w.haLabelColor || '')) ? w.haLabelColor : '';
+  const style = `--ha-font:calc(${fontPx}px * var(--ui-scale,1))`
+    + (labelPx >= 6 && labelPx <= 200 ? `;--ha-label-size:calc(${labelPx}px * var(--ui-scale,1))` : '')
+    + (labelColor ? `;--ha-label-color:${labelColor}` : '');
   // A Template (Home Assistant syntax) replaces the entity control with the text Home Assistant makes of it; no entity needed.
   const tpl = String(w.haTemplate || '').trim();
   if (tpl) {
@@ -624,7 +678,8 @@ function renderEntityStatus(widget) {
     : domain === 'lock' ? ' ha-trigger-layout'
     : domain === 'media_player' ? ' ha-climate-layout' : '';
   const since = (w.haShowSince && data && !data.error) ? haSinceHtml(data.changed) : '';
-  return `<div class="w-entitystatus${layoutClass}" style="${style}">${renderHaEntityControl(w.haEntityId, data, label, w.haShowUnit !== false, wAttrs, w.haShowSparkline !== false)}${since}</div>`;
+  return `<div class="w-entitystatus${layoutClass}" style="${style}">${renderHaEntityControl(w.haEntityId, data, label, w.haShowUnit !== false, wAttrs, w.haShowSparkline !== false,
+    { unit: String(w.haUnit || '').trim().slice(0, 12), scale: parseFloat(w.haScale), decimals: (w.haDecimals === '' || w.haDecimals == null) ? NaN : Number(w.haDecimals), today: w.haToday === true, range: w.haGraphRange })}${since}</div>`;
 }
 
 // ── Group Control widget ────────────────────────────────────────────────────
@@ -1092,7 +1147,8 @@ async function callHaGroupAction(entityIds) {
 // decided per DOM element from its actual width (buildSparklineSVG's pxWidth
 // option), so two differently-sized widgets showing the same entity need
 // their own render even though they share one fetch.
-const _haSparkCache = new Map(); // entityId -> { points, fetchedAt }
+const _haSparkCache = new Map(); // 'entityId|range' -> { points, fetchedAt }
+const HA_SPARK_RANGES = { '24h': 24, '7d': 168, '30d': 720 };   // graph range -> hours of history asked for
 const HA_SPARK_TTL = 10 * 60 * 1000;
 
 // ── Notification banner (HA alerts today, other kinds later) ──
@@ -1345,6 +1401,8 @@ function pickSparkTickHours(pxWidth, t0, t1) {
   return null;
 }
 function fmtSparkVal(v) {
+  // small values (a multiplier such as Wh to kWh makes 0.012) keep their first digits instead of rounding to 0; everything from 1 up is rounded to one decimal, as always
+  if (v !== 0 && Math.abs(v) < 1) { const dec = Math.min(4, 1 + Math.ceil(-Math.log10(Math.abs(v)))); const r2 = Math.round(v * Math.pow(10, dec)) / Math.pow(10, dec); return fmtNum(r2, 0, dec); }
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? String(r) : fmtNum(r, 1);
 }
@@ -1390,7 +1448,8 @@ function buildSparklineSVG(points, opts) {
     return `<text x="${p.x.toFixed(1)}" y="${(p.y + dy).toFixed(1)}" text-anchor="${anchor}" class="ha-spark-note ${cls}">${fmtSparkVal(val)}${unit}</text>`;
   };
 
-  const tickHours = pickSparkTickHours(pxWidth, t0, t1);
+  const longWindow = (t1 - t0) > 48 * 3600 * 1000;                 // 7 or 30 days: ticks fall on midnights, labeled with the day
+  const tickHours = longWindow ? null : pickSparkTickHours(pxWidth, t0, t1);
   const tickY = padTop + plotH + 3;
   const labelY = tickY + 6;
   const fmtHour = t => use24Hour() ? hourLabel(new Date(t)) : new Date(t).toLocaleTimeString((window.i18n && i18n.lang) || undefined, { hour: 'numeric' }).replace(' ', '');
@@ -1403,6 +1462,23 @@ function buildSparklineSVG(points, opts) {
       const anchor = x < 10 ? 'start' : x > W - 10 ? 'end' : 'middle';
       parts.push(`<line x1="${x.toFixed(1)}" y1="${(padTop + plotH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${tickY.toFixed(1)}" class="ha-spark-tick"/>
         <text x="${x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" class="ha-spark-tick-label">${fmtHour(tt)}</text>`);
+    }
+    ticksSvg = parts.join('');
+  } else if (longWindow) {
+    // A day tick at local midnight every 1, 2, 7 or 14 days, whichever keeps the labels apart; the label is the weekday up to a week and the date beyond it.
+    const days = (t1 - t0) / 86400000;
+    const need = days <= 8 ? 34 : 50;                                                 // a date ("Dec 9") needs more room than a weekday ("Tue")
+    let step = 14; for (const d of [1, 2, 7, 14]) { if (pxWidth / (days / d) >= need || d === 14) { step = d; break; } }
+    const lang = (window.i18n && i18n.lang) || undefined;
+    const fmtDay = (t) => days <= 8 ? new Date(t).toLocaleDateString(lang, { weekday: 'short' }) : new Date(t).toLocaleDateString(lang, { month: 'short', day: 'numeric' });
+    const parts = [];
+    const first = new Date(t0); first.setHours(0, 0, 0, 0); first.setDate(first.getDate() + 1);   // the first midnight inside the window
+    for (let d = new Date(first); d.getTime() <= t1; d.setDate(d.getDate() + step)) {
+      const tt = d.getTime();
+      const x = padX + (tt - t0) / span * (W - 2 * padX);
+      const anchor = x < 10 ? 'start' : x > W - 10 ? 'end' : 'middle';
+      parts.push(`<line x1="${x.toFixed(1)}" y1="${(padTop + plotH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${tickY.toFixed(1)}" class="ha-spark-tick"/>
+        <text x="${x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" class="ha-spark-tick-label">${fmtDay(tt)}</text>`);
     }
     ticksSvg = parts.join('');
   } else {
@@ -1430,29 +1506,34 @@ async function wireHaSparklines() {
   for (const el of els) {
     if (el.hasAttribute('data-spark-done')) continue; // already filled by an earlier same-entity iteration below
     const id = el.dataset.entityId;
+    const range = HA_SPARK_RANGES[el.dataset.sparkRange] ? el.dataset.sparkRange : '24h';   // the graph covers 24 hours, 7 days or 30 days (Entity Status "Graph range")
+    const cacheKey = id + '|' + range;
     let points;
-    const cached = _haSparkCache.get(id);
+    const cached = _haSparkCache.get(cacheKey);
     if (cached && (Date.now() - cached.fetchedAt) < HA_SPARK_TTL) {
       points = cached.points;
     } else {
       try {
-        const r = await fetch(`/api/ha/history/${encodeURIComponent(id)}?hours=24`);
+        const r = await fetch(`/api/ha/history/${encodeURIComponent(id)}?hours=${HA_SPARK_RANGES[range]}`);
         const j = await r.json();
         points = (j && Array.isArray(j.points)) ? j.points : [];
-        _haSparkCache.set(id, { points, fetchedAt: Date.now() });
+        _haSparkCache.set(cacheKey, { points, fetchedAt: Date.now() });
       } catch { points = null; }
     }
     if (!points) { el.setAttribute('data-spark-done', '1'); continue; } // leave the placeholder empty
     const unit = (state.haEntities && state.haEntities[id] && state.haEntities[id].unit) || '';
-    // Fill every current instance of this entity's sparkline in one pass — a
+    // Fill every current instance of this entity's graph (same range) in one pass — a
     // re-render since the fetch started may have replaced the element we
     // started from, and two differently-sized widgets showing the same
     // entity legitimately want different tick density, so each instance is
     // rendered against its own actual width rather than sharing one cached
     // SVG string the way this used to work.
     document.querySelectorAll(`.ha-sparkline[data-entity-id="${CSS.escape(id)}"]:not([data-spark-done])`).forEach(cur => {
+      if ((HA_SPARK_RANGES[cur.dataset.sparkRange] ? cur.dataset.sparkRange : '24h') !== range) return;
       const pxWidth = cur.getBoundingClientRect().width || 0;
-      cur.innerHTML = buildSparklineSVG(points, { unit, pxWidth });
+      const sc = parseFloat(cur.dataset.sparkScale);                                    // the widget's own multiplier and unit apply to the graph too
+      const pts = Number.isFinite(sc) && sc !== 0 ? points.map((p) => ({ t: p.t, v: p.v * sc })) : points;
+      cur.innerHTML = buildSparklineSVG(pts, { unit: cur.dataset.sparkUnit || unit, pxWidth });
       cur.setAttribute('data-spark-done', '1');
     });
   }

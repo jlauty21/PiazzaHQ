@@ -32,7 +32,8 @@
 .w-gamehub .gh-at { align-self: center; opacity: .55; font-size: .8em; }
 .w-gamehub .gh-side { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .15em; min-width: 0; padding: .2em 0; }
 .w-gamehub .gh-side.lost { opacity: .6; }
-.w-gamehub .gh-ghost { position: absolute; inset: 0; margin: auto; width: 150%; height: 150%; object-fit: contain; opacity: .09; pointer-events: none; z-index: -1; }
+/* centered on the card with an explicit 50% + translate: "inset:0; margin:auto" cannot center a box bigger than the card, so the logo used to hang from the top-left corner */
+.w-gamehub .gh-ghost { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 150%; height: 150%; object-fit: contain; opacity: .09; pointer-events: none; z-index: -1; }
 .w-gamehub .gh-logo { object-fit: contain; flex: 0 0 auto; }
 .w-gamehub .gh-logo.big { width: 3.2em; height: 3.2em; }
 .w-gamehub .gh-logo.sm { width: 1.4em; height: 1.4em; }

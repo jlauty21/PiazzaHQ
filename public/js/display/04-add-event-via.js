@@ -32,6 +32,27 @@ async function eaLoadTargets() {
     row.hidden = false;
   } catch { /* leave hidden — event just saves locally + follows the global push toggles */ }
 }
+// Time boxes: a native time picker opens on the CURRENT time, so at 11:30 getting
+// to :00 meant scrolling 30 minutes. When the person switches off All day we start
+// them on the next full hour (end an hour later) and the picker offers 5-minute steps.
+let _eaEndAuto = true; // the end time is still the one we filled in, so it follows the start
+function eaHm(mins) { // minutes since midnight -> 'HH:MM'
+  return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+}
+function eaHmToMins(v) { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function eaEndFor(startMins) { return eaHm(Math.min(startMins + 60, 23 * 60 + 59)); }
+function eaNextFullHour(now) { // 11:30 -> 12:00; 23:10 -> 23:00 (stay on the same day)
+  const d = now || new Date();
+  return Math.min((d.getHours() + 1) * 60, 23 * 60);
+}
+function eaFillTimes() {
+  const st = document.getElementById('ea-start'), en = document.getElementById('ea-end');
+  if (!st || !en || st.value) return;
+  const start = eaNextFullHour();
+  st.value = eaHm(start);
+  en.value = eaEndFor(start);
+  _eaEndAuto = true;
+}
 function openEventAddSheet(dateStr) {
   const overlay = document.getElementById('event-add-overlay');
   if (!overlay) return;
@@ -44,6 +65,7 @@ function openEventAddSheet(dateStr) {
   document.getElementById('ea-allday').checked = true;
   document.getElementById('ea-start').value = '';
   document.getElementById('ea-end').value = '';
+  _eaEndAuto = true;
   document.getElementById('ea-time-row').style.display = 'none';
   eaClosePad(); // make sure the stroke pad is put away
   const err = document.getElementById('ea-error');
@@ -229,7 +251,16 @@ function wireEventAddSheet() {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeEventAddSheet(); });
   document.getElementById('ea-allday').addEventListener('change', (e) => {
     document.getElementById('ea-time-row').style.display = e.target.checked ? 'none' : '';
+    if (!e.target.checked) eaFillTimes();
   });
+  document.getElementById('ea-start').addEventListener('change', (e) => {
+    const st = eaHmToMins(e.target.value);
+    if (st === null) return;
+    const en = document.getElementById('ea-end');
+    const cur = eaHmToMins(en.value);
+    if (_eaEndAuto || cur === null || cur <= st) { en.value = eaEndFor(st); _eaEndAuto = true; }
+  });
+  document.getElementById('ea-end').addEventListener('change', () => { _eaEndAuto = false; });
   document.getElementById('ea-save').addEventListener('click', submitEventAddSheet);
   document.getElementById('ea-title').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); submitEventAddSheet(); }

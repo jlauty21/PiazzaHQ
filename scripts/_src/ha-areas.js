@@ -281,12 +281,16 @@ module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSettin
   app.get('/api/ha/history/:entityId', async (req, res) => {
     const id = req.params.entityId;
     let hours = parseInt(req.query.hours, 10);
-    if (!Number.isFinite(hours) || hours < 1 || hours > 168) hours = 24;
-    const key = `${id}|${hours}`;
+    if (!Number.isFinite(hours) || hours < 1 || hours > 744) hours = 24;        // up to 31 days (the 30-day graph)
+    // from=<epoch ms>: "since then" instead of the last N hours, plus the value the entity had at that moment (`base`), for "the change since midnight" on a meter that only counts up.
+    // Only the last 8 days are accepted; anything else is the plain last-N-hours answer.
+    let from = parseInt(req.query.from, 10);
+    if (!Number.isFinite(from) || from > Date.now() || from < Date.now() - 8 * 86400 * 1000) from = 0;
+    const key = from ? `${id}|from|${from}` : `${id}|${hours}`;
     const cached = haHistoryCache.get(key);
     if (cached && (Date.now() - cached.fetchedAt) < HA_HISTORY_CACHE_MS) return res.json(cached.data);
     try {
-      const start = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+      const start = new Date(from ? from - 3600 * 1000 : Date.now() - hours * 3600 * 1000).toISOString();   // an hour of lead-in so the value AT the start is known
       const raw = await haRequest(`/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(id)}&minimal_response&no_attributes&significant_changes_only`);
       const series = Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : [];
       let points = [];
@@ -297,6 +301,14 @@ module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSettin
         if (!Number.isFinite(t)) continue;
         points.push({ t, v });
       }
+      // The value the entity had at `from`: the last reading at or before it, else the first one after it (a meter that did not exist yet starts there).
+      let base = null;
+      if (from && points.length) {
+        const before = points.filter((p) => p.t <= from);
+        base = before.length ? before[before.length - 1].v : points[0].v;
+        points = points.filter((p) => p.t >= from);
+        if (before.length) points.unshift({ t: from, v: base });
+      }
       // Downsample to at most ~100 points so the payload + the SVG stay small.
       const MAX = 100;
       if (points.length > MAX) {
@@ -306,7 +318,7 @@ module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSettin
         out.push(points[points.length - 1]);
         points = out;
       }
-      const data = { points, hours };
+      const data = from ? { points, base, from } : { points, hours };
       haHistoryCache.set(key, { data, fetchedAt: Date.now() });
       res.json(data);
     } catch (e) {

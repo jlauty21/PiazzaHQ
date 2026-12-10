@@ -282,11 +282,12 @@
     for (const s of strokes) drawStroke(ctx, s, W, H);
   }
   // The background of a board painted into a canvas (the same look as the CSS ones). scale: how many canvas pixels one CSS pixel of the board is.
-  function paintBase(g, background, img, W, H, scale) {
-    g.fillStyle = bgCss(background) || (background === 'chalkboard' ? '#22332c' : background === 'paper' ? '#f6f0df' : background === 'lined' ? '#fffef6' : '#ffffff');
+  const FIT_BARS = '#111111';                                  // what shows beside a picture that is shown whole ("fit") and does not match the board's shape
+  function paintBase(g, background, img, W, H, scale, fit) {
+    g.fillStyle = (background === 'photo' && fit ? FIT_BARS : bgCss(background)) || (background === 'chalkboard' ? '#22332c' : background === 'paper' ? '#f6f0df' : background === 'lined' ? '#fffef6' : '#ffffff');
     g.fillRect(0, 0, W, H);
     if (background === 'photo' && img && img.width) {
-      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      const k = (fit ? Math.min : Math.max)(W / img.width, H / img.height), w = img.width * k, h = img.height * k;          // fill: the picture covers the board and is cropped; fit: all of it shows
       g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
     }
     if (background === 'grid') { g.strokeStyle = 'rgba(0,0,0,0.13)'; g.lineWidth = 1; const step = 28 * scale; for (let x = 0; x < W; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
@@ -296,13 +297,13 @@
     return new Promise((resolve) => { if (!url) return resolve(null); const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = url; });
   }
   // The board as a picture to keep: its background drawn in, the strokes on top, at most 1280 on the long side. photoUrl: the picture behind it, if the background is a picture.
-  function toPng(strokes, background, aspectW, aspectH, cb, photoUrl, inkUrl) {
+  function toPng(strokes, background, aspectW, aspectH, cb, photoUrl, inkUrl, fit) {
     const long = 1280, k = long / Math.max(aspectW, aspectH);
     const W = Math.max(2, Math.round(aspectW * k)), H = Math.max(2, Math.round(aspectH * k));
     Promise.all([loadImage(background === 'photo' ? photoUrl : null), loadImage(inkUrl || null), preloadStamps(strokes)]).then(([img, ink]) => {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
-      paintBase(g, background, img, W, H, k * 0.9);
+      paintBase(g, background, img, W, H, k * 0.9, fit);
       const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
       drawAll(layer.getContext('2d'), strokes, W, H, ink);
       g.drawImage(layer, 0, 0);
@@ -314,7 +315,7 @@
     ensureStyle();
     const api = opts.api, say = opts.say || function () {};
     const board = opts.board;
-    const S = { strokes: [], ops: [], redoOps: [], busy: false, queued: 0, version: 0, background: 'white', photo: '', photoImg: null, ink: '', inkImg: null, tool: 'pen', color: COLORS[0], size: 0.009, sel: null, customStamps: null, shape: 'rect', replaySpeed: 1, eyedrop: false, k: 1, zx: 0, zy: 0, res: 1, pinch: null, pinchHold: false, stamp: STAMPS[0], fillShape: false, drawing: null, ro: !!opts.readOnly, pane: null, replaying: false, penSeenAt: 0, destroyed: false, saving: 0 };
+    const S = { strokes: [], ops: [], redoOps: [], busy: false, queued: 0, version: 0, background: 'white', photo: '', photoImg: null, fit: '', ink: '', inkImg: null, tool: 'pen', color: COLORS[0], size: 0.009, sel: null, customStamps: null, shape: 'rect', replaySpeed: 1, eyedrop: false, k: 1, zx: 0, zy: 0, res: 1, pinch: null, pinchHold: false, stamp: STAMPS[0], fillShape: false, drawing: null, ro: !!opts.readOnly, pane: null, replaying: false, penSeenAt: 0, destroyed: false, saving: 0 };
     const isEditing = () => (opts.isEditing ? !!opts.isEditing() : false);
     const photoUrl = () => (S.photo ? '/uploads/' + encodeURIComponent(S.photo) : '');
 
@@ -364,14 +365,17 @@
       if (S.inkImg) mctx.drawImage(S.inkImg, 0, 0, W, H);
       S.strokes.forEach((st, i) => { if (i !== skip) drawStroke(mctx, st, W, H); });          // all but the sticker being moved
     }
-    function setBackground(bg, photo) {
+    function setBackground(bg, photo, fit) {
       if (photo !== undefined && photo !== S.photo) { S.photo = photo || ''; S.photoImg = null; }
+      if (fit !== undefined) S.fit = fit === 'fit' ? 'fit' : '';
       S.background = isBackground(bg) ? bg : 'white';
       if (S.background === 'photo' && !S.photo) S.background = 'white';
       box.className = boxClass();
       box.style.backgroundImage = S.background === 'photo' ? 'url("' + photoUrl() + '")' : '';
-      box.style.backgroundColor = bgCss(S.background);
-      view.className = 'dw-view bg-' + (BG_COLOR_RE.test(S.background) ? 'color' : S.background); view.style.backgroundImage = box.style.backgroundImage; view.style.backgroundColor = box.style.backgroundColor;
+      const whole = S.background === 'photo' && S.fit === 'fit';
+      box.style.backgroundSize = whole ? 'contain' : '';
+      box.style.backgroundColor = whole ? FIT_BARS : bgCss(S.background);
+      view.className = 'dw-view bg-' + (BG_COLOR_RE.test(S.background) ? 'color' : S.background); view.style.backgroundImage = box.style.backgroundImage; view.style.backgroundSize = box.style.backgroundSize; view.style.backgroundColor = box.style.backgroundColor;
     }
 
     // ── the server ───────────────────────────────────────────────────────────────────────────────────────
@@ -380,9 +384,9 @@
       try { b = await api('/api/boards/' + encodeURIComponent(board)); } catch (e) { b = null; }
       if (S.destroyed || !b || !Array.isArray(b.strokes)) return false;
       if (S.drawing || S.replaying || S.saving > 0 || S.queued > 0 || b.version < S.version) return false;        // never pull the picture out from under a finger or a replay, or step back to an older one
-      if (b.version === S.version && S.strokes.length === b.strokes.length && b.background === S.background && (b.photo || '') === S.photo && (b.ink || '') === S.ink) return false;
+      if (b.version === S.version && S.strokes.length === b.strokes.length && b.background === S.background && (b.photo || '') === S.photo && (b.fit || '') === S.fit && (b.ink || '') === S.ink) return false;
       if ((b.ink || '') !== S.ink) { S.ink = b.ink || ''; S.inkImg = S.ink ? await loadImage('/uploads/' + encodeURIComponent(S.ink)) : null; if (S.destroyed) return false; }
-      S.strokes = b.strokes; S.version = b.version; setBackground(b.background, b.photo || ''); autoInk(false); S.ops = []; S.redoOps = []; S.sel = null;
+      S.strokes = b.strokes; S.version = b.version; setBackground(b.background, b.photo || '', b.fit || ''); autoInk(false); S.ops = []; S.redoOps = []; S.sel = null;
       fit(); redraw(); syncBar();
       return true;
     }
@@ -863,6 +867,7 @@
         bar.innerHTML = act('pane-close', '←', t('Back'))
           + `<label class="btn" title="${esc(t('Take or choose a picture'))}">📷<input type="file" accept="image/*" data-file="1"></label>`
           + act('photo-none', '🚫', t('No picture'), S.background !== 'photo')
+          + act('photo-fit', S.fit === 'fit' ? '▣' : '◫', S.fit === 'fit' ? t('Fill the board') : t('Show the whole picture'), S.background !== 'photo')
           + '<span class="sep"></span>'
           + (thumbs || []).map((p) => `<button type="button" class="thumb ${S.photo === p.filename && S.background === 'photo' ? 'on' : ''}" data-photo="${esc(p.filename)}" aria-label="${esc(t('Picture'))}"><img src="/uploads/${encodeURIComponent(p.filename)}" alt=""></button>`).join('');
       } else if (S.pane === 'replay') {
@@ -942,7 +947,7 @@
       if (want && !popFor) { hsv = hexToHsv(S.color); buildPop(); paintPop(); }
       popFor = want; pop.style.display = want ? 'block' : 'none';
     }
-    function pngOfBoard(cb) { toPng(S.strokes, S.background, W, H, cb, photoUrl(), S.ink ? '/uploads/' + encodeURIComponent(S.ink) : ''); }
+    function pngOfBoard(cb) { toPng(S.strokes, S.background, W, H, cb, photoUrl(), S.ink ? '/uploads/' + encodeURIComponent(S.ink) : '', S.fit); }
     async function setPhoto(blob) {
       const type = blob.type || 'image/jpeg';
       let r = null;
@@ -1046,7 +1051,7 @@
           recorder.start(200);
         } catch (e) { recorder = null; recC = null; }
       }
-      const compose = () => { if (!rg) return; paintBase(rg, S.background, baseImg, W, H, 1); rg.drawImage(main, 0, 0); rg.drawImage(live, 0, 0); };
+      const compose = () => { if (!rg) return; paintBase(rg, S.background, baseImg, W, H, 1, S.fit); rg.drawImage(main, 0, 0); rg.drawImage(live, 0, 0); };
       syncBar(); showBar();
       let pos = 0, lastNow = performance.now();
       let done = 0, endAt = 0;
@@ -1120,6 +1125,12 @@
       } else if (a === 'photo') {
         S.pane = 'photo'; syncBar(); showBar();
         if (!thumbs) { try { const l = await api('/api/photos'); thumbs = Array.isArray(l) ? l.filter((p) => p && p.filename).slice(-10).reverse() : []; } catch (e) { thumbs = []; } syncBar(); }
+      } else if (a === 'photo-fit') {
+        const next = S.fit === 'fit' ? '' : 'fit';
+        setBackground(S.background, undefined, next); syncBar();
+        const r = await post('/api/boards/' + encodeURIComponent(board), { method: 'PUT', body: JSON.stringify({ background: 'photo', photo: S.photo, fit: next || 'fill' }) });
+        if (r && r.version) S.version = Math.max(S.version, r.version);
+        else if (r && r.error) flash(r.error);
       } else if (a === 'photo-none') {
         setBackground('white'); S.pane = null; syncBar();
         const r = await post('/api/boards/' + encodeURIComponent(board), { method: 'PUT', body: JSON.stringify({ background: 'white' }) });

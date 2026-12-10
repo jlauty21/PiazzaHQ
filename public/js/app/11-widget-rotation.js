@@ -3,7 +3,7 @@
 // The layout editor shows one box per rotation (the member being edited) with a "2 of 3" badge; the others wait behind it.
 // Everything here edits the plain fields on the widgets; the layout API and the saved layouts carry them as they are.
 const APP_ROT_DEFAULT_SECONDS = 15, APP_ROT_MIN_SECONDS = 3, APP_ROT_MAX_SECONDS = 600;
-const APP_ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
+const APP_ROT_FIELDS = ['rotGroup', 'rotOrder', 'rotEvery', 'rotFx', 'rotSkipEmpty', 'rotSync', 'rotNoDots', 'rotSeconds', 'rotFrom', 'rotTo', 'rotDays', 'rotHold'];
 
 function appRotClear(w) { for (const f of APP_ROT_FIELDS) delete w[f]; }
 function appRotMembers(gid) {
@@ -37,6 +37,7 @@ function appRotNormalize() {
       m.x = anchor.x; m.y = anchor.y; m.w = anchor.w; m.h = anchor.h;
       m.rotEvery = anchor.rotEvery; m.rotFx = anchor.rotFx; m.rotSkipEmpty = anchor.rotSkipEmpty;
       if (anchor.rotSync === true) m.rotSync = true; else delete m.rotSync;
+      if (anchor.rotNoDots === true) m.rotNoDots = true; else delete m.rotNoDots;
     }
   }
 }
@@ -59,6 +60,7 @@ function appRotJoin(w, target) {
   }
   const count = appRotMembers(gid).length;
   w.rotGroup = gid; w.rotOrder = count; w.rotEvery = target.rotEvery; w.rotFx = target.rotFx; w.rotSkipEmpty = target.rotSkipEmpty; if (target.rotSync === true) w.rotSync = true; else delete w.rotSync;
+  if (target.rotNoDots === true) w.rotNoDots = true; else delete w.rotNoDots;
   delete w.rotSeconds;
   w.x = target.x; w.y = target.y; w.w = target.w; w.h = target.h;
 }
@@ -119,6 +121,7 @@ function rotationSectionHtml(w) {
       + '<div class="rot-line"><span>Seconds each</span><input class="form-input" id="app-rot-every" type="number" min="' + APP_ROT_MIN_SECONDS + '" max="' + APP_ROT_MAX_SECONDS + '" value="' + (Number(list[0].rotEvery) || APP_ROT_DEFAULT_SECONDS) + '"></div>'
       + '<div class="rot-line"><span>Effect</span><select class="form-input" id="app-rot-fx"><option value="fade"' + (fx === 'fade' ? ' selected' : '') + '>Fade</option><option value="slide"' + (fx === 'slide' ? ' selected' : '') + '>Slide</option><option value="none"' + (fx === 'none' ? ' selected' : '') + '>None</option></select></div>'
       + '<label class="rot-check"><span>Skip ones with nothing to show</span><input type="checkbox" id="app-rot-skip"' + (list[0].rotSkipEmpty === false ? '' : ' checked') + '></label>'
+      + '<label class="rot-check"><span>Show the dots at the bottom</span><input type="checkbox" id="app-rot-dots"' + (list[0].rotNoDots === true ? '' : ' checked') + '></label><div class="rot-hint">The small dots that show which one is on. Without them, swipe the widget on the wall to move between them.</div>'
       + (new Set(layoutWidgets.filter((m) => m.rotGroup && m.rotGroup !== w.rotGroup).map((m) => m.rotGroup)).size ? '<label class="rot-check"><span>Change at the same time as my other rotations</span><input type="checkbox" id="app-rot-sync"' + (list[0].rotSync === true ? ' checked' : '') + '></label><div class="rot-hint" id="app-rot-sync-note">It only changes at the same time as other rotations that have this box ticked too.</div>' : '')
       + '<div class="rot-sub">This widget</div>'
       + '<div class="rot-line"><span>Show this one for (seconds)</span><input class="form-input" id="app-rot-own" type="number" min="' + APP_ROT_MIN_SECONDS + '" max="' + APP_ROT_MAX_SECONDS + '" value="' + (Number(w.rotSeconds) >= APP_ROT_MIN_SECONDS ? Number(w.rotSeconds) : '') + '"></div>'
@@ -148,6 +151,8 @@ function wireRotationSection(w) {
   if (every) every.addEventListener('change', () => setAll('rotEvery', Math.max(APP_ROT_MIN_SECONDS, Math.min(APP_ROT_MAX_SECONDS, parseInt(every.value, 10) || APP_ROT_DEFAULT_SECONDS))));
   if (fx) fx.addEventListener('change', () => setAll('rotFx', fx.value));
   if (skip) skip.addEventListener('change', () => setAll('rotSkipEmpty', skip.checked));
+  const dotsBox = $r('app-rot-dots');
+  if (dotsBox) dotsBox.addEventListener('change', () => { snapshotLayout(); members().forEach((m) => { if (dotsBox.checked) delete m.rotNoDots; else m.rotNoDots = true; }); commit(w.id); });
   const holdBox = $r('app-rot-hold');
   if (holdBox) holdBox.addEventListener('change', () => { snapshotLayout(); if (holdBox.checked) w.rotHold = true; else delete w.rotHold; commit(w.id); if (typeof ghHintRefresh === 'function') ghHintRefresh(w); });
   const syncBox = $r('app-rot-sync');

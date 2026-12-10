@@ -310,6 +310,19 @@
     }
     .editor-widget.selected .resize-handle { display: block; }
     .ft-selected .resize-handle { display: block; }
+    /* Fine-Tune exists for small widgets, so its handles are larger to grab than the main canvas's 18px ones */
+    .ft-selected .resize-handle { width: 30px; height: 30px; }
+    .ft-selected .resize-handle::after { width: 12px; height: 12px; }
+    .ft-selected .rh-n, .ft-selected .rh-s { margin-left: -15px; }
+    .ft-selected .rh-e, .ft-selected .rh-w { margin-top: -15px; }
+    .ft-selected .rh-se::after { bottom: 5px; right: 5px; }
+    .ft-selected .rh-sw::after { bottom: 5px; left: 5px; }
+    .ft-selected .rh-ne::after { top: 5px; right: 5px; }
+    .ft-selected .rh-nw::after { top: 5px; left: 5px; }
+    .ft-selected .rh-n::after { top: 7px; left: 9px; width: 12px; height: 6px; }
+    .ft-selected .rh-s::after { bottom: 7px; left: 9px; width: 12px; height: 6px; }
+    .ft-selected .rh-e::after { right: 7px; top: 9px; width: 6px; height: 12px; }
+    .ft-selected .rh-w::after { left: 7px; top: 9px; width: 6px; height: 12px; }
 
     .rh-se { bottom: 0; right: 0; cursor: se-resize; }
     .rh-se::after { bottom: 3px; right: 3px; border-width: 0 2px 2px 0; }

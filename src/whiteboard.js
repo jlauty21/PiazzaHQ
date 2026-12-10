@@ -47,8 +47,8 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
   const strokesOf = (row) => { try { const a = JSON.parse(row.strokes || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
   const pointsIn = (strokes) => strokes.reduce((n, s) => n + (s.p ? s.p.length / 2 : 0), 0);
   const out = (id, row) => (row
-    ? { id, background: row.background || 'white', photo: row.photo || '', ink: row.ink || '', strokes: strokesOf(row), version: row.version || 0, updated_at: row.updated_at || '', cleared_at: row.cleared_at || '' }
-    : { id, background: 'white', photo: '', ink: '', strokes: [], version: 0, updated_at: '', cleared_at: '' });
+    ? { id, background: row.background || 'white', photo: row.photo || '', ink: row.ink || '', fit: row.fit === 'fit' ? 'fit' : '', strokes: strokesOf(row), version: row.version || 0, updated_at: row.updated_at || '', cleared_at: row.cleared_at || '' }
+    : { id, background: 'white', photo: '', ink: '', fit: '', strokes: [], version: 0, updated_at: '', cleared_at: '' });
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : NaN; };
 
   // The stroke as it will be kept, or null if it is not a stroke.
@@ -86,9 +86,10 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
     const version = (cur ? cur.version : 0) + 1;
     const photo = extra && extra.photo !== undefined ? extra.photo : (cur ? cur.photo || '' : '');
     const ink = extra && extra.ink !== undefined ? extra.ink : (cur ? cur.ink || '' : '');
-    db.prepare(`INSERT INTO whiteboards (id, background, strokes, version, updated_at, cleared_at, photo, ink) VALUES (?, ?, ?, ?, datetime('now'), ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET background = excluded.background, strokes = excluded.strokes, version = excluded.version, updated_at = excluded.updated_at, cleared_at = excluded.cleared_at, photo = excluded.photo, ink = excluded.ink`)
-      .run(id, background, JSON.stringify(strokes), version, extra && extra.cleared ? new Date().toISOString() : (cur ? cur.cleared_at || '' : ''), photo, ink);
+    const fit = extra && extra.fit !== undefined ? extra.fit : (cur ? cur.fit || '' : '');          // 'fit': the whole picture shows (bars at the sides or top); '': it fills the board and is cropped
+    db.prepare(`INSERT INTO whiteboards (id, background, strokes, version, updated_at, cleared_at, photo, ink, fit) VALUES (?, ?, ?, ?, datetime('now'), ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET background = excluded.background, strokes = excluded.strokes, version = excluded.version, updated_at = excluded.updated_at, cleared_at = excluded.cleared_at, photo = excluded.photo, ink = excluded.ink, fit = excluded.fit`)
+      .run(id, background, JSON.stringify(strokes), version, extra && extra.cleared ? new Date().toISOString() : (cur ? cur.cleared_at || '' : ''), photo, ink, fit);
     broadcastUpdate('boards');
     return version;
   }
@@ -213,6 +214,8 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
     if (!idOk(req, res) || !room(req.params.id, res)) return;
     const bg = (req.body || {}).background;
     if (!BACKGROUNDS.includes(bg) && !(typeof bg === 'string' && BG_COLOR_RE.test(bg))) return res.status(400).json({ error: 'That is not a background.' });
+    const fitIn = (req.body || {}).fit;
+    if (fitIn !== undefined && fitIn !== 'fit' && fitIn !== 'fill' && fitIn !== '') return res.status(400).json({ error: 'That is not a way to show the picture.' });
     const row = rowOf(req.params.id);
     let photo;
     if (bg === 'photo') {
@@ -221,8 +224,9 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
       const known = db.prepare(`SELECT 1 FROM photos WHERE filename = ?`).get(photo) || photoInUse(photo);
       if (!known) return res.status(400).json({ error: 'That picture is not there.' });
     }
-    const version = save(req.params.id, row ? strokesOf(row) : [], bg, photo === undefined ? undefined : { photo });
-    res.json({ ok: true, version, background: bg, photo: photo === undefined ? (row ? row.photo || '' : '') : photo });
+    const extra = {}; if (photo !== undefined) extra.photo = photo; if (fitIn !== undefined) extra.fit = fitIn === 'fit' ? 'fit' : '';
+    const version = save(req.params.id, row ? strokesOf(row) : [], bg, extra);
+    res.json({ ok: true, version, background: bg, photo: photo === undefined ? (row ? row.photo || '' : '') : photo, fit: fitIn !== undefined ? (fitIn === 'fit' ? 'fit' : '') : (row && row.fit === 'fit' ? 'fit' : '') });
   });
 
   // A picture to draw on, from the phone's camera or files: kept as board-<random>.<ext> in uploads (not a photo in the slideshow). Replacing it removes the old one.
@@ -305,8 +309,8 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
     fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     fs.writeFileSync(path.join(UPLOAD_DIR, png), buf);
     const label = `${name} - ${new Date().toLocaleString('en-US', { month: 'short', day: 'numeric' })}`;
-    const r = db.prepare(`INSERT INTO kid_drawings (kid_id, kid_name, label, strokes, background, photo, ink, png, status, show_id, show_pos) VALUES (0, ?, ?, ?, ?, ?, ?, ?, 'shown', ?, 0)`)
-      .run(name, label, JSON.stringify(row ? strokesOf(row) : []), background, row && background === 'photo' ? row.photo || '' : '', row ? row.ink || '' : '', png, nextShow());
+    const r = db.prepare(`INSERT INTO kid_drawings (kid_id, kid_name, label, strokes, background, photo, ink, fit, png, status, show_id, show_pos) VALUES (0, ?, ?, ?, ?, ?, ?, ?, ?, 'shown', ?, 0)`)
+      .run(name, label, JSON.stringify(row ? strokesOf(row) : []), background, row && background === 'photo' ? row.photo || '' : '', row ? row.ink || '' : '', row && row.fit === 'fit' ? 'fit' : '', png, nextShow());
     for (const old of db.prepare(`SELECT * FROM kid_drawings WHERE kid_id = 0 ORDER BY id DESC`).all().slice(MAX_PER_KID)) dropDrawing(old);
     broadcastUpdate('drawings');
     res.status(201).json({ ok: true, drawing: outDrawing(db.prepare(`SELECT * FROM kid_drawings WHERE id = ?`).get(r.lastInsertRowid), nowShowing()) });
@@ -349,13 +353,14 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
     const background = draft && draft.background ? draft.background : 'white';
     const photo = draft && background === 'photo' ? draft.photo || '' : '';
     const ink = draft ? draft.ink || '' : '';
+    const fit = draft && draft.fit === 'fit' ? 'fit' : '';
     const png = 'drawing-' + crypto.randomBytes(6).toString('hex') + '.png';
     fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     fs.writeFileSync(path.join(UPLOAD_DIR, png), buf);
     const name = cleanName(kid.name), d = new Date();
     const label = `${name} - ${d.toLocaleString('en-US', { month: 'short', day: 'numeric' })}`;
-    const r = db.prepare(`INSERT INTO kid_drawings (kid_id, kid_name, label, strokes, background, photo, ink, png, status, show_id, show_pos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`)
-      .run(kid.id, name, label, JSON.stringify(strokes), background, photo, ink, png, pending ? 'pending' : 'shown', pending ? 0 : nextShow());
+    const r = db.prepare(`INSERT INTO kid_drawings (kid_id, kid_name, label, strokes, background, photo, ink, fit, png, status, show_id, show_pos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`)
+      .run(kid.id, name, label, JSON.stringify(strokes), background, photo, ink, fit, png, pending ? 'pending' : 'shown', pending ? 0 : nextShow());
     for (const old of db.prepare(`SELECT * FROM kid_drawings WHERE kid_id = ? ORDER BY id DESC`).all(kid.id).slice(MAX_PER_KID)) dropDrawing(old);
     broadcastUpdate('drawings');
     res.status(201).json({ ok: true, pending, drawing: outDrawing(db.prepare(`SELECT * FROM kid_drawings WHERE id = ?`).get(r.lastInsertRowid), nowShowing()) });
@@ -398,7 +403,7 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
     const row = kid && db.prepare(`SELECT * FROM kid_drawings WHERE id = ? AND kid_id = ?`).get(Number(req.params.id) || 0, kid.id);
     if (!row) return res.status(404).json({ error: 'That drawing is not there.' });
     let strokes = []; try { strokes = JSON.parse(row.strokes || '[]'); } catch { strokes = []; }
-    const version = save('kid-' + kid.id, Array.isArray(strokes) ? strokes : [], row.background || 'white', { photo: row.photo || '', ink: row.ink || '' });
+    const version = save('kid-' + kid.id, Array.isArray(strokes) ? strokes : [], row.background || 'white', { photo: row.photo || '', ink: row.ink || '', fit: row.fit === 'fit' ? 'fit' : '' });
     res.json({ ok: true, version });
   });
 
