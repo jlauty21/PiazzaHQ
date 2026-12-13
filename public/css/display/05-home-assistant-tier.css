@@ -152,6 +152,11 @@
     .w-timer .timer-status { font-size:calc(var(--timer-font) * 0.32); color:var(--text2); margin-top:6px; }
     .w-timer.timer-done .timer-display { color:#fb7185; animation:timerPulse 1s ease-in-out infinite; }
     .w-timer.timer-done .timer-status { color:#fb7185; font-weight:700; }
+    .w-timer .timer-ctl { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:calc(var(--timer-font) * 0.18); margin-top:calc(var(--timer-font) * 0.35); }
+    .w-timer .timer-adj { display:flex; gap:calc(var(--timer-font) * 0.14); }
+    .w-timer .timer-btn { font:inherit; font-size:max(14px, calc(var(--timer-font) * 0.36)); font-weight:700; color:var(--text); background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); border-radius:calc(var(--timer-font) * 0.3); min-width:calc(var(--timer-font) * 1.25); min-height:calc(var(--timer-font) * 1.0); padding:0 calc(var(--timer-font) * 0.4); cursor:pointer; touch-action:manipulation; }
+    .w-timer .timer-btn:active { background:rgba(255,255,255,.22); }
+    .w-timer.timer-done .timer-btn { background:#fb7185; color:#1a1013; border-color:#fb7185; }
     @keyframes timerPulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
 
     /* ── Layout Switcher widget ── */
@@ -391,3 +396,19 @@
     .w-sports .sp-replaced { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px; color:var(--text2); }
     .w-sports .sp-replaced-icon { font-size:28px; }
     .w-sports .sp-replaced-text { font-size:14px; line-height:1.35; max-width:22em; }
+
+    /* ── Home Assistant: people, weather and vacuums/mowers ── */
+    .ha-person { display:flex; align-items:center; gap:calc(var(--ha-font) * 0.5); max-width:100%; }
+    .ha-person-dot { flex:0 0 auto; width:calc(var(--ha-font) * 1.8); height:calc(var(--ha-font) * 1.8); border-radius:50%; display:flex; align-items:center; justify-content:center;
+      font-size:calc(var(--ha-font) * 0.9); font-weight:700; border:2px solid color-mix(in srgb, var(--text) 35%, transparent); opacity:.7; }
+    .ha-person.home .ha-person-dot { border-color:#4cc38a; background:color-mix(in srgb, #4cc38a 22%, transparent); opacity:1; }
+    .ha-person-text { min-width:0; text-align:left; }
+    .ha-person-text .ha-label { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ha-person-state { font-size:calc(var(--ha-font) * 0.6); opacity:.8; }
+    .ha-weather { display:flex; align-items:center; justify-content:center; gap:calc(var(--ha-font) * 0.35); }
+    .ha-weather-icon { font-size:calc(var(--ha-font) * 1.5); line-height:1; }
+    .ha-weather-temp { font-size:calc(var(--ha-font) * 1.4); font-weight:700; }
+
+    /* ── a widget that shows only while a Home Assistant condition holds (showWhen) ── */
+    .widget.cond-off { display:none !important; }
+    .widget.cond-edit { opacity:.4; }

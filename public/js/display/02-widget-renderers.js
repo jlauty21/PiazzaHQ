@@ -804,7 +804,19 @@ function openMealEditSheet(date, slot) {
 // the 'recipes' SSE topic clears what is kept.
 const RCW = { cache: {}, loading: {} };
 function rcwSlot(w) { return MP_SLOT_ORDER.includes(w && w.rcSlot) ? w.rcSlot : 'dinner'; }
+// A recipe picked on the wall itself ("Choose a recipe") wins over the widget's setting for the rest of that day, on this screen only, then it goes back to what the widget is set to.
+function rcwPickKey(w) { return 'phq-rcw-pick-' + (w && w.id); }
+function rcwPicked(w) {
+  if (!w || w.rcPick === false) return 0;
+  try { const p = JSON.parse(localStorage.getItem(rcwPickKey(w)) || 'null'); if (p && p.day === todayStr() && Number(p.id) > 0) return Number(p.id); } catch {}
+  return 0;
+}
+function rcwSetPicked(w, id) {
+  try { if (id) localStorage.setItem(rcwPickKey(w), JSON.stringify({ id: Number(id), day: todayStr() })); else localStorage.removeItem(rcwPickKey(w)); } catch {}
+}
 function rcwRecipeId(w) {
+  const picked = rcwPicked(w);
+  if (picked) return picked;
   if (w && w.rcMode === 'chosen') return Number(w.rcId) || 0;
   const m = ((state.meals || {})[todayStr()] || {})[rcwSlot(w)];
   return m && m.recipe_id ? Number(m.recipe_id) : 0;
@@ -829,7 +841,8 @@ function renderRecipeWidget(widget) {
   const tonight = w.rcMode !== 'chosen';
   const slotName = MP_SLOT_NAME[rcwSlot(w)];
   const head = tonight ? `<div class="rcw-head">${w.rcSlot === 'lunch' ? "Today's lunch" : w.rcSlot === 'breakfast' ? "Today's breakfast" : "Tonight's dinner"}</div>` : '';
-  const say = (text) => `<div class="w-recipe"${style}>${head}<div class="rcw-empty">${escapeHtmlD(text)}</div></div>`;
+  const pickBtn = w.rcPick === false ? '' : `<button class="rcw-pick" type="button" data-interactive="1" aria-label="Choose a recipe">🔎 Choose a recipe</button>`;
+  const say = (text) => `<div class="w-recipe"${style}>${pickBtn}${head}<div class="rcw-empty">${escapeHtmlD(text)}</div></div>`;
   const id = rcwRecipeId(w);
   if (!id) {
     if (!tonight) return say(editModeActive ? "Choose a recipe in this widget's settings" : '');
@@ -853,6 +866,7 @@ function renderRecipeWidget(widget) {
   const body = (show !== 'steps' ? `<ul class="rcw-ings">${ings}</ul>` : '') + (show !== 'ingredients' ? `<ol class="rcw-steps">${steps}</ol>` : '');
   const photo = w.rcShowPhoto !== false && r.photo ? `<img class="rcw-photo" src="${escapeHtmlD(r.photo)}" alt="" draggable="false">` : '';
   return `<div class="w-recipe"${style}>
+    ${pickBtn}
     ${head}
     ${photo}
     <div class="rcw-title">${escapeHtmlD(r.title)}</div>
@@ -861,7 +875,61 @@ function renderRecipeWidget(widget) {
     <button class="rcw-cook" type="button" data-interactive="1" data-rc-id="${r.id}">🍳 Cook</button>
   </div>`;
 }
+// The "Choose a recipe" sheet: a search box and the list of recipes, newest choice wins until tomorrow; "Back to the plan" removes it.
+function openRecipePickSheet(w) {
+  let overlay = document.getElementById('rcw-pick-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'rcw-pick-overlay';
+    overlay.innerHTML = `<div id="rcw-pick-card" role="dialog" aria-modal="true" aria-label="Choose a recipe">
+      <button id="rcw-pick-close" type="button" aria-label="Close">✕</button>
+      <div id="rcw-pick-heading">Choose a recipe</div>
+      <input type="search" id="rcw-pick-q" placeholder="Search recipes…" autocomplete="off">
+      <div id="rcw-pick-list"></div>
+      <button id="rcw-pick-reset" type="button"></button>
+    </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.style.display = 'none'; });
+    document.getElementById('rcw-pick-close').addEventListener('click', () => { overlay.style.display = 'none'; });
+  }
+  const list = document.getElementById('rcw-pick-list'), q = document.getElementById('rcw-pick-q'), reset = document.getElementById('rcw-pick-reset');
+  const planned = w.rcMode !== 'chosen';
+  reset.textContent = planned ? '↩ Back to the meal plan' : '↩ Back to the recipe set for this widget';
+  reset.style.display = rcwPicked(w) ? '' : 'none';
+  reset.onclick = () => { rcwSetPicked(w, 0); overlay.style.display = 'none'; renderLayout(); };
+  const load = async () => {
+    try {
+      const r = await fetch('/api/recipes' + (q.value.trim() ? '?q=' + encodeURIComponent(q.value.trim()) : ''), { cache: 'no-store' });
+      const rows = r.ok ? await r.json() : [];
+      const cur = rcwRecipeId(w);
+      list.innerHTML = rows.length ? rows.slice(0, 80).map((x) => `<button type="button" class="rcw-pick-row${x.id === cur ? ' on' : ''}" data-id="${x.id}"><span>${escapeHtmlD(x.title)}</span>${x.prep_min || x.cook_min ? `<small>${(Number(x.prep_min) || 0) + (Number(x.cook_min) || 0)} min</small>` : ''}</button>`).join('')
+        : '<div class="rcw-pick-none">No recipes found</div>';
+    } catch { list.innerHTML = '<div class="rcw-pick-none">Could not load the recipes</div>'; }
+  };
+  list.onclick = (e) => {
+    const row = e.target.closest && e.target.closest('.rcw-pick-row');
+    if (!row) return;
+    rcwSetPicked(w, Number(row.dataset.id));
+    overlay.style.display = 'none';
+    renderLayout();
+  };
+  let t = null;
+  q.oninput = () => { clearTimeout(t); t = setTimeout(load, 250); };
+  q.value = '';
+  overlay.style.display = 'flex';
+  load();
+  setTimeout(() => { try { q.focus(); } catch {} }, 50);
+}
 function wireRecipeWidgetTaps() {
+  document.querySelectorAll('.w-recipe .rcw-pick').forEach(el => {
+    if (el._tapWired) return;
+    el._tapWired = true;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation(); if (editModeActive) return;
+      const host = el.closest('[data-widget-id]'), w = host && (state.layout || []).find(x => String(x.id) === String(host.dataset.widgetId));
+      if (w) openRecipePickSheet(w);
+    });
+  });
   document.querySelectorAll('.w-recipe .rcw-cook').forEach(el => {
     if (el._tapWired) return;
     el._tapWired = true;
@@ -1072,6 +1140,15 @@ function maybePollCameraService() {
     if (s && s !== 'downloading' && s !== 'starting') { clearInterval(_camServicePollTID); _camServicePollTID = null; }
   }, 4000);
 }
+// Shut the full-screen camera view and let go of its stream (the extra go2rtc consumer).
+function closeCameraOverlay() {
+  const overlay = document.getElementById('camera-overlay');
+  if (!overlay) return;
+  overlay.style.display = 'none';
+  const f = document.getElementById('camera-overlay-frame');
+  if (f) { f.innerHTML = ''; delete f.dataset.camId; }
+  camOverlayStop();
+}
 function openCameraOverlay(camId) {
   const cam = (state.cameras || []).find(c => String(c.id) === String(camId));
   if (!cam) return;
@@ -1085,12 +1162,7 @@ function openCameraOverlay(camId) {
       <div id="camera-overlay-frame"></div>
       <span id="camera-overlay-spk"></span>`;
     document.body.appendChild(overlay);
-    const close = () => {
-      overlay.style.display = 'none';
-      const f = document.getElementById('camera-overlay-frame');
-      if (f) { f.innerHTML = ''; delete f.dataset.camId; } // drop the extra go2rtc consumer
-      camOverlayStop();
-    };
+    const close = () => { if (typeof wallPopupClear === 'function' && _wallPopupCam) wallPopupClear(); else closeCameraOverlay(); };
     document.getElementById('camera-overlay-close').addEventListener('click', close);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay.style.display === 'flex') close(); });

@@ -35,7 +35,7 @@
          scrolls the page directly; the actual primary scroll container
          (.content, below) gets the same property as the real fix, since
          that's what nearly everything in this app actually scrolls. */
-      overscroll-behavior-y: contain;
+      overscroll-behavior-y: none;
     }
 
     /* ── App shell ── */
@@ -236,7 +236,7 @@
     .tab-dot.show { display:block; }
 
     /* ── Content area ── */
-    .content { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding: 16px 20px 100px; }
+    .content { flex: 1; overflow-y: auto; overscroll-behavior-y: none; padding: 16px 20px 100px; }
 
     /* ── Event cards ── */
     .section-header {

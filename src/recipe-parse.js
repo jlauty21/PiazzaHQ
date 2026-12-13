@@ -142,20 +142,51 @@ function formatQty(q) {
   return [whole || '', best[1]].filter((x) => x !== '').join(' ');
 }
 
+// ── metric and US amounts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A recipe's amounts shown the other way ("units=metric" or "units=us" on the recipe request; anything else leaves them as written). Only measures change (volume and weight): counts (2 eggs, 3 cloves) and
+// teaspoons and tablespoons (used the same everywhere) stay. A cup is taken as 240 ml, the way metric recipes do. Metric amounts are rounded to what a scale or jug shows (5 g / 5 ml up to 100, then 10), a litre or
+// kilo to a twentieth; US amounts are left to formatQty, which writes them as cooks do (1 1/2).
+const TO_ML = { tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.5735, cup: 240, pint: 480, quart: 960, gallon: 3785, ml: 1, l: 1000 };
+const TO_G = { oz: 28.3495, lb: 453.592, g: 1, kg: 1000 };
+const METRIC_UNITS = ['g', 'kg', 'ml', 'l'], KEEP_IN_METRIC = ['tsp', 'tbsp'];
+// (rounding works on the amount in ml or g: a litre or kilo to the nearest 50, under 500 to 5, above to 10)
+const roundBase = (v, target) => (target === 'l' || target === 'kg' ? Math.round(v / 50) * 50 : v < 100 ? Math.max(5, Math.round(v / 5) * 5) : v < 500 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
+// { amount, unit, many } for the other system, or null when this amount is not changed.
+function convertMeasure(q, qmax, unit, system) {
+  const ml = TO_ML[unit], g = TO_G[unit];
+  if (!ml && !g) return null;
+  const f = ml || g, kind = ml ? 'ml' : 'g', top = (qmax || q) * f;
+  let target;
+  if (system === 'metric') {
+    if (METRIC_UNITS.includes(unit) || KEEP_IN_METRIC.includes(unit)) return null;
+    target = kind === 'ml' ? (top >= 1000 ? 'l' : 'ml') : (top >= 1000 ? 'kg' : 'g');
+  } else {
+    if (!METRIC_UNITS.includes(unit)) return null;
+    target = kind === 'ml' ? (top < 15 ? 'tsp' : top < 60 ? 'tbsp' : top < 950 ? 'cup' : 'quart') : (top >= 16 * TO_G.oz ? 'lb' : 'oz');
+  }
+  const tf = TO_ML[target] || TO_G[target], metric = system === 'metric';
+  const one = (v) => (metric ? roundBase(v * f, target) / tf : (v * f) / tf);
+  const a = one(q), b = qmax ? one(qmax) : null;
+  const show = (x) => (metric ? String(Math.round(x * 100) / 100) : formatQty(x));
+  return { amount: b ? `${show(a)}-${show(b)}` : show(a), unit: target, many: metric ? (b || a) > 1.0001 : Math.round((b || a) * 8) / 8 > 1 };
+}
+
 const OF_UNITS = new Set(['pinch', 'dash', 'handful', 'bunch']);
 const unitWord = (unit, many) => { const u = UNITS[unit]; if (!u) return unit || ''; return many && !u.fixed ? u.plural : unit; };
 
 // The line as shown at a scale: "2 cups flour, sifted". factor 1 = as written.
-function ingredientDisplay(ing, factor = 1) {
+function ingredientDisplay(ing, factor = 1, system = '') {
   if (!ing) return '';
   const f = Number.isFinite(Number(factor)) && Number(factor) > 0 ? Number(factor) : 1;
   if (ing.quantity === null || ing.quantity === undefined) return [ing.name, ing.note ? (/^\d/.test(ing.note) ? `(${ing.note})` : `, ${ing.note}`) : ''].join('').replace(/^, /, '').trim() || ing.raw || '';
   const q = Number(ing.quantity) * f;
   const qmax = ing.quantity_max !== null && ing.quantity_max !== undefined ? Number(ing.quantity_max) * f : null;
-  const amount = qmax ? `${formatQty(q)}-${formatQty(qmax)}` : formatQty(q);
-  const many = (qmax || q) > 1.0001;
-  const of = ing.unit && OF_UNITS.has(ing.unit) ? 'of' : '';                 // "a pinch of salt", "2 handfuls of spinach"
-  const parts = [amount, ing.unit ? unitWord(ing.unit, many) : '', of, ing.name].filter(Boolean).join(' ');
+  const conv = (system === 'metric' || system === 'us') && ing.unit ? convertMeasure(q, qmax, ing.unit, system) : null;       // the other system's amount, or nothing when this one is not a measure
+  const amount = conv ? conv.amount : qmax ? `${formatQty(q)}-${formatQty(qmax)}` : formatQty(q);
+  const many = conv ? conv.many : (qmax || q) > 1.0001;
+  const unit = conv ? conv.unit : ing.unit;
+  const of = unit && OF_UNITS.has(unit) ? 'of' : '';                 // "a pinch of salt", "2 handfuls of spinach"
+  const parts = [amount, unit ? unitWord(unit, many) : '', of, ing.name].filter(Boolean).join(' ');
   const note = ing.note ? (/^\d/.test(ing.note) ? ` (${ing.note})` : `, ${ing.note}`) : '';
   return parts + note;
 }
@@ -176,4 +207,4 @@ function formatTimer(sec) {
   return [h ? h + ' hr' : '', m ? m + ' min' : '', s ? s + ' sec' : ''].filter(Boolean).join(' ');
 }
 
-module.exports = { parseTimer, formatTimer, parseIngredient, parseIngredientLines, formatQty, ingredientDisplay, UNITS };
+module.exports = { parseTimer, formatTimer, parseIngredient, parseIngredientLines, formatQty, ingredientDisplay, convertMeasure, UNITS };

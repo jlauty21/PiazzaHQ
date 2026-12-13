@@ -30,6 +30,13 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.6': [
+    "New: the Timer widget has buttons and an alarm, and the Recipe widget has a \"Choose a recipe\" button.",
+    "New: a popup and sound before an appointment starts (Settings, Appointment Alerts), and a Layout Switcher copy now leads back to where you came from.",
+    "New: a Recipe tile and page for the tablet that fill the screen for cooking, with step timers and servings.",
+    "New: the Calendar's Multi-Day Event Style has a \"Start day only\" choice.",
+    "Other minor improvements and fixes.",
+  ],
   '1.95.5': [
     "New: a Home Assistant widget with your own template can show a trend graph under its text.",
     "Fixed: the name boxes for Layout Switcher buttons now appear as soon as you tick a layout.",
@@ -871,7 +878,7 @@ const SETTINGS_ICONS = {
   'Stocks':'📈', 'News':'📰', 'Daily Briefing':'✉️', 'Feedback & Ideas':'💬', 'Version & License':'⬆️', 'Security':'🔒', 'Multi-Device':'🖥️', 'Home Assistant':'🏠', 'Cameras':'📷', 'Home Assistant Control':'🏠', 'Severe Weather Alerts':'⚠️', 'App Preferences':'📱', 'Beta Checklist':'✅',
   'Support the Project':'☕',
   'Push to iCloud Calendar':'📅', 'Push to Google Calendar':'📅', 'Handwriting input':'✍️',
-  'Family profiles':'👥', 'Game Hub':'🏟️',
+  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔',
 };
 // Sections nested inside a named group's own mini-accordion, rather than
 // sitting as top-level accordion items — cuts the scanning distance for a

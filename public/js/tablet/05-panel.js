@@ -262,6 +262,7 @@ async function tbRemoveTile(id) {
 
 // ── the add-a-tile sheet ─────────────────────────────────────────────────────────────────────────────────────────────────
 async function tbAddTile(at) {
+  if (tbPage().kind === 'recipes') { tbToast('This page shows a recipe. To add tiles, open Pages and choose Tiles for it.'); return; }
   const SOURCES = [['ha', 'Devices'], ['scene', 'Scenes and automations'], ['sensor', 'Sensors'], ['more', 'More controls'], ['group', 'Group'], ['routine', 'Actions'], ['camera', 'Camera'], ['card', 'Piazza HQ']];
   const { box, close } = tbSheet(`<h2>Add a tile</h2>
     <div class="tb-segs wrap" id="tba-src">${SOURCES.map(([k, l]) => `<button type="button" class="tb-seg${k === 'ha' ? ' on' : ''}" data-src="${k}">${l}</button>`).join('')}</div>

@@ -250,7 +250,7 @@ function runSetupWizard(s0) {
         document.getElementById('wiz-key-mode').style.display = 'block';
         if (toggleKeyModeLink) toggleKeyModeLink.textContent = 'Don’t have a key yet? Use your email instead →';
         status.style.color = '#9aa3b8';
-        status.textContent = `We've emailed your key to ${email}. Paste it here when it arrives, or press Finish to add it later in Settings → Version & License.`;
+        status.textContent = `We've emailed your key to ${email}. It can take a few minutes. If you don't see it, check your spam or junk folder. Paste it here when it arrives, or press Finish to add it later in Settings → Version & License.`;
         next.disabled = false;
         next.textContent = 'Finish';
         const ki = document.getElementById('wiz-license-key-direct'); if (ki) { ki.value = ''; ki.focus(); }
@@ -269,7 +269,7 @@ function runSetupWizard(s0) {
         // tracking — blocking here and waiting for a second click would
         // just re-trigger this exact same email lookup and land right back
         // here, forever, with no way to actually finish setup.
-        showToast(`We've sent your existing key to ${email} — paste it into Settings → Version & License once you have it.`, 5000);
+        showToast(`We've sent your existing key to ${email} (check your spam or junk folder if it doesn't show up) — paste it into Settings → Version & License once you have it.`, 5000);
       }
       finish();
     } catch (e) {
@@ -908,7 +908,17 @@ async function checkFleetUpdateStatus() {
     const settingsDot = document.getElementById('settings-tab-dot');
     if (info && info.updateAvailable) {
       if (serverBanner) {
-        serverBanner.textContent = `🆕 Version ${info.latestVersion} is available — tap to update.`;
+        // A Docker install cannot update itself (the app can't replace its own image), so tapping "update" would only fail: tell the person the command instead, and copy it on tap.
+        let inContainer = false;
+        try { const v = await apiFetch('/api/version'); inContainer = !!(v && v.deployment === 'container'); } catch {}
+        if (inContainer) {
+          const cmd = 'docker compose pull && docker compose up -d';
+          serverBanner.textContent = `🐳 Version ${info.latestVersion} is available. To update, run: ${cmd} (tap to copy)`;
+          serverBanner.onclick = () => { try { navigator.clipboard.writeText(cmd); showToast('Command copied'); } catch { showToast(cmd, 6000); } };
+        } else {
+          serverBanner.textContent = `🆕 Version ${info.latestVersion} is available — tap to update.`;
+          serverBanner.onclick = installUpdateFromBanner;
+        }
         serverBanner.style.display = 'block';
       }
       if (settingsDot) settingsDot.classList.add('show');

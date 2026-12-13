@@ -63,12 +63,17 @@ function tbRedraw() {
     tbEl('tb-app').innerHTML = `<div class="tb-head" id="tb-head"><div class="tb-clock"><span class="tb-time" id="tb-time"></span><span class="tb-date" id="tb-date"></span></div><nav class="tb-tabs" id="tb-tabs" aria-label="Pages"></nav><div class="tb-weather" id="tb-weather"></div></div>
       <div class="tb-grid" id="tb-grid"></div><div class="tb-foot"><span id="tb-status"></span><span id="tb-hint"></span></div>`;
   }
-  tbEl('tb-tabs').innerHTML = L.pages.length > 1 ? L.pages.map((p, i) => `<button type="button" class="tb-tab${i === TB.page ? ' sel' : ''}" data-page="${i}">${tbEsc(p.name)}</button>`).join('') : '';
+  tbEl('tb-tabs').innerHTML = L.pages.length > 1 ? L.pages.map((p, i) => `<button type="button" class="tb-tab${i === TB.page ? ' sel' : ''}${p.kind === 'recipes' && tbRpRinging(p.id) ? ' ring' : ''}" data-page="${i}">${tbEsc(p.name)}</button>`).join('') : '';
   const w = TB.weather && TB.weather.current ? Math.round(TB.weather.current.temperature_2m) : null;
   tbEl('tb-weather').textContent = w === null ? '' : `${w}°`;
   const phone = tbPhone();
   document.body.classList.toggle('tb-phone', phone);
-  const grid = tbEl('tb-grid'), cols = phone ? tbPhoneCols() : portrait ? Math.max(2, Math.ceil(L.grid.cols / 2)) : L.grid.cols;
+  const grid = tbEl('tb-grid');
+  grid.classList.toggle('rp', page.kind === 'recipes');                     // a page that shows a recipe on the whole screen (js/tablet/12-recipe-page.js)
+  if (page.kind === 'recipes') { tbRpShow(grid, page); tbLastGrid = ''; }
+  else {
+  if (grid.dataset.rp) { delete grid.dataset.rp; tbLastGrid = ''; }
+  const cols = phone ? tbPhoneCols() : portrait ? Math.max(2, Math.ceil(L.grid.cols / 2)) : L.grid.cols;
   const tiles = tbPlace(page.tiles, portrait, page);
   const html = tiles.map(tbTileHtml).join('') || '<p style="grid-column:1/-1;color:var(--muted);font-size:18px;align-self:center;text-align:center">No tiles on this page yet. Add some in the app, under Layout, Tablet.</p>';
   grid.style.gridTemplateColumns = `repeat(${phone ? 12 : cols}, minmax(0, 1fr))`;
@@ -76,11 +81,14 @@ function tbRedraw() {
   else if (portrait) { grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = 'minmax(130px, 1fr)'; grid.style.overflowY = 'auto'; grid.style.alignContent = ''; }
   else { grid.style.gridTemplateRows = `repeat(${L.grid.rows}, minmax(0, 1fr))`; grid.style.gridAutoRows = ''; grid.style.overflowY = ''; grid.style.alignContent = ''; }
   if (phone) { const sel = tbEl('tb-tabs').querySelector('.tb-tab.sel'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); }       // the chip of the page that is showing is in view
-  if (html !== tbLastGrid && !(TB.edit && TB.edit.drag)) { grid.innerHTML = html; delete grid.dataset.cells; tbLastGrid = html; tbPaintCams(); }   // not while a tile is being dragged: its element must stay
+  if (html !== tbLastGrid && !(TB.edit && TB.edit.drag)) { tbRcStash(); grid.innerHTML = html; delete grid.dataset.cells; tbLastGrid = html; tbPaintCams(); }   // not while a tile is being dragged: its element must stay
   tbFitRemotes(phone);
+  tbRcMount(grid);                                                           // a Recipe tile's view goes back into its slot (js/tablet/12-recipe-page.js)
   if (TB.edit) tbEditDecorate();
+  }
   const st = tbEl('tb-status');
   st.innerHTML = `<span class="tb-dot${TB.online && TB.haOk ? '' : ' bad'}"></span>${TB.online ? (TB.haOk ? 'Live from the home hub' : 'Home Assistant is not reachable') : 'Reconnecting…'}`;
+  tbRpAwakeSync();
   tbEl('tb-hint').textContent = L.idle.mode === 'off' || !L.idle.minutes ? '' : `Dims after ${tmIdleLabel(L.idle.minutes)} without a touch`;
   tbTick();
 }
@@ -132,14 +140,14 @@ function tbWire() {
   app.addEventListener('pointerup', unhold); app.addEventListener('pointerleave', unhold); app.addEventListener('pointercancel', unhold);
   app.addEventListener('pointerdown', (e) => {
     if (TB.edit) return;
-    const el = e.target.closest('.tb-tile'); if (!el || e.target.closest('.tb-stepbtn, .tb-spk, .tb-rkey')) return;
+    const el = e.target.closest('.tb-tile'); if (!el || e.target.closest('.tb-stepbtn, .tb-spk, .tb-rkey, .tb-rp')) return;
     tbPress = { id: el.dataset.tile, fired: false };
     tbPress.timer = setTimeout(() => { const t = tbTileById(tbPress && tbPress.id); if (t && tbPress) { tbPress.fired = true; tbDetails(t); } }, 550);
   });
   // Swipe sideways across the tiles to go to the next or the previous page (a quick, mostly horizontal drag of a good length; slower or shorter ones are taps, holds and scrolls as before). Off while the
   // tablet is being rearranged, on a slider or a text box, or when the tablet's setting says not to. The tap that ends a swipe does nothing.
   let sw = null;
-  const swipeable = (t) => !!t && !!t.closest && !!t.closest('#tb-grid') && !t.closest('input, select, textarea, .tb-range, .tb-chk');
+  const swipeable = (t) => !!t && !!t.closest && !!t.closest('#tb-grid') && !t.closest('input, select, textarea, .tb-range, .tb-chk, .tb-rp');
   app.addEventListener('pointerdown', (e) => {
     sw = null;
     if (TB.edit || !TB.layout || TB.layout.swipe === false || TB.layout.pages.length < 2 || (e.pointerType === 'mouse' && e.button !== 0) || !swipeable(e.target)) return;
@@ -164,7 +172,7 @@ function tbWire() {
   app.addEventListener('click', (e) => {
     const tab = e.target.closest('.tb-tab');
     if (tab) { const n = Number(tab.dataset.page) || 0; tbGoPage(n, n > TB.page ? 1 : n < TB.page ? -1 : 0); return; }
-    const el = e.target.closest('.tb-tile'); if (!el || TB.edit) return;
+    const el = e.target.closest('.tb-tile'); if (!el || TB.edit || e.target.closest('.tb-rp')) return;       // a Recipe tile's own buttons are handled by its view
     const tile = tbTileById(el.dataset.tile); if (!tile) return;
     const rk = e.target.closest('.tb-rkey'); if (rk) { tbPress = null; tbRemotePress(tile, rk.dataset.custom !== undefined ? null : rk.dataset.key, rk.dataset.custom !== undefined ? Number(rk.dataset.custom) : undefined); return; }       // a button of a remote shown on its tile
     const spk = e.target.closest('.tb-spk'); if (spk) { tbPress = null; tbToggleSound(spk.dataset.cam); return; }       // the speaker on a live camera tile
@@ -283,7 +291,7 @@ async function tbCheckVersion() {
   if (!tbOk(v) || !v.version) return;
   if (!TB.appVersion) { TB.appVersion = v.version; return; }
   if (v.version === TB.appVersion) return;
-  if (TB.edit || tbEl('tb-panel') || document.querySelector('#tb-overlays .tb-sheet')) return;
+  if (TB.edit || tbEl('tb-panel') || document.querySelector('#tb-overlays .tb-sheet') || tbRpBusy()) return;       // (nor with a recipe timer running)
   try { sessionStorage.setItem('phq_tb_quiet', '1'); } catch { /* private window */ }                // the page that opens after this reload does not show the tip again
   location.reload();
 }
@@ -299,14 +307,15 @@ async function tbCheckin() {
   }
 }
 async function tbKeepAwake() {
-  if (tbPhone()) return;                                              // and decides for itself when to sleep
+  if (tbPhone() && !tbRpKeepOn()) return;                             // and decides for itself when to sleep (except while a recipe is being cooked)
   try { if (navigator.wakeLock && !TB.lock) { TB.lock = await navigator.wakeLock.request('screen'); TB.lock.addEventListener('release', () => { TB.lock = null; }); return; } } catch { /* needs HTTPS: fall through to the video trick below */ }
   if (!TB.lock) tbVideoAwake();
 }
 // On plain http the Wake Lock API is not offered. A playing (muted, looping) video keeps most tablets awake, so draw a still frame onto a canvas, play its stream, and do it on the first touch
 // (browsers only start video after a touch). Best effort: the tablet's own Auto-Lock setting is the reliable way, and the editor says so.
 function tbVideoAwake() {
-  if (TB.video || !document.createElement('canvas').captureStream) return;
+  if (TB.video) { if (TB.video.paused) TB.video.play().catch(() => {}); return; }
+  if (!document.createElement('canvas').captureStream) return;
   const go = () => {
     if (TB.video) return;
     try {
@@ -329,6 +338,9 @@ function tbLive() {
   es.onmessage = (m) => {
     let topic = ''; try { topic = JSON.parse(m.data).topic; } catch { return; }
     if (topic === 'tablets') tbCheckin();
+    else if (topic === 'ha-state') {                                        // Home Assistant says something a tile shows has changed (src/ha-live.js): the same refresh the 8 second timer does, now; several signals become one
+      if (!TB.haLiveTimer) TB.haLiveTimer = setTimeout(() => { TB.haLiveTimer = null; if (!document.hidden && TB.layout) tbRefreshHa().then(tbRedraw); }, 120);
+    }
     else if (topic === 'screens' || topic === 'boards') {                  // a screen's presentation, or a drawing on a board, changed: only the tiles that show them are asked again
       const refs = new Set(tbTilesOf(TB.layout).filter((t) => t.kind === 'card').map((t) => t.ref));
       Promise.all(Object.entries(TB_CARD_EXTRA).filter(([r, ex]) => ex.live === topic && ex.refresh && refs.has(r)).map(([, ex]) => ex.refresh())).then(tbRedraw);
@@ -413,7 +425,7 @@ document.addEventListener('visibilitychange', () => { tbTickAt = Date.now(); });
   setInterval(() => { if (!document.hidden && !TB.idle && tbDue('cams', 4000)) tbRefreshCams(); }, 4000);
   setInterval(() => { if (!document.hidden) { tbCheckin(); tbRefreshWeather(); tbRefreshCards().then(tbRedraw); } }, 30000);
   setInterval(() => tbRulesTick(), 15000); tbRulesTick();
-  setInterval(() => { if (!document.hidden && TB.layout.idle.mode !== 'off' && TB.layout.idle.minutes > 0 && !TB.idle && Date.now() - TB.lastTouch > TB.layout.idle.minutes * 60000) tbShowIdle(); }, 5000);
+  setInterval(() => { if (!document.hidden && TB.layout.idle.mode !== 'off' && TB.layout.idle.minutes > 0 && !TB.idle && !tbRpKeepOn() && Date.now() - TB.lastTouch > TB.layout.idle.minutes * 60000) tbShowIdle(); }, 5000);
   tbCheckin(); tbKeepAwake(); tbLive();
   document.addEventListener('visibilitychange', () => { tbLiveSync(); if (!document.hidden) { tbKeepAwake(); tbRefreshAll(); tbCheckin(); } });
 })();

@@ -2,7 +2,7 @@
 // Home Assistant areas (WebSocket-only) plus the cached single-entity state and history routes.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/ha-read.test.js.
-module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSetting, haRequest }) {
+module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSetting, haRequest, haLive }) {
   // HA's REST API (what haRequest()/haRequestWith() above use for everything
   // else) has no endpoint for the area/entity/device registries — genuinely
   // not there, confirmed against HA's own docs and a still-open community
@@ -172,72 +172,87 @@ module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSettin
       res.json({ entity_id: e.entity_id, state: e.state, friendly_name: attrs.friendly_name || e.entity_id, source: attrs.source ? String(attrs.source) : undefined });
     } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
   });
+  // What the wall needs from one Home Assistant state, trimmed (shared by the REST read below and the live feed in src/ha-live.js, so both produce the same thing).
+  function trimHaState(e) {
+    const attrs = e.attributes || {};
+    const trimmed = {
+      entity_id: e.entity_id,
+      state: e.state,
+      friendly_name: attrs.friendly_name || e.entity_id,
+      unit: attrs.unit_of_measurement || '',
+    };
+    // When the state last changed (ISO) — for the Entity Status widget's optional "time in this state" line. Only when HA says.
+    if (e.last_changed) trimmed.changed = e.last_changed;
+    // Climate-specific extras, only included when actually present (a light
+    // or switch entity simply won't have these fields, so this stays a no-op
+    // trim for every domain except climate) — needed by the thermostat
+    // stepper UI to know the current target, the live sensed temperature,
+    // and the safe range/step to move it in. Never trust a client-supplied
+    // range instead of what HA itself reports for this specific device.
+    if (attrs.temperature !== undefined) trimmed.targetTemp = attrs.temperature;
+    if (attrs.current_temperature !== undefined) trimmed.currentTemp = attrs.current_temperature;
+    if (attrs.min_temp !== undefined) trimmed.minTemp = attrs.min_temp;
+    if (attrs.max_temp !== undefined) trimmed.maxTemp = attrs.max_temp;
+    if (attrs.target_temp_step !== undefined) trimmed.tempStep = attrs.target_temp_step;
+    // Thermostat modes and what it is doing right now (heating, cooling, idle), and a media player's artist, for the tablet's full control panels.
+    if (Array.isArray(attrs.hvac_modes)) trimmed.hvacModes = attrs.hvac_modes.map(String).slice(0, 10);
+    if (attrs.hvac_action) trimmed.hvacAction = String(attrs.hvac_action);
+    if (attrs.media_artist) trimmed.mediaArtist = String(attrs.media_artist);
+    // Light brightness (0-255) for the dimmer slider — only present on a
+    // dimmable light that's currently on, a no-op trim for everything else.
+    if (attrs.brightness !== undefined && attrs.brightness !== null) trimmed.brightness = attrs.brightness;
+    // Light color: temp (kelvin) + range for the warm/cool slider, and the
+    // supported modes so the client knows whether to offer temp / swatches.
+    if (attrs.color_temp_kelvin !== undefined && attrs.color_temp_kelvin !== null) trimmed.colorTempK = attrs.color_temp_kelvin;
+    if (attrs.min_color_temp_kelvin !== undefined) trimmed.minColorTempK = attrs.min_color_temp_kelvin;
+    if (attrs.max_color_temp_kelvin !== undefined) trimmed.maxColorTempK = attrs.max_color_temp_kelvin;
+    if (Array.isArray(attrs.supported_color_modes)) trimmed.colorModes = attrs.supported_color_modes;
+    if (Array.isArray(attrs.rgb_color)) trimmed.rgbColor = attrs.rgb_color;
+    // media_player extras for the transport + volume controls.
+    if (attrs.media_title !== undefined && attrs.media_title !== null) trimmed.mediaTitle = String(attrs.media_title);
+    if (attrs.volume_level !== undefined && attrs.volume_level !== null) trimmed.volumeLevel = attrs.volume_level;
+    if (attrs.is_volume_muted !== undefined) trimmed.volumeMuted = !!attrs.is_volume_muted;
+    // The inputs a media player offers (a TV's HDMI ports, apps) and the one it is on, and the choices of a dropdown helper (input_select, select), for the tablet's "switch input" step.
+    // A TV that is switched off often reports no list at all; the editor then lets the person type the name.
+    if (Array.isArray(attrs.source_list)) trimmed.sourceList = attrs.source_list.map(String).slice(0, 60);
+    if (attrs.source) trimmed.source = String(attrs.source);
+    if (Array.isArray(attrs.options)) trimmed.options = attrs.options.map(String).slice(0, 60);
+    // A robot vacuum's battery, an update's versions, a number's range, a humidifier's target, and the kind of code an alarm panel wants (number or text), for the tablet's control panels.
+    if (attrs.battery_level !== undefined && attrs.battery_level !== null) trimmed.battery = attrs.battery_level;
+    if (attrs.installed_version) trimmed.installedVersion = String(attrs.installed_version).slice(0, 60);
+    if (attrs.latest_version) trimmed.latestVersion = String(attrs.latest_version).slice(0, 60);
+    if (attrs.title) trimmed.updateTitle = String(attrs.title).slice(0, 80);
+    if (attrs.release_summary) trimmed.releaseSummary = String(attrs.release_summary).slice(0, 300);
+    if (attrs.min !== undefined && attrs.max !== undefined) { trimmed.numMin = attrs.min; trimmed.numMax = attrs.max; if (attrs.step !== undefined) trimmed.numStep = attrs.step; }
+    if (attrs.humidity !== undefined && attrs.humidity !== null) trimmed.targetHumidity = attrs.humidity;
+    if (attrs.current_humidity !== undefined && attrs.current_humidity !== null) trimmed.currentHumidity = attrs.current_humidity;
+    if (attrs.min_humidity !== undefined) trimmed.minHumidity = attrs.min_humidity;
+    if (attrs.max_humidity !== undefined) trimmed.maxHumidity = attrs.max_humidity;
+    if (attrs.code_format) trimmed.codeFormat = String(attrs.code_format);
+    // A weather entity's own numbers (the temperature is in targetTemp above, the humidity in targetHumidity): its unit, the wind and the pressure.
+    if (attrs.temperature_unit) trimmed.tempUnit = String(attrs.temperature_unit).slice(0, 8);
+    if (typeof attrs.wind_speed === 'number') { trimmed.windSpeed = attrs.wind_speed; if (attrs.wind_speed_unit) trimmed.windUnit = String(attrs.wind_speed_unit).slice(0, 8); }
+    if (typeof attrs.pressure === 'number') { trimmed.pressure = attrs.pressure; if (attrs.pressure_unit) trimmed.pressureUnit = String(attrs.pressure_unit).slice(0, 8); }
+    // Fan speed (0-100) for the speed slider — only on a variable-speed fan.
+    if (attrs.percentage !== undefined && attrs.percentage !== null) trimmed.fanPercentage = attrs.percentage;
+    return trimmed;
+  }
   app.get('/api/ha/state/:entityId', async (req, res) => {
     const id = req.params.entityId;
+    haLive.touch(id);                  // the live connection watches what the wall asks for
     const cached = haStateCache.get(id);
-    if (cached && (Date.now() - cached.fetchedAt) < HA_STATE_CACHE_MS) {
+    // a live entry is kept current by Home Assistant itself while the connection is up; any other waits out the short cache
+    if (cached && (cached.live ? haLive.isLive() : (Date.now() - cached.fetchedAt) < HA_STATE_CACHE_MS)) {
       return res.json(cached.data);
     }
+    const t0 = Date.now();
     try {
       const e = await haRequest(`/api/states/${encodeURIComponent(id)}`);
-      const attrs = e.attributes || {};
-      const trimmed = {
-        entity_id: e.entity_id,
-        state: e.state,
-        friendly_name: attrs.friendly_name || e.entity_id,
-        unit: attrs.unit_of_measurement || '',
-      };
-      // When the state last changed (ISO) — for the Entity Status widget's optional "time in this state" line. Only when HA says.
-      if (e.last_changed) trimmed.changed = e.last_changed;
-      // Climate-specific extras, only included when actually present (a light
-      // or switch entity simply won't have these fields, so this stays a no-op
-      // trim for every domain except climate) — needed by the thermostat
-      // stepper UI to know the current target, the live sensed temperature,
-      // and the safe range/step to move it in. Never trust a client-supplied
-      // range instead of what HA itself reports for this specific device.
-      if (attrs.temperature !== undefined) trimmed.targetTemp = attrs.temperature;
-      if (attrs.current_temperature !== undefined) trimmed.currentTemp = attrs.current_temperature;
-      if (attrs.min_temp !== undefined) trimmed.minTemp = attrs.min_temp;
-      if (attrs.max_temp !== undefined) trimmed.maxTemp = attrs.max_temp;
-      if (attrs.target_temp_step !== undefined) trimmed.tempStep = attrs.target_temp_step;
-      // Thermostat modes and what it is doing right now (heating, cooling, idle), and a media player's artist, for the tablet's full control panels.
-      if (Array.isArray(attrs.hvac_modes)) trimmed.hvacModes = attrs.hvac_modes.map(String).slice(0, 10);
-      if (attrs.hvac_action) trimmed.hvacAction = String(attrs.hvac_action);
-      if (attrs.media_artist) trimmed.mediaArtist = String(attrs.media_artist);
-      // Light brightness (0-255) for the dimmer slider — only present on a
-      // dimmable light that's currently on, a no-op trim for everything else.
-      if (attrs.brightness !== undefined && attrs.brightness !== null) trimmed.brightness = attrs.brightness;
-      // Light color: temp (kelvin) + range for the warm/cool slider, and the
-      // supported modes so the client knows whether to offer temp / swatches.
-      if (attrs.color_temp_kelvin !== undefined && attrs.color_temp_kelvin !== null) trimmed.colorTempK = attrs.color_temp_kelvin;
-      if (attrs.min_color_temp_kelvin !== undefined) trimmed.minColorTempK = attrs.min_color_temp_kelvin;
-      if (attrs.max_color_temp_kelvin !== undefined) trimmed.maxColorTempK = attrs.max_color_temp_kelvin;
-      if (Array.isArray(attrs.supported_color_modes)) trimmed.colorModes = attrs.supported_color_modes;
-      if (Array.isArray(attrs.rgb_color)) trimmed.rgbColor = attrs.rgb_color;
-      // media_player extras for the transport + volume controls.
-      if (attrs.media_title !== undefined && attrs.media_title !== null) trimmed.mediaTitle = String(attrs.media_title);
-      if (attrs.volume_level !== undefined && attrs.volume_level !== null) trimmed.volumeLevel = attrs.volume_level;
-      if (attrs.is_volume_muted !== undefined) trimmed.volumeMuted = !!attrs.is_volume_muted;
-      // The inputs a media player offers (a TV's HDMI ports, apps) and the one it is on, and the choices of a dropdown helper (input_select, select), for the tablet's "switch input" step.
-      // A TV that is switched off often reports no list at all; the editor then lets the person type the name.
-      if (Array.isArray(attrs.source_list)) trimmed.sourceList = attrs.source_list.map(String).slice(0, 60);
-      if (attrs.source) trimmed.source = String(attrs.source);
-      if (Array.isArray(attrs.options)) trimmed.options = attrs.options.map(String).slice(0, 60);
-      // A robot vacuum's battery, an update's versions, a number's range, a humidifier's target, and the kind of code an alarm panel wants (number or text), for the tablet's control panels.
-      if (attrs.battery_level !== undefined && attrs.battery_level !== null) trimmed.battery = attrs.battery_level;
-      if (attrs.installed_version) trimmed.installedVersion = String(attrs.installed_version).slice(0, 60);
-      if (attrs.latest_version) trimmed.latestVersion = String(attrs.latest_version).slice(0, 60);
-      if (attrs.title) trimmed.updateTitle = String(attrs.title).slice(0, 80);
-      if (attrs.release_summary) trimmed.releaseSummary = String(attrs.release_summary).slice(0, 300);
-      if (attrs.min !== undefined && attrs.max !== undefined) { trimmed.numMin = attrs.min; trimmed.numMax = attrs.max; if (attrs.step !== undefined) trimmed.numStep = attrs.step; }
-      if (attrs.humidity !== undefined && attrs.humidity !== null) trimmed.targetHumidity = attrs.humidity;
-      if (attrs.current_humidity !== undefined && attrs.current_humidity !== null) trimmed.currentHumidity = attrs.current_humidity;
-      if (attrs.min_humidity !== undefined) trimmed.minHumidity = attrs.min_humidity;
-      if (attrs.max_humidity !== undefined) trimmed.maxHumidity = attrs.max_humidity;
-      if (attrs.code_format) trimmed.codeFormat = String(attrs.code_format);
-      // Fan speed (0-100) for the speed slider — only on a variable-speed fan.
-      if (attrs.percentage !== undefined && attrs.percentage !== null) trimmed.fanPercentage = attrs.percentage;
-      haStateCache.set(id, { data: trimmed, fetchedAt: Date.now() });
+      const trimmed = trimHaState(e);
+      const now = Date.now(), liveFrom = haLive.liveSince();
+      const newer = haStateCache.get(id);
+      // an event that arrived while this request was out is newer than this answer: keep it
+      if (!(newer && newer.live && newer.liveAt > t0)) haStateCache.set(id, { data: trimmed, fetchedAt: now, live: liveFrom > 0 && liveFrom <= t0, liveAt: now });
       res.json(trimmed);
     } catch (e) {
       res.status(e.status || 500).json({ error: e.message });
@@ -325,5 +340,5 @@ module.exports = function registerHaAreas({ URL, WebSocketClient, app, getSettin
       res.status(e.status || 500).json({ error: e.message });
     }
   });
-  return { haWsRequest, haStateCache };
+  return { haWsRequest, haStateCache, trimHaState };
 };

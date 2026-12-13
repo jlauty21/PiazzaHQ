@@ -15,6 +15,7 @@ module.exports = function registerNotifications({ fs, app, IS_DEMO, resolveUpdat
   const NOTIF_KINDS = [
     { id: 'ha-alert', label: 'Home Assistant alerts' },
     { id: 'weather-alert', label: 'Severe weather alerts' },
+    { id: 'automation', label: 'Home automation messages' },
   ];
   function getNotifPrefs() {
     let stored = {};

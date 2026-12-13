@@ -297,6 +297,23 @@
     #rot-section .rot-day { background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: inherit; padding: 5px 8px; font-size: 12px; cursor: pointer; }
     #rot-section .rot-day.on { background: var(--accent); color: #fff; border-color: var(--accent); }
     #rot-section .rot-out { width: 100%; margin: 6px 0; font-size: 12px; }
+    /* the Show only when card (11-widget-rotation.js) uses the same small parts */
+    #cond-section .rot-hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    #cond-section .rot-line, #cam-stream-row .rot-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: 13px; }
+    #cond-section .icon-btn.rot-out, #cond-section #app-cond-add, #cond-section #app-cond-and-add { width: 100%; height: auto; padding: 8px 10px; margin: 6px 0; font-size: 12px; }
+    #cond-section .app-cond-also-rm { flex: 0 0 auto; }
+    .cond-quick { margin: 4px 0 10px; }
+    .cond-quick .rot-hint { margin-bottom: 4px; }
+    .cond-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cond-chip { background: var(--card); border: 1px solid var(--border); border-radius: 16px; color: inherit; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+    .cond-chip:active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #cond-section .app-cond-and-rm { flex: 0 0 auto; }
+    #sched-section .rot-hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    #sched-section .rot-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: 13px; }
+    #sched-section .rot-line .form-input { max-width: 55%; }
+    #sched-section .rot-days { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 6px; }
+    #sched-section .rot-day { background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: inherit; padding: 5px 8px; font-size: 12px; cursor: pointer; }
+    #sched-section .rot-day.on { background: var(--accent); color: #fff; border-color: var(--accent); }
     .resize-handle {
       position: absolute;
       width: 18px; height: 18px;

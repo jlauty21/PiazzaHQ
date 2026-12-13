@@ -504,8 +504,20 @@
 
 
     /* Recipe widget: tonight's dinner or one chosen recipe. Sizes scale off --rc-font. */
+    .w-recipe .rcw-pick { position:absolute; top:calc(var(--rc-font) * 0.4); right:calc(var(--rc-font) * 0.4); z-index:2; font:inherit; font-size:calc(var(--rc-font) * 0.8); font-weight:700; color:var(--text); background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); border-radius:calc(var(--rc-font) * 0.7); padding:calc(var(--rc-font) * 0.35) calc(var(--rc-font) * 0.8); cursor:pointer; touch-action:manipulation; }
+    #rcw-pick-overlay { position:fixed; inset:0; z-index:91; display:none; align-items:center; justify-content:center; padding:24px; background:rgba(4,6,12,0.75); backdrop-filter:blur(2px); }
+    #rcw-pick-card { background:#12172a; color:#e8edf5; border-radius:16px; padding:22px; max-width:520px; width:100%; max-height:88vh; display:flex; flex-direction:column; gap:12px; position:relative; box-shadow:0 20px 60px -12px rgba(0,0,0,0.7); }
+    #rcw-pick-close { position:absolute; top:14px; right:14px; background:rgba(255,255,255,0.1); color:#e8edf5; border:none; width:32px; height:32px; border-radius:50%; font-size:15px; }
+    #rcw-pick-heading { font-size:20px; font-weight:700; padding-right:36px; }
+    #rcw-pick-q { width:100%; box-sizing:border-box; padding:11px 12px; font-size:16px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.05); color:#e8edf5; font-family:inherit; }
+    #rcw-pick-list { overflow-y:auto; min-height:120px; display:flex; flex-direction:column; gap:6px; -webkit-overflow-scrolling:touch; }
+    .rcw-pick-row { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; font:inherit; font-size:16px; color:#e8edf5; background:rgba(255,255,255,0.06); border:1px solid transparent; border-radius:10px; padding:12px 14px; cursor:pointer; touch-action:manipulation; }
+    .rcw-pick-row.on { border-color:#4A90D9; background:rgba(74,144,217,0.18); }
+    .rcw-pick-row small { color:#9aa3b8; white-space:nowrap; }
+    .rcw-pick-none { color:#9aa3b8; padding:16px 4px; text-align:center; }
+    #rcw-pick-reset { font:inherit; font-size:15px; color:#e8edf5; background:rgba(255,255,255,0.1); border:none; border-radius:10px; padding:11px 14px; cursor:pointer; }
     .w-recipe {
-      --rc-font: 15px; width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; min-height:0;
+      --rc-font: 15px; position:relative; width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; min-height:0;
       font-family:var(--per-widget-font, var(--global-font-family, var(--theme-font-family, 'Inter', sans-serif)));
     }
     .rcw-head { flex-shrink:0; font-size:calc(var(--rc-font) * 0.8); font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:calc(var(--rc-font) * 0.5); }

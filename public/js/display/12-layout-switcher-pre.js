@@ -1466,6 +1466,7 @@ async function fetchHaEntities() {
   if (needsAreas) await ensureHaEntitiesAndAreasLoaded();
   const ids = new Set();
   (state.layout || []).forEach(w => {
+    if (w.showWhen && w.showWhen.entityId) { ids.add(w.showWhen.entityId); (Array.isArray(w.showWhen.also) ? w.showWhen.also : []).forEach((x) => { if (x) ids.add(x); }); (Array.isArray(w.showWhen.and) ? w.showWhen.and : []).forEach((x) => { if (x && x.entityId) ids.add(x.entityId); }); }   // a widget that shows only while an entity is in some state needs that state
     if (w.type === 'entitystatus' && w.haEntityId) ids.add(w.haEntityId);
     if (w.type === 'smarthomeDashboard') {
       if (Array.isArray(w.haEntityIds)) w.haEntityIds.forEach(entry => { if (entry && entry.id) ids.add(entry.id); });

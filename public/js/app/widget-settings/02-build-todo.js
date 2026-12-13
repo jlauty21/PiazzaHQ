@@ -419,7 +419,9 @@ function drawWidgetSettingsPanel_Build_timer(_c) {
         ${isPaused ? `<button type="button" class="btn btn-primary" id="tm-resume" style="flex:1">▶ Resume</button>` : ''}
         ${isRunning || isPaused ? `<button type="button" class="btn" id="tm-reset" style="flex:1;background:var(--card);border:1px solid var(--border)">↺ Reset</button>` : ''}
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:2px">This wall display has no touch input, so Start/Pause/Reset live here — the countdown then shows live on the display, updating every second.</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:2px">Start, Pause and Reset work from here or from the buttons on the timer itself on a touch screen. The countdown shows live on the display, updating every second.</p>
+      <label class="rot-check" style="display:flex;justify-content:space-between;align-items:center;margin:10px 0"><span>Show the buttons on the wall (for touch screens)</span><input type="checkbox" id="tm-buttons"${w.timerButtons === false ? '' : ' checked'}></label>
+      <label class="rot-check" style="display:flex;justify-content:space-between;align-items:center;margin:10px 0"><span>Play a sound when the time is up</span><input type="checkbox" id="tm-sound"${w.timerSound === false ? '' : ' checked'}></label>
       <div class="settings-row" id="tm-font-row">
         <label>Font Size (px)</label>
         <div class="range-row">
@@ -473,7 +475,9 @@ function drawWidgetSettingsPanel_Build_layoutswitcher(_c) {
           <select class="form-input" id="ls-copy-target" style="flex:1"><option value="">Loading layouts…</option></select>
           <button type="button" class="btn" id="ls-copy-btn" style="background:var(--card);border:1px solid var(--border);white-space:nowrap">Copy</button>
         </div>
-        <p style="font-size:11px;color:var(--muted);margin-top:6px">Places an identical switcher (same assigned targets, same position) onto that display — so switching to a layout that doesn't have its own switcher yet never becomes a dead end.</p>
+        <p style="font-size:11px;color:var(--muted);margin-top:6px">Places a switcher (same buttons and position, plus a button back to this layout) onto that display, so switching to a layout that doesn't have its own switcher yet never becomes a dead end.</p>
+        <button type="button" class="btn" id="ls-copy-all-btn" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Add one to every layout this leads to</button>
+        <p style="font-size:11px;color:var(--muted);margin-top:6px">Does the above for every live display you have given a button, each with a button back here. A layout that already has a switcher is left alone.</p>
       </div>
     `;
 }
@@ -924,6 +928,7 @@ function drawWidgetSettingsPanel_Wire_panelInnerHTML(_c) {
       ${colorHtml}
       ${fontHtml}
       ${typeof rotationSectionHtml === 'function' ? rotationSectionHtml(w) : ''}
+      ${typeof conditionSectionHtml === 'function' ? conditionSectionHtml(w) : ''}
       ${_st.typeSpecificHtml}
       ${_st.contentHtml}
     </div>
@@ -1103,6 +1108,14 @@ function drawWidgetSettingsPanel_Wire_camera(_c) {
     if ($('cam-fit')) $('cam-fit').addEventListener('change', (e) => { w.camFit = e.target.value; });
     if ($('cam-show-title')) $('cam-show-title').addEventListener('change', (e) => { w.camShowTitle = e.target.checked; });
     if ($('cam-speaker')) $('cam-speaker').addEventListener('change', (e) => { if (e.target.checked) w.camSpeaker = true; else delete w.camSpeaker; });
+    if ($('cam-stream')) $('cam-stream').addEventListener('change', (e) => {
+      snapshotLayout();
+      if (e.target.value === 'hold') delete w.camStream; else w.camStream = e.target.value;
+      autoSaveLayout(); drawWidgetSettingsPanel();
+    });
+    if ($('cam-hold-min')) $('cam-hold-min').addEventListener('change', (e) => { snapshotLayout(); w.camHoldMin = Math.max(0, Math.min(60, parseFloat(e.target.value) || 0)); autoSaveLayout(); });
+    if ($('cam-from')) $('cam-from').addEventListener('change', (e) => { snapshotLayout(); w.camFrom = e.target.value; autoSaveLayout(); });
+    if ($('cam-to')) $('cam-to').addEventListener('change', (e) => { snapshotLayout(); w.camTo = e.target.value; autoSaveLayout(); });
     if ($('cam-add-btn')) $('cam-add-btn').addEventListener('click', () => { _appCamForm = { open: true, editId: null, source: 'url' }; drawWidgetSettingsPanel(); });
     if ($('cam-edit-btn')) $('cam-edit-btn').addEventListener('click', () => {
       const cam = _appCamList.find(c => String(c.id) === String(w.camId));

@@ -76,8 +76,15 @@ function tickClock() {
     if (remaining <= 0) {
       if (card && !card.classList.contains('timer-done')) card.classList.add('timer-done');
       if (statusEl) statusEl.textContent = '⏰ Time\'s Up!';
+      // the alarm: once per run, only if it ended just now, never while editing the layout
+      const host = card && card.closest('[data-widget-id]'), tw = host && (state.layout || []).find((x) => String(x.id) === String(host.dataset.widgetId));
+      if (tw && tw.timerSound !== false && !editModeActive && Date.now() - endsAt < 20000 && typeof phqTimerSound !== 'undefined') phqTimerSound.start(tw.id + '@' + tw.timerEndsAt);
+      // the buttons still show Pause / +1 min until the next render: swap to Stop so there is a way to silence it
+      const ctlEl = card && card.querySelector('.timer-ctl');
+      if (ctlEl && !ctlEl.querySelector('[data-tm="reset"]:only-child') && tw && tw.timerButtons !== false) ctlEl.innerHTML = '<button type="button" class="timer-btn" data-tm="reset">■ Stop</button>';
     }
   });
+  if (typeof phqTimerSound !== 'undefined' && phqTimerSound.ringing() && !document.querySelector('.w-timer.timer-done')) phqTimerSound.stop();
 }
 async function handleOrientationChange() {
   applyRotation(); // recompute wrapper sizing for the new viewport, then re-layout
@@ -142,6 +149,8 @@ function connectLiveUpdates() {
         // refresh-floating-switcher. Re-fetch, then re-render the banner so a
         // style/size/position change shows immediately even while one is up.
         resolveAssignedProfile().then(() => { applyAlertBannerConfig(); pollHaAlerts(); }).catch(() => {});
+      } else if (data.command === 'popup') {
+        if (window.wallPopup) window.wallPopup(data);
       } else if (data.command === 'presentation') {
         if (window.presentationCommand) window.presentationCommand(data);
       } else if (data.command === 'screensaver-preview') {
@@ -177,6 +186,16 @@ function connectLiveUpdates() {
     } else if (topic === 'meals') {
       await fetchMeals();
       renderLayout();
+    } else if (topic === 'ha-state') {
+      // Home Assistant says something this screen shows has changed (src/ha-live.js): run the same refresh the timer does, now. Several signals close together become one.
+      if (typeof phqTrail === 'function' && (state.layout || []).some((w) => w && w.showWhen)) phqTrail('push', {});
+      if (!window._haLiveTimer) {
+        window._haLiveTimer = setTimeout(async () => {
+          window._haLiveTimer = null;
+          if (typeof _dragState !== 'undefined' && (_dragState || _resizeState)) return;   // never re-render mid-drag, same as the Live Edit poll
+          try { if (await fetchHaEntities()) renderLayout(); } catch {}
+        }, 120);
+      }
     } else if (topic === 'flightmap') {
       fetchFlightmap(true);
     } else if (topic === 'flight_watch') {

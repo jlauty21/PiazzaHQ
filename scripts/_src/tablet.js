@@ -36,12 +36,12 @@ module.exports = function registerTablet({ app, db, broadcastUpdate, getSetting,
   const STEP_ACTIONS = { light: ONOFF, switch: ONOFF, fan: ONOFF, input_boolean: ONOFF, media_player: [...ONOFF, 'select_source', 'volume_up', 'volume_down', 'media_play_pause'], remote: ['send_command'], vacuum: ['vacuum_start', 'vacuum_pause', 'vacuum_return', 'vacuum_locate'], lawn_mower: ['lawn_start', 'lawn_dock', 'lawn_pause'], valve: ['open_valve', 'close_valve'], siren: ONOFF, humidifier: [...ONOFF, 'set_humidity'], water_heater: [...ONOFF, 'set_water_temp'], number: ['set_number'], input_number: ['set_number'], tts: ['speak'], input_select: ['select_option'], select: ['select_option'], scene: ['trigger'], script: ['trigger'], automation: ['run_automation', 'turn_on', 'turn_off'],
     button: ['press_button'], input_button: ['press_button'], lock: ['lock', 'unlock'], cover: ['open_cover', 'close_cover', 'stop_cover'] };
   // The on-screen remote of a remote.* tile (the tile's options hold { preset, device, buttons }): which command each button sends. See the note in public/js/shared/tablet-model.js.
-  const REMOTE_KEYS = ['power', 'source', 'mute', 'vol_up', 'vol_down', 'ch_up', 'ch_down', 'up', 'down', 'left', 'right', 'ok', 'back', 'home', 'menu', 'info', 'play_pause', 'rewind', 'forward'];
+  const REMOTE_KEYS = ['power', 'source', 'mute', 'vol_up', 'vol_down', 'ch_up', 'ch_down', 'up', 'down', 'left', 'right', 'ok', 'back', 'home', 'menu', 'info', 'play_pause', 'rewind', 'forward', 'sleep'];
   const REMOTE_PRESETS = {
     roku: { power: 'power', mute: 'volume_mute', vol_up: 'volume_up', vol_down: 'volume_down', ch_up: 'channel_up', ch_down: 'channel_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'back', home: 'home', menu: 'info', info: 'info', play_pause: 'play', rewind: 'reverse', forward: 'forward' },
     samsung: { power: 'KEY_POWER', source: 'KEY_SOURCE', mute: 'KEY_MUTE', vol_up: 'KEY_VOLUP', vol_down: 'KEY_VOLDOWN', ch_up: 'KEY_CHUP', ch_down: 'KEY_CHDOWN', up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER', back: 'KEY_RETURN', home: 'KEY_HOME', menu: 'KEY_MENU', info: 'KEY_INFO', play_pause: 'KEY_PLAY', rewind: 'KEY_REWIND', forward: 'KEY_FF' },
     vizio: { power: 'power', source: 'input_next', mute: 'mute', vol_up: 'vol_up', vol_down: 'vol_down', ch_up: 'ch_up', ch_down: 'ch_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'ok', back: 'back', home: 'smartcast', menu: 'menu', info: 'info', play_pause: 'play', rewind: 'seek_back', forward: 'seek_fwd' },
-    appletv: { power: 'wakeup', vol_up: 'volume_up', vol_down: 'volume_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'menu', home: 'home', menu: 'top_menu', play_pause: 'play_pause', rewind: 'skip_backward', forward: 'skip_forward' },
+    appletv: { power: 'wakeup', vol_up: 'volume_up', vol_down: 'volume_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'menu', home: 'home', menu: 'top_menu', play_pause: 'play_pause', rewind: 'skip_backward', forward: 'skip_forward', sleep: 'suspend' },
     custom: {},
   };
   function cleanRemote(r) {
@@ -238,6 +238,10 @@ module.exports = function registerTablet({ app, db, broadcastUpdate, getSetting,
       const page = { id, name: str(p.name, MAX_NAME) || `Page ${i + 1}`, tiles };
       const have = new Set(tiles.map((t) => t.id)), order = [...new Set((Array.isArray(p.phone_order) ? p.phone_order : []).map((x) => str(x, 40)).filter((x) => have.has(x)))];
       if (order.length) page.phone_order = order;                    // the order a phone shows this page's tiles in, when it is not reading order
+      if (p.kind === 'recipes') {                                    // a page that shows one recipe on the whole screen instead of tiles (its tiles, if any, are kept for when it is switched back)
+        page.kind = 'recipes';
+        if (['last', 'pick'].includes(p.recipe_start)) page.recipe_start = p.recipe_start;       // absent: it opens with tonight's dinner
+      }
       return page;
     });
     const outTheme = { mode: oneOf(theme.mode, ['dark', 'light'], 'dark'), accent: HEX.test(String(theme.accent || '')) ? String(theme.accent).toLowerCase() : '#5aa2f0' };

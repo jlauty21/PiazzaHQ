@@ -201,9 +201,48 @@ function renderQRCodes() {
 }
 
 // ── Timer widget ─────────────────────────────────────────────────────────────
-// Controlled from the phone app (Start/Pause/Reset live in the widget's settings
-// panel there, since this wall display itself has no touch input) — this just
-// displays whatever state was last pushed. Ticks every second via tickClock()
+// Started, paused, reset and set either from the phone app (the widget's settings panel) or by tapping the buttons on the widget itself (POST /api/timers/<id>, src/timer-api.js);
+// the countdown shows whatever state was last pushed, and a sound plays when it reaches zero (timerSound, on unless switched off). Ticks every second via tickClock()
+// The alarm: three short beeps every 2.5 seconds for up to a minute, or until Stop is tapped or the timer is reset. It rings once per run, and only when the end was just now
+// (a screen that loads after a timer ran out does not ring). Sound needs the page to be allowed to play: the Pi's kiosk is started with that allowed, and any tap on a timer button also unlocks it.
+const phqTimerSound = (function () {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, rungFor = '', iv = null, stopAt = 0;
+  function ensure() { if (!AC) return null; try { if (!ctx) ctx = new AC(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch { return null; } return ctx; }
+  function beeps() {
+    const c = ensure(); if (!c) return;
+    const t = c.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = c.createOscillator(), g = c.createGain(), at = t + i * 0.3;
+      o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+      o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + 0.25);
+    }
+  }
+  function stop() { if (iv) { clearInterval(iv); iv = null; } }
+  function start(key) {
+    if (rungFor === key) return false;
+    rungFor = key; stop(); beeps(); stopAt = Date.now() + 60000;
+    iv = setInterval(() => { if (Date.now() > stopAt) stop(); else beeps(); }, 2500);
+    return true;
+  }
+  return { unlock: ensure, start, stop, ringing: () => !!iv };
+})();
+document.addEventListener('click', async (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('.w-timer [data-tm]') : null;
+  if (!b || (typeof editModeActive !== 'undefined' && editModeActive)) return;
+  const host = b.closest('[data-widget-id]');
+  if (!host) return;
+  e.stopPropagation();
+  phqTimerSound.unlock();
+  const action = b.dataset.tm, delta = Number(b.dataset.d) || 0, id = host.dataset.widgetId;
+  if (action === 'reset') phqTimerSound.stop();
+  try {
+    const r = await fetch('/api/timers/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, delta }) });
+    const j = await r.json();
+    if (j && j.ok && j.timer) { const w = (state.layout || []).find((x) => String(x.id) === String(id)); if (w) { Object.assign(w, j.timer); renderLayout(); } }
+  } catch { /* the next layout push brings the real state */ }
+}, true);
 // rather than a full re-render, same pattern as the Clock widget.
 function timerRemainingSec(w) {
   if (w.timerEndsAt) {
@@ -227,10 +266,19 @@ function renderTimer(widget) {
   if (isDone) statusLabel = '⏰ Time\'s Up!';
   else if (isRunning) statusLabel = 'Running';
   else if (isPaused) statusLabel = 'Paused ⏸';
+  const btn = (a, label, d) => `<button type="button" class="timer-btn" data-tm="${a}"${d ? ' data-d="' + d + '"' : ''}>${label}</button>`;
+  let ctl = '';
+  if (w.timerButtons !== false) {
+    if (isDone) ctl = btn('reset', '■ Stop');
+    else if (isRunning) ctl = btn('adjust', '+1 min', 1) + btn('pause', '⏸ Pause') + btn('reset', '■');
+    else if (isPaused) ctl = btn('start', '▶ Resume') + btn('reset', '■');
+    else ctl = '<div class="timer-adj">' + btn('adjust', '−5', -5) + btn('adjust', '−1', -1) + btn('adjust', '+1', 1) + btn('adjust', '+5', 5) + '</div>' + btn('start', '▶ Start');
+  }
   return `<div class="w-timer${isDone ? ' timer-done' : ''}" style="--timer-font:calc(${fontPx}px * var(--ui-scale,1))">
     ${w.timerTitle ? `<div class="timer-title">${escapeHtmlD(w.timerTitle)}</div>` : ''}
     <div class="timer-display" data-ends-at="${w.timerEndsAt || ''}" data-fallback="${remaining}">${fmtMMSS(remaining)}</div>
     <div class="timer-status">${statusLabel}</div>
+    ${ctl ? `<div class="timer-ctl">${ctl}</div>` : ''}
   </div>`;
 }
 

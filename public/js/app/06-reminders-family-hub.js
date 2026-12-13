@@ -1097,6 +1097,7 @@ async function drawWidgetSettingsPanel() {
 
   drawWidgetSettingsPanel_Wire_panelInnerHTML({ panel, w, def, colorHtml, fontHtml, _st });
   if (typeof wireRotationSection === 'function') wireRotationSection(w);
+  if (typeof wireConditionSection === 'function') wireConditionSection(w);
 
   $('widget-lock-toggle').addEventListener('change', (e) => {
     w.locked = e.target.checked;

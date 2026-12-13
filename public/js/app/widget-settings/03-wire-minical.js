@@ -27,7 +27,7 @@ function drawWidgetSettingsPanel_Wire_minical(_c) {
       });
     }
     $('cal-multiday-style-select').addEventListener('change', (e) => {
-      w.calMultiDayStyle = e.target.value; // 'bar' | 'dot' | 'line' | 'stripe'
+      w.calMultiDayStyle = e.target.value; // 'bar' | 'dot' | 'start' | 'line' | 'stripe'
     });
     if ($('cal-fullday-style-select')) {
       $('cal-fullday-style-select').addEventListener('change', (e) => {
@@ -286,6 +286,8 @@ function drawWidgetSettingsPanel_Wire_timer(_c) {
   const { w } = _c;
     if ($('tm-title')) $('tm-title').addEventListener('input', (e) => { w.timerTitle = e.target.value; });
     if ($('tm-minutes')) $('tm-minutes').addEventListener('input', (e) => { w.timerMinutes = parseInt(e.target.value) || 5; });
+    if ($('tm-buttons')) $('tm-buttons').addEventListener('change', (e) => { if (e.target.checked) delete w.timerButtons; else w.timerButtons = false; autoSaveLayout(); });
+    if ($('tm-sound')) $('tm-sound').addEventListener('change', (e) => { if (e.target.checked) delete w.timerSound; else w.timerSound = false; autoSaveLayout(); });
     if ($('tm-font-range')) $('tm-font-range').addEventListener('input', (e) => {
       w.timerFontPx = parseInt(e.target.value);
       $('tm-font-val').textContent = w.timerFontPx + 'px';
@@ -318,6 +320,45 @@ function drawWidgetSettingsPanel_Wire_timer(_c) {
       autoSaveLayout();
       drawWidgetSettingsPanel();
     });
+}
+
+// A copy of a Layout Switcher for another display. Its buttons are the original's, except that it no longer offers the display it sits on (a button to where you already are is
+// pointless) and it DOES offer the display the original was on, so a switch is never a one-way street (Markus, Dec 2026: "the copy should lead back").
+function switcherCopyFor(w, targetSlug, fromSlug) {
+  const copy = JSON.parse(JSON.stringify(w));                 // a real deep copy: editing the copy's buttons or schedule must never change the original
+  copy.id = 'w_' + Math.random().toString(36).slice(2, 10);
+  const raw = Array.isArray(copy.switcherTargets) ? copy.switcherTargets : (Array.isArray(copy.switcherPresetIds) ? copy.switcherPresetIds : []);
+  const targets = raw.map((t) => {
+    if (typeof t === 'number' || (typeof t === 'string' && /^\d+$/.test(t))) return { type: 'saved', id: Number(t) };
+    if (t && t.type === 'saved' && Number.isInteger(Number(t.id))) return { type: 'saved', id: Number(t.id) };
+    if (t && t.type === 'display' && typeof t.id === 'string' && t.id) return { type: 'display', id: t.id };
+    return null;
+  }).filter(Boolean).filter((t) => !(t.type === 'display' && t.id === targetSlug));
+  if (fromSlug && fromSlug !== targetSlug && !targets.some((t) => t.type === 'display' && t.id === fromSlug)) targets.push({ type: 'display', id: fromSlug });
+  copy.switcherTargets = targets;
+  delete copy.switcherPresetIds;
+  return copy;
+}
+// Puts such a copy on each of the displays this switcher leads to (both orientations), unless that display already has a Layout Switcher there.
+// io = { fetchLayout(slug, orientation) -> { widgets }, saveLayout(slug, orientation, widgets) }. Returns { added: [slug], skipped: [slug] }.
+async function copySwitcherToDestinations(w, fromSlug, io) {
+  const raw = Array.isArray(w.switcherTargets) ? w.switcherTargets : [];
+  const slugs = [...new Set(raw.filter((t) => t && t.type === 'display' && t.id && t.id !== fromSlug).map((t) => t.id))];
+  const out = { added: [], skipped: [] };
+  for (const slug of slugs) {
+    let did = false, had = false;
+    for (const orientation of ['landscape', 'portrait']) {
+      const existing = await io.fetchLayout(slug, orientation);
+      const widgets = Array.isArray(existing && existing.widgets) ? existing.widgets : [];
+      if (widgets.some((x) => x && x.type === 'layoutswitcher')) { had = true; continue; }
+      widgets.push(switcherCopyFor(w, slug, fromSlug));
+      await io.saveLayout(slug, orientation, widgets);
+      did = true;
+    }
+    (did ? out.added : out.skipped).push(slug);
+    void had;
+  }
+  return out;
 }
 
 function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
@@ -678,6 +719,23 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
         renderScheduleRules();
       });
     })();
+    if ($('ls-copy-all-btn')) $('ls-copy-all-btn').addEventListener('click', async () => {
+      const names = new Map(); try { (await getDisplaysList()).forEach((d) => names.set(d.slug, d.name)); } catch {}
+      const raw = Array.isArray(w.switcherTargets) ? w.switcherTargets : [];
+      const dests = [...new Set(raw.filter((t) => t && t.type === 'display' && t.id && t.id !== currentDisplaySlug).map((t) => t.id))];
+      if (!dests.length) { showToast('Choose a live display for a button first.'); return; }
+      const label = (s) => names.get(s) || s;
+      const destNames = dests.map(label).join(', ');
+      if (!confirm(`Add a matching switcher, with a button back here, to: ${destNames}? A layout that already has a switcher is left alone.`)) return;
+      try {
+        const r = await copySwitcherToDestinations(w, currentDisplaySlug, {
+          fetchLayout: (slug, o) => apiFetch('/api/layouts/' + o + '?display=' + encodeURIComponent(slug)),
+          saveLayout: (slug, o, widgets) => apiFetch('/api/layouts/' + o + '?display=' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ widgets }) }),
+        });
+        const addedNames = r.added.map(label).join(', '), skippedNames = r.skipped.map(label).join(', ');
+        showToast(!r.added.length ? (r.skipped.length ? `Nothing added (already had one: ${skippedNames})` : 'Nothing added') : r.skipped.length ? `Added to ${addedNames} ✓ (already had one: ${skippedNames})` : `Added to ${addedNames} ✓`, 5000);
+      } catch { showToast('❌ Could not copy — try again.'); }
+    });
     if ($('ls-copy-btn')) $('ls-copy-btn').addEventListener('click', async () => {
       const target = $('ls-copy-target').value;
       if (!target) { showToast('No other layout to copy to yet.'); return; }
@@ -704,8 +762,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
           // are plain, fully JSON-serializable data, nothing that would
           // break this (no functions, no circular references, no Date
           // objects or similar).
-          const copy = JSON.parse(JSON.stringify(w));
-          copy.id = 'w_' + Math.random().toString(36).slice(2, 10);
+          const copy = switcherCopyFor(w, target, currentDisplaySlug);   // the same buttons, minus the target itself, plus one back to this display
           widgets.push(copy);
           await apiFetch(`/api/layouts/${orientation}?display=${encodeURIComponent(target)}`, {
             method: 'PUT', body: JSON.stringify({ widgets }),

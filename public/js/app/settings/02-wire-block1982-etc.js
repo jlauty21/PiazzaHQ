@@ -302,6 +302,54 @@ function renderSettings_wireBetaChecklist(_c) {
   })();
 }
 
+// Appointment alerts: both choices save the moment they change (the wall reads them with its other settings). "Play" lets the phone play the chosen sound, so it can be judged.
+function renderSettings_wireAppointmentAlerts() {
+  const min = $('appt-alert-min'), snd = $('appt-alert-sound'), test = $('appt-alert-test');
+  if (!min || !snd) return;
+  const save = async (body, msg) => {
+    try { const r = await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify(body) }); if (r && r.error) { showToast(r.error); return; } showToast(msg); } catch { showToast('❌ Could not save — try again.'); }
+  };
+  min.addEventListener('change', () => save({ appt_alert_min: min.value }, min.value === '' ? 'Appointment alerts off' : 'Appointment alerts on'));
+  snd.addEventListener('change', () => save({ appt_alert_sound: snd.value }, 'Alert sound saved'));
+  if (test) test.addEventListener('click', () => {
+    const kind = snd.value;
+    if (kind === 'none') { showToast('No sound chosen'); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = new AC(), t = c.currentTime;
+    const tone = (f, at, len, vol) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + len + 0.05); };
+    if (kind === 'bell') { [1, 2.76, 5.4].forEach((m, i) => tone(520 * m, t, 2.2 / (1 + i), 0.3 / (1 + i))); tone(520, t + 1.1, 1.8, 0.2); }
+    else if (kind === 'beep') { for (let i = 0; i < 3; i++) tone(880, t + i * 0.3, 0.22, 0.35); }
+    else { tone(660, t, 0.7, 0.3); tone(880, t + 0.35, 0.9, 0.3); tone(1320, t + 0.7, 1.1, 0.2); }
+    setTimeout(() => { try { c.close(); } catch {} }, 3500);
+  });
+}
+
+// "Download support log": the same record that needed the Raspberry Pi's command prompt (journalctl), as a text file from the app (src/support-log.js).
+function renderSettings_wireSupportLog() {
+  const btn = $('diag-log-btn');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const status = $('diag-log-status');
+    btn.disabled = true;
+    status.textContent = 'Preparing the log…';
+    try {
+      const resp = await fetch('/api/diagnostics/log');
+      if (!resp.ok) { status.textContent = '❌ The log could not be created.'; btn.disabled = false; return; }
+      const blob = await resp.blob();
+      const cd = resp.headers.get('Content-Disposition') || '';
+      const match = cd.match(/filename="?([^"]+)"?/);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = match ? match[1] : 'piazzahq-support-log.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      status.textContent = 'Log downloaded ✓';
+      setTimeout(() => { if (status.textContent === 'Log downloaded ✓') status.textContent = ''; }, 4000);
+    } catch { status.textContent = '❌ The log could not be created. Check your connection and try again.'; }
+    btn.disabled = false;
+  });
+}
+
 function renderSettings_wireBackup() {
   (function wireBackup() {
     const btn = $('backup-download-btn');

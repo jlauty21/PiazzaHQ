@@ -26,9 +26,8 @@ module.exports = function registerEventsApi({ app, demoCleanText, db, broadcastU
     return events;
   }
 
-  app.get('/api/events', (req, res) => {
-    const { from, to } = req.query;
-
+  // The combined list, as a function so the automation agenda (src/automation-api.js) reads exactly what the wall and the app read, hidden events included.
+  function listEvents(from, to) {
     // Local events — an event "overlaps" the [from, to] window if its span
     // (date .. end_date-or-date) intersects that window at all.
     let query = `SELECT *, 'local' as source FROM events`;
@@ -87,9 +86,13 @@ module.exports = function registerEventsApi({ app, demoCleanText, db, broadcastU
         if (occHidden.has(`${k}|${e.date}`)) return false;
         return true;
       });
-      return res.json(visible);
+      return visible;
     }
-    res.json(all);
+    return all;
+  }
+  app.get('/api/events', (req, res) => {
+    const { from, to } = req.query;
+    res.json(listEvents(from, to));
   });
 
   // each annotated with its hidden state and a stable key, so the Events tab can
@@ -212,5 +215,5 @@ module.exports = function registerEventsApi({ app, demoCleanText, db, broadcastU
     res.json({ ok: true });
     if (existing) { deleteEventFromCalDAV(existing); deleteEventFromGoogle(existing); } // fire-and-forget; each no-ops if this event was never pushed there
   });
-  return { coerceOwnerProfileId };
+  return { coerceOwnerProfileId, listEvents };
 };

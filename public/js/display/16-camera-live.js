@@ -69,12 +69,37 @@ function camHaStart(id) {
   e.stop = h.stop; e.video = h.video;
   h.ok.then((good) => { if (CAMLIVE[id] !== e) return; if (good) { e.state = 'on'; e.fails = 0; camHaWire(); camApplySound(); } else fail(); });
 }
+// A camera widget that Show only when keeps hidden can hold its stream connected or not (camStream on the widget):
+//   'ready'  stays connected all the time: appears at once, but the camera streams around the clock
+//   'event'  connects only when the widget shows: nothing streams while it is hidden, the video takes several seconds to start
+//   'hold'   (default) connects when the widget shows and stays connected for camHoldMin minutes (default 5) after it hides: a visitor's second event is instant
+//   'hours'  stays connected between camFrom and camTo (HH:MM), and works like 'event' outside them
+// Time-of-day is the viewer's own clock. A widget that is on show always streams.
+function camHiddenStaysReady(el) {
+  const w = (state.layout || []).find((x) => x && String(x.id) === String(el && el.dataset.widgetId));
+  if (!w) return false;
+  const mode = w.camStream || 'hold';
+  if (mode === 'ready') return true;
+  if (mode === 'hours') {
+    const m = (t) => { const x = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return x ? Math.min(1439, (+x[1]) * 60 + (+x[2])) : null; };
+    const a = m(w.camFrom), b = m(w.camTo), d = new Date(), cur = d.getHours() * 60 + d.getMinutes();
+    if (a !== null && b !== null && a !== b && (a < b ? (cur >= a && cur < b) : (cur >= a || cur < b))) return true;
+    return false;
+  }
+  if (mode === 'hold') {
+    const mins = Math.max(0, Math.min(60, parseFloat(w.camHoldMin) || 5));
+    const last = (typeof condMetAt !== 'undefined' && condMetAt[w.id]) || 0;
+    return last > 0 && Date.now() - last < mins * 60000;
+  }
+  return false;
+}
 // Start, keep in place and stop the streams to match the widgets that are on show now. Runs after every draw of the layout and every few seconds.
 function camHaWire() {
   const want = new Set();
   document.querySelectorAll('.w-camera .cam-ha[data-ha-cam]').forEach((box) => {
     const id = box.dataset.haCam;
     if (box.closest('.widget.rot-off') || id === camOverlayId) return;           // in a rotation but not on show, or the big view has it
+    if (box.closest('.widget.cond-off') && !camHiddenStaysReady(box.closest('.widget'))) return;   // hidden by Show only when, and this widget's stream setting says not to keep it connected
     want.add(id);
     let e = CAMLIVE[id];
     if (!e || (e.state === 'failed' && Date.now() >= e.retryAt)) { camHaStart(id); e = CAMLIVE[id]; }

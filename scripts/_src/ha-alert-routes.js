@@ -2,7 +2,7 @@
 // Home Assistant alert rules (routes): list and save the rules, the active alerts, and dismissing one.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/ha-alert-lifecycle.test.js and test/api/alert-switches.test.js.
-module.exports = function registerHaAlertRoutes({ crypto, app, fetchJSON, isSlave, hostBaseURL, setSetting, getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts, clearNotification }) {
+module.exports = function registerHaAlertRoutes({ crypto, app, fetchJSON, isSlave, hostBaseURL, setSetting, getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts, clearNotification, releaseLayout }) {
   app.get('/api/ha-alerts', (req, res) => {
     res.json({ alerts: getHaAlerts() });
   });
@@ -21,6 +21,9 @@ module.exports = function registerHaAlertRoutes({ crypto, app, fetchJSON, isSlav
       enabled: a.enabled !== false,
       screen: a.screen !== false,  // per-rule: show the banner on the display
       phone: a.phone !== false,    // per-rule: also relay to phones
+      popupCamera: String(a.popupCamera || '').slice(0, 120),                                    // per-rule: pop this camera (id or name) up on the wall when it fires
+      popupSeconds: Math.max(5, Math.min(600, Math.round(Number(a.popupSeconds)) || 30)),        //   ...for this long
+      showLayout: String(a.showLayout || '').replace(/[^\w-]/g, '').slice(0, 80),                // per-rule: put this device's screens on this display while the condition holds
     })).filter(a => a.entityId);
     setSetting('ha_alerts_json', JSON.stringify(clean));
     // Drop runtime/active for anything no longer present so a re-added rule
@@ -32,6 +35,7 @@ module.exports = function registerHaAlertRoutes({ crypto, app, fetchJSON, isSlav
     // deleted alert's banner sticks until a server restart.
     for (const id of [..._haAlertRuntime.keys()]) if (!ids.has(id)) {
       _haAlertRuntime.delete(id); _haActiveAlerts.delete(id); clearNotification(`ha-alert:${id}`);
+      if (releaseLayout) { try { releaseLayout('rule:' + id); } catch { /* the wall is not reachable */ } }   // a deleted rule must not keep the wall on its display
     }
     if (!isSlave()) setTimeout(checkHaAlerts, 500);
     res.json({ ok: true, alerts: clean });

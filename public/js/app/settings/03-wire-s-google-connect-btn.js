@@ -246,6 +246,7 @@ function renderSettings_Wire_sHaalertAddBtn() {
       $('s-haalert-op').value = (a && a.op) || 'eq';
       $('s-haalert-dwell').value = (a && a.dwellMin) || 0;
       $('s-haalert-msg').value = (a && a.message) || '';
+      fillAlertChoices(a);
       rebuildValueField();
       if (a && a.value != null && a.value !== '') {
         const vf = $('s-haalert-value');
@@ -262,6 +263,22 @@ function renderSettings_Wire_sHaalertAddBtn() {
         }
       }
     };
+    // The camera and display lists for "when it happens, also": looked up when the form opens, so a camera added a minute ago is there.
+    function fillAlertChoices(a) {
+      const cams = window.__haAlertCams || [], disps = window.__haAlertDisplays || [];
+      const camSel = $('s-haalert-cam'), layoutSel = $('s-haalert-layout');
+      if (camSel) {
+        camSel.innerHTML = "<option value=\"\">Don't show a camera</option>" + cams.map(c => '<option value="' + escapeHtml(c.name) + '">' + escapeHtml('Show camera: ' + c.name) + '</option>').join('');
+        const want = (a && a.popupCamera) || '';
+        if (want && !cams.some(c => c.name === want)) camSel.insertAdjacentHTML('beforeend', '<option value="' + escapeHtml(want) + '">' + escapeHtml('Show camera: ' + want) + '</option>');
+        camSel.value = want;
+      }
+      if ($('s-haalert-camsec')) $('s-haalert-camsec').value = (a && a.popupSeconds) || 30;
+      if (layoutSel) {
+        layoutSel.innerHTML = '<option value="">Keep the screen as it is</option>' + disps.map(d => '<option value="' + escapeHtml(d.slug) + '">' + escapeHtml('Switch the screen to ' + d.name + ' while it holds') + '</option>').join('');
+        layoutSel.value = (a && a.showLayout) || '';
+      }
+    }
     const openAlertForm = async (editId) => {
       _haAlertEditingId = editId || null;
       $('s-haalert-form').style.display = 'block';
@@ -270,6 +287,8 @@ function renderSettings_Wire_sHaalertAddBtn() {
       statusEl.textContent = '';
       // Prefetch so curStateOf / the name lookup have data even before the
       // search sheet is opened; the sheet itself also loads/caches entities.
+      try { const cams = await apiFetch('/api/cameras'); window.__haAlertCams = Array.isArray(cams) ? cams : []; } catch { window.__haAlertCams = []; }
+      try { const ds = await apiFetch('/api/displays'); window.__haAlertDisplays = Array.isArray(ds) ? ds : []; } catch { window.__haAlertDisplays = []; }
       try {
         const ents = await apiFetch('/api/ha/entities');
         window.__haAlertEntities = Array.isArray(ents) ? ents : [];
@@ -304,6 +323,9 @@ function renderSettings_Wire_sHaalertAddBtn() {
         value,
         dwellMin: Math.max(0, Math.min(1440, parseInt($('s-haalert-dwell').value, 10) || 0)),
         message: ($('s-haalert-msg').value || '').trim(),
+        popupCamera: ($('s-haalert-cam') && $('s-haalert-cam').value) || '',
+        popupSeconds: Math.max(5, Math.min(600, parseInt($('s-haalert-camsec') && $('s-haalert-camsec').value, 10) || 30)),
+        showLayout: ($('s-haalert-layout') && $('s-haalert-layout').value) || '',
       };
       window.__haAlerts = window.__haAlerts || [];
       if (_haAlertEditingId) {

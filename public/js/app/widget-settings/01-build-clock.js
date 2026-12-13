@@ -497,6 +497,19 @@ async function drawWidgetSettingsPanel_Build_camera(_c) {
         <input type="checkbox" id="cam-speaker" ${w.camSpeaker ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)">
       </div>
       <p style="font-size:11.5px;color:var(--muted);margin:4px 0 0">The button turns this camera's sound on and off for every screen. You can also do that from the Camera Sound card on the Favorites tab.</p>
+      ${w.showWhen && w.showWhen.entityId ? `
+      <div class="settings-row" id="cam-stream-row">
+        <label>While it is hidden</label>
+        <select class="form-input" id="cam-stream">
+          <option value="hold" ${(w.camStream || 'hold') === 'hold' ? 'selected' : ''}>Connect on an event, stay connected a few minutes</option>
+          <option value="event" ${w.camStream === 'event' ? 'selected' : ''}>Connect only on an event (uses the least)</option>
+          <option value="ready" ${w.camStream === 'ready' ? 'selected' : ''}>Stay connected all the time (appears at once)</option>
+          <option value="hours" ${w.camStream === 'hours' ? 'selected' : ''}>Stay connected only during set hours</option>
+        </select>
+        ${(w.camStream || 'hold') === 'hold' ? `<div class="rot-line" style="margin-top:8px"><span style="flex:1">Minutes to stay connected</span><input class="form-input" id="cam-hold-min" type="number" min="0" max="60" value="${w.camHoldMin != null ? w.camHoldMin : 5}" style="flex:0 0 80px"></div>` : ''}
+        ${w.camStream === 'hours' ? `<div class="rot-line" style="margin-top:8px"><input class="form-input" id="cam-from" type="time" value="${escapeHtml(w.camFrom || '')}"><span>to</span><input class="form-input" id="cam-to" type="time" value="${escapeHtml(w.camTo || '')}"></div>` : ''}
+        <p style="font-size:11.5px;color:var(--muted);margin:6px 0 0">A camera that is connected shows the moment the widget appears, but it streams the whole time, which uses the Pi's processor and your network and can drain a battery doorbell. Connecting only on an event uses nothing while it is quiet, and the video takes several seconds to start.</p>
+      </div>` : ''}
       <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0">Live H.264/H.265 needs some CPU — a Pi 4 or 5 handles one or two streams; on an older Pi, run the server on Docker or Windows.</p>
     `;
 }
@@ -821,6 +834,7 @@ async function drawWidgetSettingsPanel_Build_minical(_c) {
         <select class="form-input" id="cal-multiday-style-select">
           <option value="bar"    ${(w.calMultiDayStyle||'bar')==='bar'?'selected':''}>Bar — spans across the days</option>
           <option value="dot"    ${w.calMultiDayStyle==='dot'?'selected':''}>Dot — listed like a regular event, each day</option>
+          <option value="start"  ${w.calMultiDayStyle==='start'?'selected':''}>Start day only — listed once, on the day it starts</option>
           <option value="line"   ${w.calMultiDayStyle==='line'?'selected':''}>Line — thin underline, name once</option>
           <option value="stripe" ${w.calMultiDayStyle==='stripe'?'selected':''}>Stripe — colored edge on the cell</option>
         </select>

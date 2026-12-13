@@ -137,6 +137,7 @@ function teDraw() {
   if (!page.tiles.some((t) => t.id === TE.sel)) TE.sel = '';
   const seen = TE.tablet.last_seen ? (TE.tablet.online ? 'Connected now' : 'Last seen ' + new Date(TE.tablet.last_seen).toLocaleString()) : 'Has not connected yet';
   const th = L.theme, sel = (v, cur) => (v === cur ? 'selected' : '');
+  const rec = page.kind === 'recipes', hide = rec ? 'display:none;' : '';       // a recipe page has no tiles to arrange: their tools are put away (the tiles are kept for when it is switched back)
   const top = `
     <div class="settings-card" style="padding:12px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -159,15 +160,18 @@ function teDraw() {
         <button class="icon-btn" id="te-page-add" title="Add a page">＋</button>
       </div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="te-page-rename" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Rename page</button><button class="btn" id="te-page-copy" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Copy page to…</button><button class="btn" id="te-tidy" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Tidy up</button>${L.pages.length > 1 ? '<button class="btn" id="te-page-del" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border);color:#c0392b">Remove page</button>' : ''}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:10px">Drag a tile to move it. Drag its corner to resize it.</div>
-      <div id="te-grid" aria-label="Tiles on this page" style="position:relative;margin-top:6px;width:100%;aspect-ratio:${(L.grid.cols * 1.25).toFixed(2)} / ${L.grid.rows};background-color:var(--bg);background-image:linear-gradient(to right,var(--border) 1px,transparent 1px),linear-gradient(to bottom,var(--border) 1px,transparent 1px);background-size:${(100 / L.grid.cols).toFixed(4)}% ${(100 / L.grid.rows).toFixed(4)}%;border:1px solid var(--border);border-radius:10px;touch-action:none;user-select:none">
+      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><label style="margin:0">This page shows<small style="display:block;font-size:11px;color:var(--muted)">Tiles, or one recipe on the whole screen to cook from.</small></label>
+        <select class="form-input" id="te-pkind" style="width:auto">${TM_PAGE_KINDS.map(([v, l]) => `<option value="${v}" ${sel(v, page.kind || 'tiles')}>${escapeHtml(l)}</option>`).join('')}</select></div>
+      ${rec ? `<div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">It opens with<small style="display:block;font-size:11px;color:var(--muted)">The screen stays on while a recipe is open. Pick another recipe with Recipes at the top of the page.</small></label>
+        <select class="form-input" id="te-pstart" style="width:auto">${TM_RECIPE_STARTS.map(([v, l]) => `<option value="${v}" ${sel(v, page.recipe_start || 'tonight')}>${escapeHtml(l)}</option>`).join('')}</select></div>` : '<div style="font-size:11px;color:var(--muted);margin-top:10px">Drag a tile to move it. Drag its corner to resize it.</div>'}
+      <div id="te-grid" aria-label="Tiles on this page" style="${hide}position:relative;margin-top:6px;width:100%;aspect-ratio:${(L.grid.cols * 1.25).toFixed(2)} / ${L.grid.rows};background-color:var(--bg);background-image:linear-gradient(to right,var(--border) 1px,transparent 1px),linear-gradient(to bottom,var(--border) 1px,transparent 1px);background-size:${(100 / L.grid.cols).toFixed(4)}% ${(100 / L.grid.rows).toFixed(4)}%;border:1px solid var(--border);border-radius:10px;touch-action:none;user-select:none">
         ${page.tiles.map((t) => teGridTile(t, L)).join('')}
       </div>
-      <button class="btn btn-primary" id="te-tile-add" style="margin-top:12px">Add a tile</button>
+      <button class="btn btn-primary" id="te-tile-add" style="${hide}margin-top:12px">Add a tile</button>
     </div>`;
   const more = `
-    ${tePhoneCard(page, L)}
-    <div class="settings-card" style="padding:12px;margin-top:10px">
+    <div style="${hide}">${tePhoneCard(page, L)}</div>
+    <div class="settings-card" style="${hide}padding:12px;margin-top:10px">
       <div style="font-weight:600;font-size:13px;margin-bottom:8px">Tiles on this page</div>
       <div id="te-tiles" style="display:flex;flex-direction:column;gap:8px">${page.tiles.map((t, i) => teTileRow(t, i, page.tiles.length)).join('') || '<p style="font-size:12px;color:var(--muted);margin:0">No tiles on this page yet.</p>'}</div>
     </div>
@@ -347,6 +351,8 @@ function teWire() {
     L.pages.push({ id: 'p' + Date.now().toString(36), name, tiles: [] }); TE.page = L.pages.length - 1; await change();
   });
   $('te-page-rename').addEventListener('click', async () => { const name = (prompt('Page name', page.name) || '').trim(); if (!name) return; page.name = name; await change(); });
+  $('te-pkind').addEventListener('change', async (e) => { if (e.target.value === 'recipes') page.kind = 'recipes'; else { delete page.kind; delete page.recipe_start; } TE.sel = ''; await change(); });
+  const pst = $('te-pstart'); if (pst) pst.addEventListener('change', async (e) => { if (e.target.value === 'tonight') delete page.recipe_start; else page.recipe_start = e.target.value; await change(); });
   $('te-page-copy').addEventListener('click', () => teCopyTo({ page: JSON.parse(JSON.stringify(page)) }));
   $('te-tidy').addEventListener('click', async () => { tePack(page, L.grid.cols, L.grid.rows); await change(); });
   const del = $('te-page-del');

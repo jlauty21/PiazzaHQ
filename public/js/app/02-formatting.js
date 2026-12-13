@@ -354,7 +354,9 @@ function closeModal() { $('modal-overlay').classList.remove('open'); }
     // attempt actually looks like, and is enough to stop misfiring on a
     // gesture that's mostly sideways.
     if (Math.abs(dy) <= Math.abs(dx)) return;
-    if (scroller && scroller.scrollTop <= 0) e.preventDefault();
+    // (<= 1, not <= 0: a long drag up from the bottom of a tab arrives at the top mid-gesture, and the last pixel of that
+    // arrival can read as 1 on a phone, which is exactly the moment the browser decides to start a pull)
+    if (scroller && scroller.scrollTop <= 1 && e.cancelable) e.preventDefault();
   }, { passive: false });
 })();
 
@@ -563,8 +565,16 @@ function pullRefreshEnabled() {
     // from this listener's vertical dy, so they don't actually conflict —
     // excluding them here just meant pull-to-refresh silently never worked
     // almost anywhere on Devices, a real regression from being too cautious.
-    if (e.target.closest('.editor-widget, .ft-selected, .resize-handle')) {
+    // The Layout preview itself (.canvas-wrap) is touch-action:none, so a finger on it never scrolls the page: any downward drag there
+    // is someone moving a widget or just feeling around for scroll, never a pull, and must not reload the app.
+    if (e.target.closest('.editor-widget, .ft-selected, .resize-handle, .canvas-wrap')) {
       startY = null; pulling = false; return;
+    }
+    // A touch that starts inside an inner list that is itself scrolled down (the Editing Layout dropdown, a picker, a long panel) is that list
+    // scrolling back up, never a pull on the page: the page behind it is still at the top, which is all the check below can see.
+    for (let el = e.target; el && el !== scrollEl; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight && el.scrollTop > 0) { startY = null; pulling = false; return; }
     }
     if (scrollEl.scrollTop <= 0) {
       startY = e.touches[0].clientY;

@@ -247,6 +247,12 @@ function renderSmartHomeDashboardAdvancedSettings(w) {
       <input type="text" id="was-ha-search" placeholder="Search entities…">
     </div>
     ${areaOpts ? `<div class="was-row"><label>Filter by Area ${infoBtn("Title is set in the basic settings panel — its font-size slider there also controls tile size across every view (icons, toggles, and text all scale together from that one setting).")}</label><select id="was-ha-area">${areaOpts}</select></div>` : ''}
+    <div class="was-row"><label>Type</label><select id="was-ha-type">
+      <option value="">All types</option><option value="scene">Scenes</option><option value="script">Scripts</option><option value="person,device_tracker">People</option>
+      <option value="vacuum,lawn_mower">Vacuums &amp; mowers</option><option value="weather">Weather</option><option value="light">Lights</option><option value="switch,input_boolean">Switches</option>
+      <option value="lock">Locks</option><option value="cover">Covers &amp; blinds</option><option value="climate">Thermostats</option><option value="media_player">Media players</option>
+      <option value="sensor,binary_sensor">Sensors</option></select></div>
+    <div class="was-row" style="display:flex;gap:8px"><button type="button" class="was-mini-btn" id="was-ha-add-shown" style="flex:1">Add all shown</button><button type="button" class="was-mini-btn" id="was-ha-remove-shown" style="flex:1">Remove all shown</button></div>
     <div class="was-box" id="was-ha-list" style="max-height:260px;overflow-y:auto;padding:4px"></div>
   `;
 }
@@ -319,9 +325,11 @@ function wireSmartHomeDashboardAdvancedSettings(w) {
     const areaId = (cachedHaAreasD.entityAreas || {})[entId];
     return !!areaId && w.haAreaIds.includes(areaId);
   };
+  const typeEl = document.getElementById('was-ha-type');
+  const shownTypes = () => (typeEl ? typeEl.value : '').split(',').filter(Boolean);
   const refreshList = () => {
     if (!listEl) return;
-    const list = filterHaEntitiesD(searchEl ? searchEl.value : '', areaFilterEl ? areaFilterEl.value : '');
+    const list = filterHaEntitiesD(searchEl ? searchEl.value : '', areaFilterEl ? areaFilterEl.value : '', shownTypes());
     listEl.innerHTML = haEntityRowsHtmlD(list, (id) => w.haEntityIds.some(entry => entry.id === id), isCoveredByArea);
     listEl.querySelectorAll('.was-ha-row').forEach(row => {
       row.addEventListener('click', () => {
@@ -338,6 +346,18 @@ function wireSmartHomeDashboardAdvancedSettings(w) {
   refreshList();
   if (searchEl) searchEl.addEventListener('input', refreshList);
   if (areaFilterEl) areaFilterEl.addEventListener('change', refreshList);
+  if (typeEl) typeEl.addEventListener('change', refreshList);
+  const shownNow = () => filterHaEntitiesD(searchEl ? searchEl.value : '', areaFilterEl ? areaFilterEl.value : '', shownTypes());
+  const addShown = document.getElementById('was-ha-add-shown'), removeShown = document.getElementById('was-ha-remove-shown');
+  if (addShown) addShown.addEventListener('click', () => {
+    shownNow().forEach(e => { if (!isCoveredByArea(e.entity_id) && !w.haEntityIds.some(en => en.id === e.entity_id)) w.haEntityIds.push({ id: e.entity_id, room: '' }); });
+    rerenderSingleWidget(w.id); scheduleLayoutSave(); openWidgetAdvancedPanel(w.id);
+  });
+  if (removeShown) removeShown.addEventListener('click', () => {
+    const shown = new Set(shownNow().map(e => e.entity_id));
+    w.haEntityIds = w.haEntityIds.filter(en => !shown.has(en.id));
+    rerenderSingleWidget(w.id); scheduleLayoutSave(); openWidgetAdvancedPanel(w.id);
+  });
   document.querySelectorAll('.was-ha-room-input').forEach(input => {
     input.addEventListener('input', (e) => {
       const idx = parseInt(e.target.dataset.index, 10);
@@ -782,6 +802,7 @@ function renderCalendarAdvancedSettings(w) {
       <select id="cal-multiday-style-select">
         <option value="bar"    ${(w.calMultiDayStyle||'bar')==='bar'?'selected':''}>Bar — spans across the days</option>
         <option value="dot"    ${w.calMultiDayStyle==='dot'?'selected':''}>Dot — listed like a regular event, each day</option>
+        <option value="start"  ${w.calMultiDayStyle==='start'?'selected':''}>Start day only — listed once, on the day it starts</option>
         <option value="line"   ${w.calMultiDayStyle==='line'?'selected':''}>Line — thin underline, name once</option>
         <option value="stripe" ${w.calMultiDayStyle==='stripe'?'selected':''}>Stripe — colored edge on the cell</option>
       </select>

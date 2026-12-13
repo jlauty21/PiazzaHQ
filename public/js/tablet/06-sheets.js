@@ -20,6 +20,8 @@ function tbPagesSheet() {
         <button type="button" class="tb-btn tb-small" data-f="pup" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>◀</button>
         <button type="button" class="tb-btn tb-small" data-f="pdown" aria-label="Move later" ${i === L.pages.length - 1 ? 'disabled' : ''}>▶</button>
         ${L.pages.length > 1 ? `<button type="button" class="tb-btn tb-small danger" data-f="pdel">${confirmId === p.id ? 'Remove it?' : 'Remove'}</button>` : ''}
+        <div class="tb-prow-opts"><label>This page shows<select class="tb-input" data-f="pkind" aria-label="What this page shows">${TM_PAGE_KINDS.map(([v, l]) => `<option value="${v}" ${(p.kind || 'tiles') === v ? 'selected' : ''}>${tbEsc(l)}</option>`).join('')}</select></label>
+        ${p.kind === 'recipes' ? `<label>It opens with<select class="tb-input" data-f="pstart" aria-label="What the recipe page opens with">${TM_RECIPE_STARTS.map(([v, l]) => `<option value="${v}" ${(p.recipe_start || 'tonight') === v ? 'selected' : ''}>${tbEsc(l)}</option>`).join('')}</select></label>` : ''}</div>
       </div>`).join('')}</div>
       <div class="tb-row"><input class="tb-input" id="tbg-new" maxlength="40" placeholder="New page name, for example Kitchen" aria-label="New page name"><button type="button" class="tb-btn primary" data-f="padd" ${L.pages.length >= TM_MAX_PAGES ? 'disabled' : ''}>Add page</button></div>
       <button type="button" class="tb-btn" data-f="close">Done</button>`;
@@ -50,6 +52,12 @@ function tbPagesSheet() {
     }
   });
   box.addEventListener('change', async (e) => {
+    if (e.target.dataset.f === 'pkind' || e.target.dataset.f === 'pstart') {                     // what the page shows (tiles or one recipe), and what a recipe page opens with
+      const p = TB.layout.pages[Number(e.target.closest('.tb-prow').dataset.i)]; if (!p) return;
+      if (e.target.dataset.f === 'pkind') { if (e.target.value === 'recipes') p.kind = 'recipes'; else { delete p.kind; delete p.recipe_start; } tbPanelClose(); }
+      else if (e.target.value === 'tonight') delete p.recipe_start; else p.recipe_start = e.target.value;
+      await change(); return;
+    }
     if (e.target.dataset.f !== 'pname') return;
     const row = e.target.closest('.tb-prow'), p = TB.layout.pages[Number(row.dataset.i)], name = e.target.value.trim().slice(0, 40);
     if (!p || !name) { e.target.value = p ? p.name : ''; return; }

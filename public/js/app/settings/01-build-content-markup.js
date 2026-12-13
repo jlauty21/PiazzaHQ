@@ -376,6 +376,27 @@ function renderSettings_Build_contentMarkup(_c) {
       </div>
     </div>
 
+    <div class="section-header">Appointment Alerts</div>
+    <div class="settings-card">
+      <div class="settings-row">
+        <label>Pop up on the wall before an appointment</label>
+        <select class="form-input" id="appt-alert-min">
+          <option value="" ${!s.appt_alert_min && s.appt_alert_min !== '0' ? 'selected' : ''}>Off</option>
+          ${[['0','When it starts'],['5','5 minutes before'],['10','10 minutes before'],['15','15 minutes before'],['30','30 minutes before'],['60','1 hour before']].map(([v, t]) => `<option value="${v}" ${s.appt_alert_min === v ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="settings-row" style="margin-top:14px">
+        <label>Sound</label>
+        <div style="display:flex;gap:8px">
+          <select class="form-input" id="appt-alert-sound" style="flex:1;min-width:0;width:auto">
+            ${[['chime','Chime'],['bell','Bell'],['beep','Beeps'],['none','No sound']].map(([v, t]) => `<option value="${v}" ${(s.appt_alert_sound || 'chime') === v ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+          <button type="button" class="btn" id="appt-alert-test" style="flex:0 0 auto;width:auto;padding:0 20px;background:var(--card);color:var(--text);border:1px solid var(--border);white-space:nowrap">Play</button>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin:8px 0 0">Shows what is coming up on any screen that has a calendar, agenda or upcoming widget, for a minute or until it is tapped. Appointments with no start time never alert.</p>
+      </div>
+    </div>
+
     <div class="section-header">Push to iCloud Calendar</div>
     <div class="settings-card">
       <div class="settings-row">
@@ -550,7 +571,7 @@ function renderSettings_Build_contentMarkup(_c) {
       </div>
 
       <div class="settings-row" style="border-top:1px solid var(--border);padding-top:14px;margin-top:6px">
-        <label>Alerts ${infoBtn("Raise a banner on the display when an entity's state matches a condition for a set time — e.g. a garage door open for 15 minutes, a freezer above 10°. Evaluated every 2 minutes on the host. An alert fires once, then re-arms only after the condition clears.")}</label>
+        <label>Alerts ${infoBtn("Raise a banner on the display when an entity's state matches a condition for a set time — e.g. a garage door open for 15 minutes, a freezer above 10°. Checked the moment Home Assistant reports a change (every 2 minutes if the live connection is down). An alert fires once, then re-arms only after the condition clears. It can also pop a camera up on the screen, or switch the screen to another display while the condition holds.")}</label>
         <div id="s-haalert-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
           ${haAlerts.length ? haAlerts.map(a => {
             const opText = a.op === 'eq' ? `is "${a.value}"` : a.op === 'above' ? `> ${a.value}` : `< ${a.value}`;
@@ -558,7 +579,7 @@ function renderSettings_Build_contentMarkup(_c) {
               <input type="checkbox" class="s-haalert-enabled" ${a.enabled!==false?'checked':''} style="width:16px;height:16px;flex:0 0 auto">
               <div style="flex:1;min-width:0">
                 <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.name || a.entityId)} · ${escapeHtml(opText)}${a.dwellMin ? ` for ${a.dwellMin}m` : ''}</div>
-                <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.entityId || '')}${a.message ? ' · ' + escapeHtml(a.message) : ''}</div>
+                <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.entityId || '')}${a.message ? ' · ' + escapeHtml(a.message) : ''}${a.popupCamera ? ' · 📹 ' + escapeHtml(a.popupCamera) : ''}${a.showLayout ? ' · 🖥 ' + escapeHtml(a.showLayout) : ''}</div>
               </div>
               <label title="Show on the display" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-screen" ${a.screen!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">📺</label>
               <label title="Send to phone" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-phone" ${a.phone!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">📱</label>
@@ -582,6 +603,13 @@ function renderSettings_Build_contentMarkup(_c) {
             <span style="font-size:12px;color:var(--muted);align-self:center">minutes it must hold</span>
           </div>
           <input class="form-input" id="s-haalert-msg" placeholder="Banner message (optional)" style="margin-bottom:8px">
+          <div style="font-size:12px;font-weight:600;margin:2px 0 6px">When it happens, also</div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+            <select class="form-input" id="s-haalert-cam" style="flex:1;min-width:0"><option value="">Don't show a camera</option></select>
+            <input class="form-input" id="s-haalert-camsec" type="number" min="5" max="600" value="30" style="flex:0 0 64px">
+            <span style="font-size:12px;color:var(--muted)">seconds</span>
+          </div>
+          <select class="form-input" id="s-haalert-layout" style="margin-bottom:8px"><option value="">Keep the screen as it is</option></select>
           <div style="display:flex;gap:8px">
             <button id="s-haalert-add-confirm" class="settings-save" type="button" style="flex:1">Add alert</button>
             <button id="s-haalert-add-cancel" type="button" style="flex:0 0 auto;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:0 14px">Cancel</button>
@@ -608,10 +636,10 @@ function renderSettings_Build_contentMarkup(_c) {
 
     <div class="section-header">Home Assistant Control</div>
     <div class="settings-card">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 14px">The reverse direction from the Home Assistant card above: let Home Assistant (or any automation tool that can make an HTTP request) trigger actions here — turn a TV/monitor on or off, or switch a display to a saved layout (which also switches its light/dark theme, since each saved layout stores its own). Generates a long-lived token; wire it into Home Assistant's <code>rest_command:</code> once.</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 14px">The reverse direction from the Home Assistant card above: let Home Assistant (or any automation tool that can make an HTTP request) trigger actions here — turn a TV/monitor on or off, switch a display to a saved layout (which also switches its light/dark theme, since each saved layout stores its own), or show a message on the wall. It can also read your screens' status and today's events. Generates a long-lived token; wire it into Home Assistant's <code>rest_command:</code> once.</p>
       ${s.device_role === 'slave' ? `<p style="font-size:12px;color:#e0a339;margin:0 0 14px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:10px 12px">You're viewing Settings on a <b>mirror</b>. Point Home Assistant at your <b>host</b> Pi's address instead of this one's — these actions read and write the host's own data.</p>` : ''}
       <div class="settings-row">
-        <label>Automation Token ${infoBtn("Regenerating immediately breaks any Home Assistant automation already using the old token — update it there too. This token only allows TV/monitor power and layout switching; it can't read data or change any other setting.")}</label>
+        <label>Automation Token ${infoBtn("Regenerating immediately breaks any Home Assistant automation already using the old token — update it there too. This token only allows TV/monitor power, layout switching, showing a message on the wall, reloading a display, and reading the status of the screens and today's events and reminders; it can't change any other setting.")}</label>
         <div style="display:flex;gap:10px;align-items:center">
           <input class="form-input" id="s-automation-token" type="password" value="${s.automation_token||''}" placeholder="Not generated yet" readonly style="opacity:.8">
           <button id="s-automation-token-show-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:13px;cursor:pointer;white-space:nowrap">👁</button>
@@ -644,6 +672,7 @@ function renderSettings_Build_contentMarkup(_c) {
       Authorization: "Bearer ${escapeHtml(s.automation_token||'YOUR_TOKEN')}"</div>
               <p style="margin:14px 0 6px"><b>2.</b> Call it from any automation — a Person entity leaving home, a sleep-tracker sensor, a time trigger — via the <code>rest_command.piazzahq_screen_off</code> / <code>_on</code> action. This example targets <b>this screen</b> (device id shown below); use a different screen's own device id from Settings → Multi-Device to target it instead.</p>
               <p style="margin:14px 0 6px"><b>3.</b> To switch layouts (and theme) instead: same idea, but POST to <code>/api/saved-layouts/&lt;layout-id&gt;/apply</code> with a JSON body of <code>{"display": "&lt;display-slug&gt;"}</code> and the same Authorization header. Find each saved layout's id and a display's slug from the Layout tab's Layout Library and Multi-Device screen list.</p>
+              <p style="margin:14px 0 6px">Send a POST to <code>/api/automation/notify</code> with a JSON body like <code>{"title": "Garage", "message": "Door open", "tag": "garage", "seconds": 300}</code> to show a message on the wall (the same tag again replaces it; <code>/api/automation/notify/clear</code> with <code>{"tag": "garage"}</code> takes it down). GET <code>/api/automation/status</code> and <code>/api/automation/agenda</code> read the screens and today's events. The Home Assistant integration (HACS) does all of this for you, with sensors, a calendar and a Show a message action.</p>
               <p style="margin:14px 0 6px"><b>4.</b> Restart Home Assistant (Settings → System → Restart) — a new <code>rest_command:</code> block doesn't take effect until it does.</p>
               <p style="margin:14px 0 0;font-size:12px;color:var(--muted)">This screen's own device id (used in the example above): <code>${escapeHtml(s.screen_device_id_cache||'(not set yet)')}</code></p>
             </div>
@@ -1196,6 +1225,12 @@ function renderSettings_Build_contentMarkup(_c) {
       </div>
       <p id="update-help-text" style="font-size:11px;color:var(--muted);margin:10px 0 0">Updates install automatically in the background — there's nothing to manage here.</p>
       <div id="update-status" style="margin-top:12px;font-size:13px"></div>
+      <div class="settings-row" style="margin-top:14px">
+        <label>Support log</label>
+        <button class="btn" id="diag-log-btn" type="button" style="width:100%;background:var(--card);border:1px solid var(--border)">Download support log</button>
+        <p style="font-size:11px;color:var(--muted);margin:8px 0 0">A text file of what this device has been doing lately. Passwords, keys and tokens are taken out. If something is not working, for example the screen comes back on by itself, send it to support.</p>
+        <div id="diag-log-status" style="margin-top:8px;font-size:13px"></div>
+      </div>
     </div>
 
     <div class="section-header">Update Backups</div>

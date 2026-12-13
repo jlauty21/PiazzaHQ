@@ -990,8 +990,9 @@ async function ensureHaEntitiesAndAreasLoaded() {
 // (Entity Status, Smart Home Dashboard, Group Control) — one place for
 // "search text + optional area" filtering rather than three copies of the
 // same few lines.
-function filterHaEntitiesD(query, areaId) {
+function filterHaEntitiesD(query, areaId, types) {
   let list = cachedHaEntitiesD || [];
+  if (types && types.length) list = list.filter(en => types.includes(en.entity_id.split('.')[0]));   // by kind of device (scenes, people, ...)
   if (areaId) {
     const entityAreas = (cachedHaAreasD && cachedHaAreasD.entityAreas) || {};
     list = list.filter(en => entityAreas[en.entity_id] === areaId);

@@ -57,9 +57,32 @@ function rotIsEmpty(w) {
 // Outside its window it is passed over like a widget with nothing to show; if no member is in its window, the space is empty until one is. Live Edit ignores schedules.
 const rotDayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: 'short' });   // 0 = Sunday, in the viewer's language
 function rotMinutes(s) { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? Math.min(1439, (+m[1]) * 60 + (+m[2])) : null; }
-function rotAvail(w) {
-  if (editModeActive) return true;
-  const from = rotMinutes(w.rotFrom), to = rotMinutes(w.rotTo);
+// A widget of any kind can also show only while a Home Assistant entity is in a state: showWhen { entityId, op: 'eq' | 'ne' | 'above' | 'below' | 'recent', value, also: [more entity ids] }.
+// With 'also', the widget shows while ANY of the listed entities meets the condition (a doorbell: ring or motion). 'recent' is for entities whose state is the time of their last event
+// (a doorbell's ring and motion, a button press): it holds for value seconds after that time, and the one-second timer below lets go of it when the time is up.
+// If a state cannot be read (Home Assistant is down, the entity is gone) that entity does not count. Live Edit always shows the widget (dimmed if it is off).
+const condMetAt = {};                       // widget id -> when its condition last held (a camera widget that keeps its stream ready for a while after it hides)
+function haOneConditionMet(c, id) {
+  const e = (state.haEntities || {})[id];
+  if (!e || e.error) return false;
+  const cur = String(e.state == null ? '' : e.state), want = String(c.value == null ? '' : c.value);
+  if (c.op === 'recent') {
+    const t = Date.parse(cur), secs = parseFloat(want);
+    if (!Number.isFinite(t)) return false;
+    const age = (Date.now() - t) / 1000;
+    return age >= -30 && age <= (Number.isFinite(secs) && secs > 0 ? secs : 60);       // (a few seconds ahead is just two clocks disagreeing)
+  }
+  if (c.op === 'above' || c.op === 'below') {
+    const n = parseFloat(cur), v = parseFloat(want);
+    if (!Number.isFinite(n) || !Number.isFinite(v)) return false;
+    return c.op === 'above' ? n > v : n < v;
+  }
+  const same = cur.toLowerCase() === want.toLowerCase();
+  return c.op === 'ne' ? !same : same;
+}
+// A time-of-day schedule that any widget can have (showFrom / showTo "HH:MM", showDays 0 = Sunday ... 6; same rules as a rotation member's schedule). It has to hold as well as the entity condition.
+function scheduleOk(fromS, toS, days) {
+  const from = rotMinutes(fromS), to = rotMinutes(toS);
   const d = new Date(), cur = d.getHours() * 60 + d.getMinutes();
   let day = d.getDay();
   if (from !== null && to !== null && from !== to) {
@@ -67,8 +90,39 @@ function rotAvail(w) {
     else { if (cur < from && cur >= to) return false; if (cur < to) day = (day + 6) % 7; }   // overnight: after midnight it is still last night's window
   } else if (from !== null && to === null) { if (cur < from) return false; }
   else if (to !== null && from === null) { if (cur >= to) return false; }
-  if (Array.isArray(w.rotDays) && w.rotDays.length && w.rotDays.length < 7 && !w.rotDays.includes(day)) return false;
+  if (Array.isArray(days) && days.length && days.length < 7 && !days.includes(day)) return false;
   return true;
+}
+const hasShowSchedule = (w) => !!(w && (rotMinutes(w.showFrom) !== null || rotMinutes(w.showTo) !== null || (Array.isArray(w.showDays) && w.showDays.length && w.showDays.length < 7)));
+const hasShowRule = (w) => !!(w && ((w.showWhen && w.showWhen.entityId) || hasShowSchedule(w)));
+// showWhen.and: [{ entityId, op, value }] are further conditions that must ALL hold too, on top of the first one (or any of its 'also' devices).
+function haConditionMet(w) {
+  if (!w) return true;
+  if (hasShowSchedule(w) && !scheduleOk(w.showFrom, w.showTo, w.showDays)) return false;
+  const c = w.showWhen;
+  if (!c || !c.entityId) return true;
+  const ids = [c.entityId].concat(Array.isArray(c.also) ? c.also.filter(Boolean) : []);
+  let met = ids.some((id) => haOneConditionMet(c, id));
+  if (met && Array.isArray(c.and)) met = c.and.filter((a) => a && a.entityId).every((a) => haOneConditionMet(a, a.entityId));
+  if (met && w.id != null) condMetAt[w.id] = Date.now();
+  return met;
+}
+// Widgets that are not part of a rotation have no one to pass them over: hide (or in Live Edit, dim) them here.
+function applyConditions() {
+  (state.layout || []).forEach((w) => {
+    if (!hasShowRule(w)) return;
+    if (w.rotGroup && (rotGroups().get(w.rotGroup) || []).length > 1) return;     // a rotation member: rotAvail() handles it
+    const el = rotEl(w);
+    if (!el) return;
+    const met = haConditionMet(w);
+    el.classList.toggle('cond-off', !editModeActive && !met);
+    el.classList.toggle('cond-edit', editModeActive && !met);
+  });
+}
+function rotAvail(w) {
+  if (!editModeActive && !haConditionMet(w)) return false;
+  if (editModeActive) return true;
+  return scheduleOk(w.rotFrom, w.rotTo, w.rotDays);
 }
 const rotIsSynced = (id) => { const l = rotGroups().get(id); return !!l && l[0].rotSync === true; };
 function rotRunOf(id) {
@@ -89,6 +143,7 @@ function rotNext(list, from, dir, skipEmpty) {
 function applyRotations() {
   const canvas = document.getElementById('canvas');
   if (!canvas) return;
+  applyConditions();
   canvas.querySelectorAll('.rot-dots, .rot-edit').forEach((n) => n.remove());
   const groups = rotGroups();
   for (const id of [...rotRun.keys()]) if (!groups.has(id)) rotRun.delete(id);
@@ -226,6 +281,56 @@ setInterval(() => {
   if (sig !== rotSig) { rotSig = sig; changed = true; }
   if (changed) applyRotations();
 }, 1000);
+
+// A condition that depends on the time ('recent') lets go by itself: check once a second and redraw only when one of them changed.
+let condSig = '';
+setInterval(() => {
+  if (editModeActive) return;
+  const list = (state.layout || []).filter(hasShowRule);
+  const sig = list.map((w) => (haConditionMet(w) ? 1 : 0)).join('');
+  if (sig !== condSig) { condSig = sig; applyRotations(); if (typeof camHaWire === 'function') camHaWire(); }
+}, 1000);
+
+// Diagnostics (beta.23): a screen that has a widget with a "show only when" condition tells the host's log what it sees each time that changes, so a doorbell that did not show can be traced.
+// Entries are batched and sent a few seconds later (POST /api/screens/<id>/trail, which only writes log lines). Nothing here changes what the screen does.
+const phqTrail = (function () {
+  const q = []; let timer = null, count = 0;
+  function flush() {
+    timer = null;
+    if (!q.length || typeof SCREEN_ID === 'undefined' || !SCREEN_ID) return;
+    const entries = q.splice(0, 40);
+    try { fetch('/api/screens/' + encodeURIComponent(SCREEN_ID) + '/trail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entries }), keepalive: true }).catch(() => {}); } catch {}
+  }
+  return function trail(kind, data) {
+    if (count++ > 4000) return;                                   // never runs away on a screen left up for weeks
+    q.push({ t: new Date().toISOString().slice(11, 23), k: kind, d: data });
+    if (!timer) timer = setTimeout(flush, 2500);
+  };
+})();
+(function trailConditions() {
+  let prev = '', helloSent = false;
+  setInterval(() => {
+    if (editModeActive) return;
+    const layout = state.layout || [];
+    const list = layout.filter((w) => w && w.showWhen && w.showWhen.entityId);
+    if (!helloSent && list.length && typeof SCREEN_ID !== 'undefined' && SCREEN_ID) { helloSent = true; phqTrail('hello', { now: new Date().toISOString(), ua: String(navigator.userAgent || '').slice(0, 90), size: innerWidth + 'x' + innerHeight }); }
+    const amb = (typeof displayConfig !== 'undefined' && displayConfig.ambientMode) || '';
+    const vis = document.visibilityState;
+    const ws = list.map((w) => {
+      const ids = [w.showWhen.entityId].concat(Array.isArray(w.showWhen.also) ? w.showWhen.also.filter(Boolean) : [], Array.isArray(w.showWhen.and) ? w.showWhen.and.map((a) => a && a.entityId).filter(Boolean) : []);
+      const el = document.querySelector('#canvas .widget[data-widget-id="' + w.id + '"]');
+      const cl = (w.type === 'camera' && typeof CAMLIVE !== 'undefined' && CAMLIVE[w.camId]) ? CAMLIVE[w.camId].state : null;
+      return { id: w.id, met: haConditionMet(w), shown: el ? getComputedStyle(el).display !== 'none' : null, cam: cl,
+        ent: ids.map((id) => { const e = (state.haEntities || {})[id]; return id.split('.').pop().slice(-18) + '=' + (e ? String(e.state).slice(0, 32) : e === undefined ? 'unknown' : 'none'); }) };
+    });
+    const sig = JSON.stringify({ amb, vis, n: layout.length, ws });
+    if (sig === prev) return;
+    if (!list.length && !prev) return;                              // nothing here has a condition: stay quiet
+    prev = sig;
+    const age = list.map((w) => { const c = w.showWhen; const ids = [c.entityId].concat(Array.isArray(c.also) ? c.also.filter(Boolean) : []); return ids.map((id) => { const e = (state.haEntities || {})[id]; const t = e ? Date.parse(e.state) : NaN; return Number.isFinite(t) ? Math.round((Date.now() - t) / 1000) : null; }); });   // seconds since each entity's event, as THIS screen's clock sees it
+    phqTrail('cond', { amb, vis, widgets: layout.length, ws, age, clock: new Date().toISOString().slice(11, 19) });
+  }, 1000);
+})();
 
 (function wireRotationTouch() {
   const canvas = document.getElementById('canvas');

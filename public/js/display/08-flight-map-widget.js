@@ -342,6 +342,19 @@ function renderCameraAdvancedSettings(w) {
       <input type="checkbox" id="cam-speaker" ${w.camSpeaker ? 'checked' : ''}>
     </div>
     <p class="was-hint">The button turns this camera's sound on and off for every screen.</p>
+    ${w.showWhen && w.showWhen.entityId ? `
+    <div class="was-row">
+      <label>While it is hidden</label>
+      <select id="cam-stream">
+        <option value="hold" ${(w.camStream || 'hold') === 'hold' ? 'selected' : ''}>Connect on an event, stay connected a few minutes</option>
+        <option value="event" ${w.camStream === 'event' ? 'selected' : ''}>Connect only on an event (uses the least)</option>
+        <option value="ready" ${w.camStream === 'ready' ? 'selected' : ''}>Stay connected all the time (appears at once)</option>
+        <option value="hours" ${w.camStream === 'hours' ? 'selected' : ''}>Stay connected only during set hours</option>
+      </select>
+    </div>
+    ${(w.camStream || 'hold') === 'hold' ? `<div class="was-row"><label>Minutes to stay connected</label><input type="number" id="cam-hold-min" min="0" max="60" value="${w.camHoldMin != null ? w.camHoldMin : 5}"></div>` : ''}
+    ${w.camStream === 'hours' ? `<div class="was-row"><label>Connected between</label><input type="time" id="cam-from" value="${escapeHtmlD(w.camFrom || '')}"> <input type="time" id="cam-to" value="${escapeHtmlD(w.camTo || '')}"></div>` : ''}
+    <p class="was-hint">A connected camera shows the moment the widget appears, but it streams the whole time: more load on the Pi and your network, and it can drain a battery doorbell. Connecting only on an event uses nothing while it is quiet, and the video takes several seconds to start.</p>` : ''}
     <p class="was-hint">Live H.264/H.265 needs some CPU — a Pi 4 or 5 handles one or two streams; on an older Pi, run the server on Docker or Windows instead.</p>
   `;
 }
@@ -360,6 +373,14 @@ function wireCameraAdvancedSettings(w) {
   if (showTitle) showTitle.addEventListener('change', (e) => { w.camShowTitle = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const speaker = document.getElementById('cam-speaker');
   if (speaker) speaker.addEventListener('change', (e) => { if (e.target.checked) w.camSpeaker = true; else delete w.camSpeaker; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
+
+  const stream = document.getElementById('cam-stream');
+  if (stream) stream.addEventListener('change', (e) => { if (e.target.value === 'hold') delete w.camStream; else w.camStream = e.target.value; scheduleLayoutSave(); openWidgetAdvancedPanel(w.id); });
+  const holdMin = document.getElementById('cam-hold-min');
+  if (holdMin) holdMin.addEventListener('change', (e) => { w.camHoldMin = Math.max(0, Math.min(60, parseFloat(e.target.value) || 0)); scheduleLayoutSave(); });
+  const camFrom = document.getElementById('cam-from'), camTo = document.getElementById('cam-to');
+  if (camFrom) camFrom.addEventListener('change', (e) => { w.camFrom = e.target.value; scheduleLayoutSave(); });
+  if (camTo) camTo.addEventListener('change', (e) => { w.camTo = e.target.value; scheduleLayoutSave(); });
 
   const addBtn = document.getElementById('cam-add-btn');
   if (addBtn) addBtn.addEventListener('click', () => { _camFormOpen = true; _camFormEditId = null; _camFormSource = 'url'; openWidgetAdvancedPanel(w.id); });

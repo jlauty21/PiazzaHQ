@@ -4,11 +4,11 @@
 const TM_CARD_LABELS = { tonight_dinner: "Tonight's dinner", shopping_count: 'Shopping list', todo_count: 'To-do list', next_up: 'Next up', send_message: 'Send a message', screen_health: 'Screens status', update_status: 'Update status', clock: 'Clock', weather: 'Weather', agenda: "Today's calendar", chores: 'Chores', messages: 'Message board',
   add_shopping: 'Add to shopping list', add_todo: 'Add a to-do', add_event: 'Add an event', add_chore: 'Add a chore', give_sticker: 'Give a sticker', redeem_reward: 'Redeem a reward', chores_progress: "Today's chores progress", sticker_balances: 'Sticker balances',
   tv_power: 'TV power', photo_frame: 'Photo frame', switch_layout: 'Switch layout', family_hub_qr: 'Family Hub QR', timer: 'Kitchen timers', countdown: 'Countdown', photos: 'Photo slideshow',
-  presentation: 'Presentation', whiteboard: 'Whiteboard', bonus_chores: 'Bonus chores', gamehub: 'Game Hub' };
-const TM_CARD_SIZES = { clock: [2, 1], weather: [2, 1], agenda: [2, 2], chores: [2, 2], shopping_count: [2, 2], todo_count: [2, 2], messages: [2, 2], tonight_dinner: [2, 1], chores_progress: [2, 1], sticker_balances: [2, 2], timer: [2, 1], countdown: [2, 1], photos: [2, 2], presentation: [2, 1], whiteboard: [2, 2], bonus_chores: [2, 2], gamehub: [2, 2] };
+  presentation: 'Presentation', whiteboard: 'Whiteboard', bonus_chores: 'Bonus chores', gamehub: 'Game Hub', recipe: 'Recipe' };
+const TM_CARD_SIZES = { clock: [2, 1], weather: [2, 1], agenda: [2, 2], chores: [2, 2], shopping_count: [2, 2], todo_count: [2, 2], messages: [2, 2], tonight_dinner: [2, 1], chores_progress: [2, 1], sticker_balances: [2, 2], timer: [2, 1], countdown: [2, 1], photos: [2, 2], presentation: [2, 1], whiteboard: [2, 2], bonus_chores: [2, 2], gamehub: [2, 2], recipe: [4, 3] };
 // The Piazza HQ tiles that open a sheet when tapped (the list, the week, the board...), and the options each one has (saved in the tile's card_config).
 const TM_CARD_OPENABLE = ['shopping_count', 'todo_count', 'chores', 'agenda', 'next_up', 'tonight_dinner', 'messages', 'weather', 'screen_health',
-  'add_shopping', 'add_todo', 'add_event', 'add_chore', 'give_sticker', 'redeem_reward', 'chores_progress', 'sticker_balances', 'tv_power', 'photo_frame', 'switch_layout', 'family_hub_qr', 'timer', 'photos', 'presentation', 'whiteboard', 'bonus_chores', 'gamehub'];
+  'add_shopping', 'add_todo', 'add_event', 'add_chore', 'give_sticker', 'redeem_reward', 'chores_progress', 'sticker_balances', 'tv_power', 'photo_frame', 'switch_layout', 'family_hub_qr', 'timer', 'photos', 'presentation', 'whiteboard', 'bonus_chores', 'gamehub', 'recipe'];
 const TM_ITEM_CHOICES = [['', 'Automatic'], ['3', '3 items'], ['5', '5 items'], ['8', '8 items'], ['12', '12 items']];
 // Where the choices of a select-type option come from: the server addresses to ask, and how to turn the answers into [value, label] rows. Used by both editors.
 const TM_OPTION_SOURCES = {
@@ -63,13 +63,17 @@ function tmCardOptions(ref) {
   if (ref === 'countdown') return [{ key: 'title', label: 'What is it counting down to?', type: 'text' }, { key: 'date', label: 'On which day', type: 'date' }];
   if (ref === 'agenda') return [{ key: 'days', label: 'Days shown', type: 'choice', choices: [['', 'Today and tomorrow'], ['3', 'Three days'], ['7', 'A week']] }];
   if (ref === 'gamehub') return TM_GAMEHUB_OPTIONS;
+  if (ref === 'recipe') return [{ key: 'start', label: 'It opens with', type: 'choice', choices: TM_RECIPE_STARTS }];
   return [];
 }
-const TM_CARD_ICONS = { tonight_dinner: 'meal', shopping_count: 'check', todo_count: 'check', next_up: 'cal', send_message: 'msg', screen_health: 'screen', update_status: 'up', clock: 'cal', weather: 'cloud', agenda: 'cal', chores: 'broom', messages: 'msg', add_shopping: 'cart', add_todo: 'plus', add_event: 'cal', add_chore: 'broom', give_sticker: 'star', redeem_reward: 'gift', chores_progress: 'broom', sticker_balances: 'star', tv_power: 'tv', photo_frame: 'photo', switch_layout: 'layers', family_hub_qr: 'qr', timer: 'timer', countdown: 'cal', photos: 'photo', presentation: 'screen', whiteboard: 'pencil', bonus_chores: 'star', gamehub: 'ball' };
+const TM_CARD_ICONS = { tonight_dinner: 'meal', shopping_count: 'check', todo_count: 'check', next_up: 'cal', send_message: 'msg', screen_health: 'screen', update_status: 'up', clock: 'cal', weather: 'cloud', agenda: 'cal', chores: 'broom', messages: 'msg', add_shopping: 'cart', add_todo: 'plus', add_event: 'cal', add_chore: 'broom', give_sticker: 'star', redeem_reward: 'gift', chores_progress: 'broom', sticker_balances: 'star', tv_power: 'tv', photo_frame: 'photo', switch_layout: 'layers', family_hub_qr: 'qr', timer: 'timer', countdown: 'cal', photos: 'photo', presentation: 'screen', whiteboard: 'pencil', bonus_chores: 'star', gamehub: 'ball', recipe: 'meal' };
 const TM_SIZES = { small: [1, 1, 'Small'], medium: [2, 1, 'Medium'], large: [2, 2, 'Large'] };
 const TM_GROUP_DOMAINS = ['light', 'switch', 'fan', 'input_boolean', 'media_player'];
 const TM_ADD_SKIP = new Set(['automation', 'sensor', 'binary_sensor', 'update', 'person', 'zone', 'sun', 'weather', 'device_tracker', 'button', 'input_button', 'number', 'select', 'event', 'tts', 'stt', 'conversation', 'todo', 'calendar', 'image', 'text', 'scene', 'script', 'camera']);
 const TM_MAX_TILES = 80, TM_MAX_PAGES = 12;
+// What a page shows: its grid of tiles (the usual), or one recipe on the whole page (cook from the tablet). A recipe page opens with tonight's planned dinner, the last recipe cooked, or the recipe list.
+const TM_PAGE_KINDS = [['tiles', 'Tiles'], ['recipes', 'A recipe']];
+const TM_RECIPE_STARTS = [['tonight', "Tonight's dinner"], ['last', 'The last recipe'], ['pick', 'The recipe list']];
 // On a phone (see js/tablet/03-page.js) a tile takes half a row, or a whole row, or is left out. Automatic ('') is: two or more cells wide on the tablet is a whole row, else half.
 const TM_PHONE_SIZES = [['', 'Automatic'], ['full', 'Whole row'], ['half', 'Half a row'], ['third', 'A third of a row'], ['hide', 'Hide on phones']];
 const TM_PHONE_HEIGHTS = [['', 'Automatic'], ['compact', 'Compact'], ['normal', 'Usual'], ['tall', 'Tall']];
@@ -183,17 +187,17 @@ function tmNewTile(kind, ref, id, opts) {
 // t.remote = { preset, device, buttons }: preset says which key set the buttons use ("roku", "samsung", or "custom" for a learning remote such as a BroadLink, where each button
 // gets the name of a command that was taught), device is the name commands were learned for (BroadLink), buttons are the tile's own names for some buttons.
 // src/tablet.js has the same key sets (test/unit/tablet-layout.test.js keeps them equal).
-const TM_REMOTE_KEYS = [['power', 'Power'], ['source', 'Input'], ['mute', 'Mute'], ['vol_up', 'Vol +'], ['vol_down', 'Vol −'], ['ch_up', 'Ch +'], ['ch_down', 'Ch −'], ['up', '▲'], ['down', '▼'], ['left', '◀'], ['right', '▶'], ['ok', 'OK'], ['back', 'Back'], ['home', 'Home'], ['menu', 'Menu'], ['info', 'Info'], ['play_pause', 'Play/Pause'], ['rewind', 'Rewind'], ['forward', 'Forward']];
+const TM_REMOTE_KEYS = [['power', 'Power'], ['source', 'Input'], ['mute', 'Mute'], ['vol_up', 'Vol +'], ['vol_down', 'Vol −'], ['ch_up', 'Ch +'], ['ch_down', 'Ch −'], ['up', '▲'], ['down', '▼'], ['left', '◀'], ['right', '▶'], ['ok', 'OK'], ['back', 'Back'], ['home', 'Home'], ['menu', 'Menu'], ['info', 'Info'], ['play_pause', 'Play/Pause'], ['rewind', 'Rewind'], ['forward', 'Forward'], ['sleep', 'Sleep']];
 const TM_REMOTE_PRESETS = {
     roku: { power: 'power', mute: 'volume_mute', vol_up: 'volume_up', vol_down: 'volume_down', ch_up: 'channel_up', ch_down: 'channel_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'back', home: 'home', menu: 'info', info: 'info', play_pause: 'play', rewind: 'reverse', forward: 'forward' },
     samsung: { power: 'KEY_POWER', source: 'KEY_SOURCE', mute: 'KEY_MUTE', vol_up: 'KEY_VOLUP', vol_down: 'KEY_VOLDOWN', ch_up: 'KEY_CHUP', ch_down: 'KEY_CHDOWN', up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER', back: 'KEY_RETURN', home: 'KEY_HOME', menu: 'KEY_MENU', info: 'KEY_INFO', play_pause: 'KEY_PLAY', rewind: 'KEY_REWIND', forward: 'KEY_FF' },
     vizio: { power: 'power', source: 'input_next', mute: 'mute', vol_up: 'vol_up', vol_down: 'vol_down', ch_up: 'ch_up', ch_down: 'ch_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'ok', back: 'back', home: 'smartcast', menu: 'menu', info: 'info', play_pause: 'play', rewind: 'seek_back', forward: 'seek_fwd' },
-    appletv: { power: 'wakeup', vol_up: 'volume_up', vol_down: 'volume_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'menu', home: 'home', menu: 'top_menu', play_pause: 'play_pause', rewind: 'skip_backward', forward: 'skip_forward' },
+    appletv: { power: 'wakeup', vol_up: 'volume_up', vol_down: 'volume_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'menu', home: 'home', menu: 'top_menu', play_pause: 'play_pause', rewind: 'skip_backward', forward: 'skip_forward', sleep: 'suspend' },
     custom: {},
   };
 // The order of the buttons of a pad. Without an arrangement a pad has the shape of a real remote (TM_PAD_ORDER, with a gap where a button has no command) and the tile's own buttons under it. With one
 // (cfg.order, a list of button names and the ids of the tile's own buttons) the buttons that have a command come in a plain grid in that order; any that the list does not name (a button added since) follow.
-const TM_PAD_ORDER = ['power', 'source', 'mute', 'vol_up', 'up', 'ch_up', 'left', 'ok', 'right', 'vol_down', 'down', 'ch_down', 'back', 'home', 'menu', 'rewind', 'play_pause', 'forward', 'info'];
+const TM_PAD_ORDER = ['power', 'source', 'mute', 'vol_up', 'up', 'ch_up', 'left', 'ok', 'right', 'vol_down', 'down', 'ch_down', 'back', 'home', 'menu', 'rewind', 'play_pause', 'forward', 'info', 'sleep'];
 const tmCustomId = (c, i) => (c && c.id) || 'c' + i;
 function tmRemoteItems(cfg) {                                                       // the ids in the arranged order, or null for the usual shape
   if (!cfg || !Array.isArray(cfg.order) || !cfg.order.length) return null;

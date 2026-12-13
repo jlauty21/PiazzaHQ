@@ -14,6 +14,9 @@ try {
   const _srcDir = path.join(__dirname, 'src'), _srcCopy = path.join(__dirname, 'scripts', '_src');
   if (!fs.existsSync(_srcDir) && fs.existsSync(_srcCopy)) { fs.cpSync(_srcCopy, _srcDir, { recursive: true }); console.log('Restored src/ from scripts/_src (update from an older version).'); }
 } catch (e) { console.error('Could not restore src/ from scripts/_src: ' + e.message); }
+// Keeps the recent output in memory for the Settings 'Download support log' button (src/support-log.js); what is printed still goes where it did.
+const supportLog = require('./src/support-log.js'); supportLog.capture();
+const { normalizeLicenseKey } = require('./src/license-key');
 const multer = require('multer');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
@@ -2847,10 +2850,10 @@ function handleRemoteStatus(req, res) {
 }
 
 function mirrorKeyMatches(req) {
-  const presented = req.headers['x-mirror-license'];
-  const mine = getSetting('update_license_key');
-  if (typeof presented !== 'string' || !presented || !mine) return false;
-  const a = Buffer.from(presented), b = Buffer.from(String(mine));
+  const presented = typeof req.headers['x-mirror-license'] === 'string' ? normalizeLicenseKey(req.headers['x-mirror-license']) : '';
+  const mine = normalizeLicenseKey(getSetting('update_license_key'));
+  if (!presented || !mine) return false;
+  const a = Buffer.from(presented), b = Buffer.from(mine);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
@@ -3384,6 +3387,10 @@ function requireAuth(req, res, next) {
     { method: 'GET', re: /^\/api\/automation\/screens$/ },
     { method: 'GET', re: /^\/api\/automation\/displays$/ },
     { method: 'GET', re: /^\/api\/automation\/saved-layouts$/ },
+    // What Home Assistant reads and does beyond switches (src/automation-api.js): status, agenda, events, wall messages, and a screen reload
+    { method: 'GET', re: /^\/api\/automation\/(status|agenda|events)$/ },
+    { method: 'POST', re: /^\/api\/automation\/(notify(\/clear)?|show)$/ },
+    { method: 'POST', re: /^\/api\/screens\/[^/]+\/reload-display$/ },
   ];
   if (AUTOMATION_CONTROL_ROUTES.some(r => req.method === r.method && r.re.test(fullPath))) {
     const configuredToken = getSetting('automation_token');
@@ -3429,6 +3436,8 @@ function requireAuth(req, res, next) {
     // The wall display's own pointer requests (loopback-only inside the handlers, src/pointer.js)
     { method: 'POST', path: '/api/pointer/' },
     { method: 'GET', path: '/api/version-status' },   // the Version widget
+    // The Timer widget's buttons on the wall (src/timer-api.js): start, pause, reset, +/- minutes. Like the whiteboard above, a login-less page that anyone standing at the wall may use.
+    { method: 'POST', path: '/api/timers/' },
     { method: 'GET', path: '/api/display/state' },
 
     // Widget-data endpoints display.html calls directly (same never-
@@ -3577,6 +3586,8 @@ function requireAuth(req, res, next) {
     // screen-checkin still goes through the device-limit check in its handler.
     { method: 'GET', path: '/api/display-config' },
     { method: 'GET', path: '/api/meals' },
+    // The Recipe widget on the wall (display): the recipe itself and the list its "Choose a recipe" button shows. Reading only; changing recipes stays behind the PIN.
+    { method: 'GET', path: '/api/recipes' },
     { method: 'POST', path: '/api/screen-checkin' },
   ];
   const isPublic = publicRoutes.some(r =>
@@ -4362,7 +4373,7 @@ require('./src/reminders.js')({ path, fs, app, demoCleanText, db, UPLOAD_DIR, up
 
 // ── Calendar events API ──────────────────────────────────────
 // This code lives in src/events-api.js. It runs here, at the same place in the file as before.
-const { coerceOwnerProfileId } = require('./src/events-api.js')({ app, demoCleanText, db, broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
+const { coerceOwnerProfileId, listEvents } = require('./src/events-api.js')({ app, demoCleanText, db, broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
 
 // ── Hidden events (show/hide individual events on the displays) ───────────────
 // This code lives in src/hidden-events.js. It runs here, at the same place in the file as before.
@@ -4472,6 +4483,7 @@ app.get('/api/settings', (req, res) => {
 
 // PUT /api/settings
 app.put('/api/settings', (req, res) => {
+  if (req.body && typeof req.body.update_license_key === 'string') req.body.update_license_key = normalizeLicenseKey(req.body.update_license_key);       // a key typed in lowercase or with spaces is kept in the standard form
   if (IS_DEMO) {
     // A demo tenant can tweak cosmetic prefs but must not touch anything that
     // (a) could lock out the next lessee, (b) points the box at an outside
@@ -4908,7 +4920,7 @@ function checkMirrorLicense(req) {
   const hostLicense = getSetting('update_license_key');
   if (!hostLicense) return null; // nothing configured to protect
   const presented = req.headers['x-mirror-license'];
-  if (presented === hostLicense) return null;
+  if (normalizeLicenseKey(presented) === normalizeLicenseKey(hostLicense)) return null;       // the same key typed in another way still matches
   return {
     error: 'license_mismatch',
     message: 'This device\'s license key doesn\'t match this household\'s — enter the correct license key in Settings → Version & License to sync as a Mirror.',
@@ -5757,7 +5769,8 @@ const { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText
 
 // ── Home Assistant condition alerts ────────────────────────────────────────
 // This code lives in src/ha-alerts.js. It runs here, at the same place in the file as before.
-const { getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts } = require('./src/ha-alerts.js')({ IS_DEMO, getSetting, isSlave, haRequest: (...a) => haRequest(...a), raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a) });
+const { getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts, checkHaAlertsFor } = require('./src/ha-alerts.js')({ IS_DEMO, getSetting, isSlave, haRequest: (...a) => haRequest(...a), raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a),
+  showPopup: (...a) => automationApi.showPopup(...a), holdLayout: (...a) => automationApi.holdLayout(...a), releaseLayout: (...a) => automationApi.releaseLayout(...a) });
 
 // ── Constants shared by the notification center and the severe-weather alerts ──────────────
 // Declared here (rather than in the severe-weather section below, where they are used) because the notification center needs them as it is wired in.
@@ -5778,7 +5791,7 @@ require('./src/phone-alerts.js')({ app, resolveUpdateServerUrl, getSetting, setS
 
 // ── Home Assistant alert rules (routes) ──────────────────────────────
 // This code lives in src/ha-alert-routes.js. It runs here, at the same place in the file as before.
-require('./src/ha-alert-routes.js')({ crypto, app, fetchJSON, isSlave, hostBaseURL, setSetting, getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts, clearNotification });
+require('./src/ha-alert-routes.js')({ crypto, app, fetchJSON, isSlave, hostBaseURL, setSetting, getHaAlerts, _haAlertRuntime, _haActiveAlerts, checkHaAlerts, clearNotification, releaseLayout: (...a) => automationApi.releaseLayout(...a) });
 
 // ── License cache and the periodic update check (core: stays in server.js) ──────────
 // Persists the license/trial/limits info from an update-check response locally,
@@ -6061,6 +6074,8 @@ const tabletModule = require('./src/tablet.js')({ app, db, broadcastUpdate, getS
 // ── Layout API ────────────────────────────────────────────────────────────────
 // This code lives in src/layout-api.js. It runs here, at the same place in the file as before.
 require('./src/layout-api.js')({ app, db, markHostEditing, broadcastUpdate, reloadCameraService, resolveDisplay, updateSetting });
+// The Timer widget's Start / Pause / Reset and +/- minutes, tapped on the wall (src/timer-api.js).
+require('./src/timer-api.js').register({ app, db, broadcastUpdate });
 
 // ── Todoist proxy — uses personal API token ───────────────────────────────────
 // This code lives in src/todoist.js. It runs here, at the same place in the file as before.
@@ -6076,7 +6091,22 @@ const { haRequest, haRequestWith, getHaHealth } = require('./src/ha-core.js')({ 
 
 // ── Home Assistant Areas (WebSocket-only) ───────────────────────────────────
 // This code lives in src/ha-areas.js. It runs here, at the same place in the file as before.
-const { haWsRequest, haStateCache } = require('./src/ha-areas.js')({ URL, WebSocketClient, app, getSetting, haRequest });
+// The live websocket to Home Assistant (src/ha-live.js): created first because the state route in ha-areas.js tells it what the wall is watching, started once the state cache exists.
+const haLive = require('./src/ha-live.js')({});
+const { haWsRequest, haStateCache, trimHaState } = require('./src/ha-areas.js')({ URL, WebSocketClient, app, getSetting, haRequest, haLive });
+haLive.start({ URL, WebSocketClient, getSetting, haStateCache, trimHaState, broadcastUpdate, IS_DEMO });
+app.get('/api/ha/live', (req, res) => res.json(haLive.status()));   // is the live connection up (handy when a widget seems slow)
+// A screen with a camera that shows only on an event writes what it sees here, so a missed doorbell can be traced from the host's log. Log lines only, nothing is stored.
+const _trailAt = {};
+app.post('/api/screens/:deviceId/trail', (req, res) => {
+  const id = String(req.params.deviceId || '').replace(/[^\w-]/g, '').slice(0, 40);
+  const now = Date.now();
+  if (now - (_trailAt[id] || 0) < 1000) return res.json({ ok: true, skipped: true });
+  _trailAt[id] = now;
+  const list = Array.isArray(req.body && req.body.entries) ? req.body.entries.slice(0, 40) : [];
+  for (const e of list) { try { console.log('[trail] ' + id + ' ' + JSON.stringify(e).slice(0, 700)); } catch {} }
+  res.json({ ok: true, count: list.length });
+});
 
 // ── Home Assistant Tier 2: controlling devices, not just reading them ──────
 // This code lives in src/ha-actions.js. It runs here, at the same place in the file as before.
@@ -6093,6 +6123,13 @@ const { getStocks, getAllStockTickersFromLayouts } = require('./src/stocks.js')(
 // ── Reminder recurrence engine ──────────────────────────────────────────────
 // This code lives in src/reminder-recurrence.js. It runs here, at the same place in the file as before.
 const { reminderOccursOnDateServer } = require('./src/reminder-recurrence.js')({});
+
+// ── Home automation surface (notify / status / agenda / events under the automation token) ─────────
+// This code lives in src/automation-api.js. It runs here, after notifications, events and reminders exist.
+const automationApi = require('./src/automation-api.js')({ app, db, APP_VERSION, DEVICE_ID, SCREEN_ONLINE_MS, localDateStr, localHHMM, listEvents, reminderOccursOnDateServer, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a), sendScreenCommand, getSetting, setSetting });
+// Rules that watch Home Assistant act the moment the live connection reports a change (and still on the periodic pass when it is down); a restart sends screens back from a held display.
+haLive.onChange((id, newState) => checkHaAlertsFor(id, newState));
+setTimeout(() => automationApi.settleLayoutAfterBoot(), 30 * 1000);
 
 // ── Daily Briefing email ───────────────────────────────────────────────────────
 // This code lives in src/briefing.js. It runs here, at the same place in the file as before.
@@ -6127,6 +6164,7 @@ require('./src/briefing-recipients.js')({ app, db, getEmailSettings, getBriefing
 // ── Self-update API ───────────────────────────────────────────────────────────
 
 // Current running version (shown in the app's Update section).
+supportLog.register({ app, version: APP_VERSION, deployment: DEPLOYMENT });
 app.get('/api/version', (req, res) => {
   // `deployment` lets the Settings UI show the right update guidance —
   // 'container' can't self-update (pull a new image instead); 'windows'/'pi'
@@ -7002,8 +7040,10 @@ function downloadToFile(fileUrl, destPath) {
 // what genuinely gates sync. This just lets the wizard say "we don't
 // recognize that key" immediately, rather than only discovering a mismatch
 // later when the first background sync silently fails.
+// A key saved before keys were tidied (typed in lowercase or with spaces) is put in the standard form once, at start.
+try { const k0 = getSetting('update_license_key'); if (k0 && normalizeLicenseKey(k0) !== k0) db.prepare(`UPDATE settings SET value = ? WHERE key = 'update_license_key'`).run(normalizeLicenseKey(k0)); } catch { /* no settings table yet */ }
 app.post('/api/validate-license', async (req, res) => {
-  const key = (req.body && req.body.licenseKey || '').trim();
+  const key = normalizeLicenseKey(req.body && req.body.licenseKey);
   if (!key) return res.json({ valid: false });
   const serverUrl = resolveUpdateServerUrl();
   if (!serverUrl) return res.json({ valid: null }); // no server configured — can't check either way

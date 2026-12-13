@@ -1,0 +1,13 @@
+    /* ── Wall popup: a photo over everything for a few seconds (the camera one uses #camera-overlay) ── */
+    #wall-popup { position:fixed; inset:0; z-index:96; display:flex; align-items:center; justify-content:center; background:rgba(2,4,10,0.94); cursor:pointer; }
+    #wall-popup img { max-width:100%; max-height:100%; object-fit:contain; }
+    #wall-popup .wp-title { position:absolute; left:0; right:0; bottom:0; padding:3vmin 4vmin; font-size:4vmin; text-align:center; color:#fff; background:linear-gradient(transparent, rgba(0,0,0,0.65)); }
+
+    /* ── Appointment alert: what is coming up, over everything, until tapped or a minute has passed ── */
+    #appt-alert { position:fixed; inset:0; z-index:97; display:flex; align-items:center; justify-content:center; padding:4vmin; background:rgba(2,4,10,0.82); cursor:pointer; }
+    #appt-alert .aa-card { max-width:90%; min-width:min(70vmin, 90%); padding:5vmin 6vmin; border-radius:3vmin; background:#12172a; color:#e8edf5; text-align:center; box-shadow:0 3vmin 9vmin -2vmin rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.14); }
+    #appt-alert .aa-head { font-size:2.6vmin; letter-spacing:0.12em; text-transform:uppercase; color:#8fb4e8; font-weight:700; margin-bottom:3vmin; }
+    #appt-alert .aa-row + .aa-row { margin-top:3vmin; padding-top:3vmin; border-top:1px solid rgba(255,255,255,0.12); }
+    #appt-alert .aa-when { font-size:3.6vmin; color:#9aa3b8; font-variant-numeric:tabular-nums; }
+    #appt-alert .aa-title { font-size:7vmin; font-weight:800; line-height:1.15; margin-top:1vmin; overflow-wrap:anywhere; }
+    #appt-alert .aa-tap { margin-top:4vmin; font-size:2.4vmin; color:#9aa3b8; }

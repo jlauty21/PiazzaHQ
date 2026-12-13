@@ -297,6 +297,25 @@ function openEntityPickerMulti(w) {
         <select class="form-input" id="ha-area-filter" style="width:100%;font-size:14px;padding:10px 12px;margin-bottom:10px">
           <option value="">All areas</option>
         </select>
+        <select class="form-input" id="ha-type-filter" style="width:100%;font-size:14px;padding:10px 12px;margin-bottom:10px">
+          <option value="">All types</option>
+          <option value="scene">Scenes</option>
+          <option value="script">Scripts</option>
+          <option value="person,device_tracker">People</option>
+          <option value="vacuum,lawn_mower">Vacuums &amp; mowers</option>
+          <option value="weather">Weather</option>
+          <option value="light">Lights</option>
+          <option value="switch,input_boolean">Switches</option>
+          <option value="lock">Locks</option>
+          <option value="cover">Covers &amp; blinds</option>
+          <option value="climate">Thermostats</option>
+          <option value="media_player">Media players</option>
+          <option value="sensor,binary_sensor">Sensors</option>
+        </select>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button type="button" class="btn" id="ha-add-shown" style="flex:1;background:var(--card);border:1px solid var(--border);margin-top:0;padding:10px 12px;font-size:13px">Add all shown</button>
+          <button type="button" class="btn" id="ha-remove-shown" style="flex:1;background:var(--card);border:1px solid var(--border);margin-top:0;padding:10px 12px;font-size:13px">Remove all shown</button>
+        </div>
         <div id="ha-entity-list" style="font-size:13px;color:var(--muted)">Loading…</div>
       </div>
     </div>`;
@@ -358,6 +377,8 @@ function openEntityPickerMulti(w) {
       const entityAreas = (cachedHaAreas && cachedHaAreas.entityAreas) || {};
       list = list.filter(en => entityAreas[en.entity_id] === areaId);
     }
+    const types = ($('ha-type-filter') ? $('ha-type-filter').value : '').split(',').filter(Boolean);
+    if (types.length) list = list.filter(en => types.includes(en.entity_id.split('.')[0]));
     if (q) list = list.filter(en => en.friendly_name.toLowerCase().includes(q) || en.entity_id.toLowerCase().includes(q));
     return list;
   };
@@ -421,6 +442,17 @@ function openEntityPickerMulti(w) {
 
   $('ha-entity-search').addEventListener('input', () => renderList(currentList()));
   $('ha-area-filter').addEventListener('change', () => renderList(currentList()));
+  $('ha-type-filter').addEventListener('change', () => renderList(currentList()));
+  // Everything the filters show, in one tap (a whole set of scenes, every person). Entities an area already brings in are left alone.
+  $('ha-add-shown').addEventListener('click', () => {
+    currentList().forEach(e => { if (!isCoveredByArea(e.entity_id) && !w.haEntityIds.some(en => en.id === e.entity_id)) w.haEntityIds.push({ id: e.entity_id, room: '' }); });
+    renderList(currentList());
+  });
+  $('ha-remove-shown').addEventListener('click', () => {
+    const shown = new Set(currentList().map(e => e.entity_id));
+    w.haEntityIds = w.haEntityIds.filter(en => !shown.has(en.id));
+    renderList(currentList());
+  });
 }
 
 // Multi-select picker for the Group Control widget — same search/area-filter
@@ -999,6 +1031,8 @@ async function renderSettings() {
   // (e.g. the "zip" command missing on this Pi) shows a clear error message
   // instead of the browser just navigating to a raw JSON error page.
   renderSettings_wireBackup();
+  renderSettings_wireSupportLog();
+  renderSettings_wireAppointmentAlerts();
 
   // ── Backup restore ───────────────────────────────────────────────────────
   // Deliberately a separate, more cautious flow than the download side: picking

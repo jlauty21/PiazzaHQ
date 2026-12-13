@@ -105,14 +105,14 @@ module.exports = function registerRecipes({ path, fs, crypto, app, db, UPLOAD_DI
     };
   }
   // The whole recipe. `servings` (optional) scales the ingredient lines: ingredient.display is what to show at that many servings.
-  function fullOut(r, servings) {
+  function fullOut(r, servings, units) {
     const base = Number(r.servings) > 0 ? Number(r.servings) : 4;
     const want = Number(servings) > 0 ? clampNum(servings, 0.5, 1000, base) : base;
     const factor = want / base;
     const inPantry = pantryMatcher();
     const ings = db.prepare(`SELECT * FROM recipe_ingredients WHERE recipe_id = ? ORDER BY position ASC, id ASC`).all(r.id).map((i) => ({
       pantry: inPantry(i.name), id: i.id, position: i.position, group_label: i.group_label || '', quantity: i.quantity, quantity_max: i.quantity_max, unit: i.unit || '', name: i.name,
-      note: i.note || '', raw: i.raw || '', display: ingredientDisplay(i, factor),
+      note: i.note || '', raw: i.raw || '', display: ingredientDisplay(i, factor, units),
     }));
     const steps = db.prepare(`SELECT id, position, text, timer_sec FROM recipe_steps WHERE recipe_id = ? ORDER BY position ASC, id ASC`).all(r.id);
     return { ...listOut(r), notes: r.notes || '', source_url: r.source_url || '', source_name: r.source_name || '', created_at: r.created_at,
@@ -175,7 +175,7 @@ module.exports = function registerRecipes({ path, fs, crypto, app, db, UPLOAD_DI
   app.get('/api/recipes/:id', (req, res) => {
     const r = recipeRow(Number(req.params.id));
     if (!r) return res.status(404).json({ error: 'That recipe no longer exists.' });
-    res.json(fullOut(r, req.query.servings));
+    res.json(fullOut(r, req.query.servings, req.query.units));       // ?units=metric or ?units=us shows the amounts in that system
   });
 
   // The recipe as a PDF at the servings asked for (for printing from a phone: it opens in the phone's own viewer, where Share and Print work). inline, so a browser shows it.

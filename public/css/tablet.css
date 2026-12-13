@@ -336,3 +336,98 @@ button { font-family: inherit; color: inherit; }
 .tb-tile.gh-tile.t-small .w-gamehub { --gh-font: clamp(10px, 3.8cqw, 18px); } .tb-tile.gh-tile.t-large .w-gamehub { --gh-font: clamp(13px, 5.2cqw, 25px); }
 .tb-ghbody { min-height: 120px; overflow: visible; height: auto; } .tb-ghpk { width: 100%; }
 .tb-sheet.tb-ghsheet { width: min(900px, 100%); }
+
+/* A page that shows one recipe on the whole screen (js/tablet/12-recipe-page.js). The text grows with --rps (set from the A− / A+ buttons). Two columns on a wide screen: the ingredients and the steps,
+   each scrolling on its own; on a narrow one (a phone, or a tablet held upright) one of them at a time, chosen with the two tabs. */
+.tb-grid.rp { display: block; padding: 0; overflow: hidden !important; touch-action: auto; }
+.tb-rp { --rps: 1; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px 12px; min-height: 0; }
+.tb-rp h1 { margin: 0; font-size: calc(30px * var(--rps)); line-height: 1.15; font-weight: 700; } .tb-rp h2 { margin: 0 0 10px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; } .tb-rp h2 small { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 6px; }
+.rp-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; flex: 0 0 auto; } .rp-title { flex: 1 1 260px; min-width: 0; } .rp-title h1 { overflow-wrap: anywhere; }
+.rp-meta { display: block; margin-top: 4px; color: var(--muted); font-size: 16px; } .rp-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .rp-bar .tb-btn { min-height: 48px; min-width: 48px; } .rp-size { display: inline-flex; gap: 6px; }
+.rp-note { margin: auto; max-width: 520px; text-align: center; color: var(--muted); font-size: 20px; display: flex; flex-direction: column; gap: 8px; } .rp-note b { color: var(--text); font-size: 24px; }
+.rp-timers { display: none; flex: 0 0 auto; gap: 10px; flex-wrap: wrap; } .rp-timers.on { display: flex; }
+.rp-chip { border: 1px solid var(--accent); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font-size: 18px; cursor: pointer; } .rp-chip b { margin-left: 6px; font-variant-numeric: tabular-nums; }
+.rp-chip.ring { background: var(--red); border-color: var(--red); color: #fff; animation: tb-shake .5s 4; }
+.rp-tabs { display: none; flex: 0 0 auto; } .rp-tabs small { opacity: .75; margin-left: 4px; }
+.rp-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); gap: 24px; }
+.rp-ing, .rp-steps, .rp-pick { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-right: 6px; padding-bottom: 24px; }
+.rp-photo { width: 100%; max-height: 24vh; object-fit: cover; border-radius: 16px; margin-bottom: 12px; display: block; }
+.rp-ing .tb-rowchk { font-size: calc(20px * var(--rps)); min-height: calc(58px * var(--rps)); } .rp-ing .tb-rowchk.got .tb-rowtext { color: var(--muted); text-decoration: line-through; }
+.rp-group { margin: 10px 2px 2px; font-weight: 700; color: var(--muted); font-size: 15px; letter-spacing: .06em; text-transform: uppercase; list-style: none; }
+.rp-steplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.rp-step { display: flex; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 2px solid var(--line); background: var(--surface); border-radius: 18px; cursor: pointer; font-size: calc(22px * var(--rps)); line-height: 1.4; }
+.rp-step.cur { border-color: var(--accent); background: var(--surface-hi); } .rp-step.done { opacity: .55; } .rp-step.done .rp-st { text-decoration: line-through; }
+.rp-sn { flex: 0 0 calc(44px * var(--rps)); height: calc(44px * var(--rps)); border-radius: 50%; background: var(--accent); color: #06101f; font-weight: 800; font-size: calc(22px * var(--rps)); display: flex; align-items: center; justify-content: center; } .rp-step.done .rp-sn { background: var(--green); }
+.rp-st { flex: 1; min-width: 0; overflow-wrap: anywhere; align-self: center; }
+.rp-timer { flex: 0 0 auto; align-self: center; font-size: calc(18px * var(--rps)); min-height: 52px; font-variant-numeric: tabular-nums; } .rp-timer.run { background: var(--accent); color: #06101f; } .rp-timer.ring { background: var(--red); color: #fff; animation: tb-shake .5s 4; }
+.rp-all { margin: 0 0 12px; font-size: 22px; font-weight: 700; color: var(--green); }
+.rp-notes { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: var(--surface); color: var(--muted); font-size: calc(18px * var(--rps)); } .rp-notes p { margin: 6px 0 0; white-space: pre-wrap; color: var(--text); }
+.rp-pick { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
+.rp-menu, .rp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.rp-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 16px; font-size: 19px; cursor: pointer; min-height: 64px; overflow: hidden; }
+.rp-card.menu { border-color: var(--accent); min-height: 84px; justify-content: center; } .rp-card small { color: var(--muted); font-size: 15px; } .rp-card b { overflow-wrap: anywhere; }
+.rp-cardpic { align-self: stretch; height: 96px; border-radius: 10px; background: center / cover var(--surface-hi); display: flex; align-items: center; justify-content: center; font-size: 36px; }
+.rp-again-end { display: none; margin: 16px 0 0; } .rp-search { display: flex; gap: 10px; align-items: center; } .rp-search .tb-input { flex: 1; } .rp-search .tb-seg { flex: 0 0 auto; } .rp-more { grid-column: 1 / -1; color: var(--muted); margin: 4px 0 0; }
+.tb-tab.ring { animation: tb-pulse 1s infinite; background: var(--red); color: #fff; }       /* a pulse, not a shake: the tab must stay where a finger can hit it */
+@keyframes tb-pulse { 50% { opacity: .55; } }
+.tb-rp.narrow { padding: 12px 14px 8px; gap: 10px; } .tb-rp.narrow .rp-tabs { display: flex; } .tb-rp.narrow .rp-cols { grid-template-columns: minmax(0, 1fr); }
+.tb-rp.narrow[data-tab="steps"] .rp-ing, .tb-rp.narrow[data-tab="ing"] .rp-steps { display: none; }
+.tb-rp.narrow .rp-bar { gap: 8px 10px; } .tb-rp.narrow .rp-title { order: 3; flex-basis: 100%; } .tb-rp.narrow .rp-tools { gap: 8px; flex-wrap: nowrap; } .tb-rp.narrow .rp-tools > [data-rp="again"] { display: none; } .tb-rp.narrow .rp-bar .tb-btn { min-height: 44px; min-width: 44px; } .tb-rp.narrow .rp-again-end { display: block; } .tb-rp.narrow h1 { font-size: calc(24px * var(--rps)); } .tb-rp.narrow .rp-photo { display: none; }
+.tb-rp.narrow .rp-menu, .tb-rp.narrow .rp-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+@media (prefers-reduced-motion: reduce) { .rp-chip.ring, .rp-timer.ring, .tb-tab.ring { animation: none; } }
+
+.tb-prow-opts { flex: 1 0 100%; display: flex; gap: 12px; flex-wrap: wrap; } .tb-prow-opts label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 14px; flex: 1 1 200px; }
+
+.rp-set { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin: 0 0 16px; } .rp-set > b { font-size: 18px; } .rp-set small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.rp-ingrow.pending, .rp-step.pending { outline: 3px dashed var(--accent); outline-offset: -3px; }
+
+/* ── the Apple TV remote (13-apple-remote.js): laid out and colored like the remote built into an iPhone, whatever the tablet's theme ── */
+.tb-atv-ov { background: rgba(0, 0, 0, .88); }
+.tb-sheet.tb-atv { width: min(400px, 100%); background: #000; border-color: #1c1c1e; border-radius: 34px; padding: 18px 18px 14px; gap: 16px; color: #f2f2f7; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.tb-atv .atv-k { border: 0; padding: 0; margin: 0; font: inherit; color: #f2f2f7; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; }
+.tb-atv .atv-k svg { width: 46%; height: 46%; }
+.tb-atv .atv-none { visibility: hidden; }
+.tb-atv .atv-c { width: 58px; height: 58px; border-radius: 50%; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); flex: 0 0 auto; transition: background .12s, transform .12s; }
+.tb-atv .atv-c:active, .tb-atv .atv-f:active, .tb-atv .atv-v:active, .tb-atv .atv-pill:active { background: #3a3a3c; transform: scale(.96); }
+.tb-atv .atv-top { display: flex; align-items: center; gap: 10px; }
+.tb-atv .atv-name { flex: 1; min-width: 0; height: 58px; border-radius: 29px; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; font-size: 19px; font-weight: 600; }
+.tb-atv .atv-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-atv .atv-badge { flex: 0 0 auto; background: #f2f2f7; color: #000; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 4px 3px; letter-spacing: -.02em; }
+.tb-atv .atv-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #48484a; }
+.tb-atv .atv-dot.on { background: #30d158; }
+.tb-atv .atv-pad { position: relative; height: clamp(250px, 50vh, 440px); border-radius: 30px; background: #1c1c1e; overflow: hidden; touch-action: none; cursor: pointer; }
+.tb-atv .atv-hint { position: absolute; inset: 0 0 64px; display: grid; place-items: center; color: #636366; font-size: 15px; pointer-events: none; transition: opacity .4s; }
+.tb-atv .atv-pad.used .atv-hint { opacity: 0; }
+.tb-atv .atv-touch { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 70%); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.tb-atv .atv-touch.on { opacity: 1; }
+.tb-atv .atv-pad::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: inherit; }
+.tb-atv .atv-pad.tap::after { background: rgba(255, 255, 255, .07); animation: atv-flash .25s ease-out; }
+.tb-atv .atv-pad.n-up::after { background: linear-gradient(to bottom, rgba(255, 255, 255, .13), transparent 35%); animation: atv-flash .3s ease-out; }
+.tb-atv .atv-pad.n-down::after { background: linear-gradient(to top, rgba(255, 255, 255, .13), transparent 35%); animation: atv-flash .3s ease-out; }
+.tb-atv .atv-pad.n-left::after { background: linear-gradient(to right, rgba(255, 255, 255, .13), transparent 35%); animation: atv-flash .3s ease-out; }
+.tb-atv .atv-pad.n-right::after { background: linear-gradient(to left, rgba(255, 255, 255, .13), transparent 35%); animation: atv-flash .3s ease-out; }
+@keyframes atv-flash { from { opacity: 1; } to { opacity: 0; } }
+.tb-atv .atv-vol { position: absolute; right: 10px; top: 50%; transform: translateY(calc(-50% - 28px)); display: flex; flex-direction: column; gap: 2px; background: #2c2c2e; border-radius: 26px; overflow: hidden; z-index: 1; }
+.tb-atv .atv-v { width: 46px; height: 54px; background: transparent; }
+.tb-atv .atv-v svg { width: 22px; height: 22px; }
+.tb-atv .atv-foot { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: space-between; padding: 0 16px; z-index: 1; }
+.tb-atv .atv-f { width: 52px; height: 52px; border-radius: 50%; background: transparent; }
+.tb-atv .atv-f svg { width: 34px; height: 34px; }
+.tb-atv .atv-bottom { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; }
+.tb-atv .atv-big { width: 76px; height: 76px; }
+.tb-atv .atv-back { width: 100px; height: 100px; }
+.tb-atv .atv-back svg { width: 40%; height: 40%; stroke-width: 1.6; }
+.tb-atv .atv-own { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tb-atv .atv-pill { border: 0; border-radius: 20px; min-height: 40px; padding: 0 16px; background: #1c1c1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); color: #f2f2f7; font: inherit; font-size: 15px; cursor: pointer; }
+.tb-atv .atv-edit { border: 0; background: none; color: #8e8e93; font: inherit; font-size: 14px; padding: 4px; cursor: pointer; align-self: center; }
+.tb-atv button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+@media (max-height: 640px) { .tb-sheet.tb-atv { gap: 10px; padding-top: 12px; } .tb-atv .atv-c { width: 50px; height: 50px; } .tb-atv .atv-name { height: 50px; } .tb-atv .atv-big { width: 64px; height: 64px; } .tb-atv .atv-back { width: 80px; height: 80px; } }
+@media (prefers-reduced-motion: reduce) { .tb-atv .atv-pad::after { animation: none !important; } .tb-atv .atv-c, .tb-atv .atv-touch { transition: none; } }
+
+/* ── the Recipe tile (js/tablet/12-recipe-page.js): the cooking view in a tile of any size from three cells wide and two high, or on the whole screen when a smaller tile is tapped ── */
+.tb-tile.rc-tile { position: relative; display: block; padding: 0; overflow: hidden; text-align: left; cursor: default; }
+.rc-slot { position: absolute; inset: 0; min-height: 0; } .rc-note { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 16px; }
+.tb-rp.tile { padding: 8px 12px 6px; gap: 8px; } .tb-rp.tile .rp-bar { gap: 6px 10px; } .tb-rp.tile .rp-bar .tb-btn { min-height: 40px; min-width: 40px; } .tb-rp.tile .rp-meta { font-size: 13px; margin-top: 2px; } .tb-rp.tile .rp-title { flex-basis: 180px; }
+.tb-rp.tile h2 { margin-bottom: 6px; font-size: 13px; }
+.tb-rpfull { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; } .tb-rpfull > .tb-rp { flex: 1 1 auto; min-height: 0; }
+.rp-x { font-weight: 700; }

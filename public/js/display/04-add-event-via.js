@@ -945,8 +945,10 @@ function renderMiniCalGrid(widget) {
     // free, rather than needing their own separate cap. Listed first (they were
     // planned further ahead, generally the more significant entry for the day).
     const spanTouches = spanTouchByDate[ds] || [];
-    const spanDotEvents = multiDayStyle === 'dot' ? spanTouches.map(t => t.event) : [];
-    const allDayEventsForDisplay = multiDayStyle === 'dot' ? [...spanDotEvents, ...allDayEvents] : allDayEvents;
+    // 'start' style: the same, but only on the day the event starts (or the first day shown, for one that began before it), so a trip with its times is listed once
+    const listsSpans = multiDayStyle === 'dot' || multiDayStyle === 'start';
+    const spanDotEvents = listsSpans ? spanTouches.filter(t => multiDayStyle === 'dot' || t.isStart || (ds === dateStrs[0] && t.event.date < ds)).map(t => t.event) : [];
+    const allDayEventsForDisplay = listsSpans ? [...spanDotEvents, ...allDayEvents] : allDayEvents;
     const hardCap = (widget && widget.calMaxEventsPerDay) ? widget.calMaxEventsPerDay : 0;
     const dayEvents = hardCap > 0 ? allDayEventsForDisplay.slice(0, hardCap) : allDayEventsForDisplay;
     const moreCount = allDayEventsForDisplay.length - dayEvents.length;

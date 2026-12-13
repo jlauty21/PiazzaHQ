@@ -1620,6 +1620,11 @@ function renderRecipeAdvancedSettings(w) {
       <label>Show the picture</label>
       <input type="checkbox" id="rcw-photo" ${w.rcShowPhoto === false ? '' : 'checked'}>
     </div>
+    <div class="was-toggle-row">
+      <label>Let people choose a recipe on the wall</label>
+      <input type="checkbox" id="rcw-pick" ${w.rcPick === false ? '' : 'checked'}>
+    </div>
+    <p class="was-hint" style="margin-top:0">Adds a "Choose a recipe" button to the widget, for a recipe that is not on the meal plan. The choice stays until tomorrow on that screen, then it goes back to the setting above.</p>
     <div class="was-row">
       <label>Font Size (px)</label>
       <div class="was-range-row">
@@ -1645,6 +1650,8 @@ function wireRecipeAdvancedSettings(w) {
   if (show) show.addEventListener('change', (e) => { w.rcShow = e.target.value; again(); });
   const photo = document.getElementById('rcw-photo');
   if (photo) photo.addEventListener('change', (e) => { w.rcShowPhoto = e.target.checked; again(); });
+  const pick = document.getElementById('rcw-pick');
+  if (pick) pick.addEventListener('change', (e) => { if (e.target.checked) delete w.rcPick; else w.rcPick = false; again(); });
   const font = document.getElementById('rcw-font-range');
   if (font) font.addEventListener('input', (e) => { w.rcFontPx = parseInt(e.target.value, 10); document.getElementById('rcw-font-val').textContent = w.rcFontPx + 'px'; again(); });
   const sel = document.getElementById('rcw-recipe');

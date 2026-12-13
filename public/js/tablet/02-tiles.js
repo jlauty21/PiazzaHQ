@@ -221,6 +221,7 @@ function tbTileHtml(tile) {
   const cls = `tb-tile t-${tile.text_size === 'small' ? 'small' : tile.text_size === 'large' ? 'large' : 'normal'}${tile.w === 1 ? ' w1' : ''}${tile.h === 1 ? ' h1' : ''}${v.alert ? ' alert' : ''}${v.still ? ' static' : ''}${v.offline ? ' offline' : ''}${failed ? ' failed' : ''}${busy ? ' busy' : ''}${v.camera ? ' cam' : ''}${tile._hidden ? ' phone-hidden' : ''}${tile._compact ? ' pc' : ''}${tile._narrow ? ' pn' : ''}`;
   if (v.inlineRemote) return `<div class="${cls} remote-inline${tile.phone_h === 'compact' ? ' rk-c' : tile.phone_h === 'tall' ? ' rk-t' : ''}" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}">${tbRemoteInlineHtml(tile, v.label)}</div>`;
   if (v.big) return `<div class="${cls}" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}"><div class="tb-big" data-tb-clock></div></div>`;
+  if (v.rc) return `<div class="${cls} rc-tile" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}"><div class="rc-slot" data-rcslot="${tbEsc(tile.id)}"></div></div>`;
   if (v.gh) return `<div class="${cls} gh-tile" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}"${v.still ? '' : ' role="button" tabindex="0"'}><div class="w-gamehub tb-ghin">${v.gh}</div></div>`;
   if (v.camera) return `<button type="button" class="${cls}${tile.fit === 'contain' ? ' fit-contain' : ''}" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}"><img class="tb-cam" data-cam="${tbEsc(v.camera)}" alt="">${tile.live ? `<span class="tb-livebox" data-livebox="${tbEsc(v.camera)}"></span>` : ''}<span class="tb-camlabel">${tbEsc(v.label)}${v.state ? ' · ' + tbEsc(v.state) : ''}</span></button>`;
   if (v.bg) return `<button type="button" class="${cls} photo" style="${style.join(';')};background-image:url('${tbEsc(v.bg)}')" data-tile="${tbEsc(tile.id)}"><span class="tb-camlabel">${tbEsc(v.label)}</span></button>`;
@@ -237,7 +238,7 @@ function tbTileHtml(tile) {
   const items = v.items && v.items.length ? '<ul class="tb-checks">' + v.items.map((i) => '<li class="tb-chk" data-chk="' + tbEsc(i.key) + '" role="checkbox" aria-checked="false" tabindex="0"><span class="tb-box"></span><span>' + tbEsc(i.text) + '</span></li>').join('') + (v.more ? '<li class="tb-more">+' + v.more + ' <span>more</span></li>' : '') + '</ul>' : '';
   const lines = v.lines && v.lines.length ? `<ul class="tb-lines">${v.lines.slice(0, Math.max(2, tile.h * 3)).map(tbLineHtml).join('')}</ul>` : '';
   return `<${tag} ${v.still ? '' : 'type="button"'} class="${cls}" style="${style.join(';')}" data-tile="${tbEsc(tile.id)}">${head}
-    <span class="tb-body">${v.bigText ? `<span class="tb-bigtext"${v.timer ? ' data-tb-timer' : ''}>${tbEsc(v.bigText)}</span>` : ''}<span class="tb-label">${tbEsc(v.label)}</span>${v.state ? `<span class="tb-state">${tbEsc(v.state)}</span>` : ''}${v.bar != null ? `<span class="tb-bar"><i style="width:${Math.max(0, Math.min(100, v.bar))}%"></i></span>` : ''}${items}${lines}</span>${v.spark ? `<span class="tb-sparkwrap">${v.spark}</span>` : ''}</${tag}>`;
+    <span class="tb-body">${v.bigText ? `<span class="tb-bigtext"${v.timer ? ' data-tb-timer' : ''}>${tbEsc(v.bigText)}</span>` : ''}<span class="tb-label">${tbEsc(v.label)}</span>${v.state ? `<span class="tb-state"${v.rcsum ? ` data-rcsum="${tbEsc(v.rcsum)}"` : ''}>${tbEsc(v.state)}</span>` : ''}${v.bar != null ? `<span class="tb-bar"><i style="width:${Math.max(0, Math.min(100, v.bar))}%"></i></span>` : ''}${items}${lines}</span>${v.spark ? `<span class="tb-sparkwrap">${v.spark}</span>` : ''}</${tag}>`;
 }
 
 // ── data the tiles show ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -560,11 +561,11 @@ async function tbTilePin(title) {
   if (!TB.pinSet) { if (TB.pinOptional) return ''; tbToast('This tile needs a PIN. Set a tablet PIN in the Piazza HQ app: Settings, Security, Tablet PIN. (Or turn on "Let tiles that need a PIN work without one" there.)', 9000); return null; }
   return tbPinPad(title, 'Enter the PIN to continue');
 }
-// One press on the on-screen remote of a tile. The server finds the command in the saved layout.
-async function tbRemotePress(tile, key, index) {
+// One press on the on-screen remote of a tile. The server finds the command in the saved layout. pinGiven: a PIN already asked for (the Apple TV pad asks once while it is open).
+async function tbRemotePress(tile, key, index, pinGiven) {
   if (tbPreviewBlock()) return false;
-  let pin = '';
-  if (tile.needs_pin) { pin = await tbTilePin(tile.label || 'PIN needed'); if (pin === null) return false; }
+  let pin = pinGiven !== undefined ? pinGiven : '';
+  if (tile.needs_pin && pinGiven === undefined) { pin = await tbTilePin(tile.label || 'PIN needed'); if (pin === null) return false; }
   tbFeedback('tap');
   const r = await tbApi(`/api/tablets/${encodeURIComponent(TB.id)}/remote-press`, { method: 'POST', body: JSON.stringify(index !== undefined ? { tileId: tile.id, index, pin } : { tileId: tile.id, key, pin }) });
   if (!tbOk(r)) { tbToast(r && r.__networkError ? 'The home hub is not reachable.' : r && r.error ? r.error : 'That did not work.'); tbFeedback('fail'); return false; }
@@ -744,6 +745,7 @@ async function tbDetails(tile, forced) {
     return;
   }
   const d = tbDomain(tile.ref);
+  if (d === 'remote' && tbAtvLook(tile)) { box.remove(); tbAppleRemote(tile, v); return; }
   const s = await tbApi('/api/ha/state/' + encodeURIComponent(tile.ref)), x = tbOk(s) && s.entity_id ? s : {};
   if (d === 'light') {
     slider('Brightness', x.brightness != null ? Math.max(1, Math.round(x.brightness / 255 * 100)) : 80, 1, 100, (n) => tbSendHa(tile, 'set_brightness', { brightness_pct: n }), 'tb-bright');
@@ -815,7 +817,7 @@ async function tbDetails(tile, forced) {
       if (c) { b.dataset.custom = ci; b.addEventListener('click', () => tbRemotePress(tile, null, ci)); } else { b.dataset.key = id; b.addEventListener('click', () => tbRemotePress(tile, id)); }
       pad.appendChild(b);
     });
-    if (!ordered) ['power', 'source', 'mute', 'vol_up', 'up', 'ch_up', 'left', 'ok', 'right', 'vol_down', 'down', 'ch_down', 'back', 'home', 'menu', 'rewind', 'play_pause', 'forward', 'info'].forEach((k) => {
+    if (!ordered) TM_PAD_ORDER.forEach((k) => {
       if (!tmRemoteCommand(cfg, k)) { pad.appendChild(document.createElement('span')); return; }
       any = true;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb-btn tb-rkey' + (k === 'ok' ? ' primary' : ''); b.dataset.key = k; b.textContent = names[k]; b.setAttribute('aria-label', names[k]);

@@ -441,6 +441,7 @@ const HA_DOMAIN_ICONS = {
   light: '💡', switch: '🔌', fan: '🌀', input_boolean: '🔘',
   climate: '🌡️', scene: '🎬', script: '▶️',
   lock: '🔒', cover: '🪟', media_player: '📺', sensor: '📊', binary_sensor: '📊',
+  vacuum: '🤖', lawn_mower: '🚜', person: '🧑', device_tracker: '📍', weather: '⛅',
 };
 function haDomainIcon(domain) { return HA_DOMAIN_ICONS[domain] || '🏠'; }
 
@@ -612,6 +613,47 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
       <div class="ha-toggle-state">${escapeHtmlD(stText)}</div>`;
   }
 
+  // A robot vacuum or a lawn mower: what it is doing, its battery, and the three things you want from the wall (start, pause, send it home).
+  if (domain === 'vacuum' || domain === 'lawn_mower') {
+    const mower = domain === 'lawn_mower';
+    const st = String(data.state || '').toLowerCase();
+    const words = { docked: 'Docked', cleaning: 'Cleaning', mowing: 'Mowing', returning: 'Returning to the dock', paused: 'Paused', idle: 'Idle', error: 'Needs attention', unavailable: 'Unavailable' };
+    const stText = words[st] || (st ? st.charAt(0).toUpperCase() + st.slice(1).replace(/_/g, ' ') : '—');
+    const b = (act, glyph, aria) => `<button type="button" class="ha-action-btn" data-entity-id="${escapeHtmlD(entityId)}"
+      data-ha-action="${act}" data-interactive="1"${wAttrs} aria-label="${aria} ${escapeHtmlD(label)}">${glyph}</button>`;
+    const busy = st === 'cleaning' || st === 'mowing' || st === 'returning';
+    return `<div class="ha-label">${escapeHtmlD(label)}</div>
+      <div class="ha-cover-row">${busy ? b(mower ? 'lawn_pause' : 'vacuum_pause', '⏸', 'Pause') : b(mower ? 'lawn_start' : 'vacuum_start', '▶', 'Start')}${b(mower ? 'lawn_dock' : 'vacuum_return', '🏠', 'Send home')}</div>
+      <div class="ha-toggle-state">${escapeHtmlD(stText)}${typeof data.battery === 'number' ? ' · ' + Math.round(data.battery) + '%' : ''}</div>`;
+  }
+
+  // A person (or a tracked phone): at home or away, or in a named place, and for how long. Read-only.
+  if (domain === 'person' || domain === 'device_tracker') {
+    const raw = String(data.state || '');
+    const home = raw === 'home';
+    const place = home ? 'Home' : raw === 'not_home' ? 'Away' : raw ? raw.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—';
+    const initial = (String(label).trim()[0] || '?').toUpperCase();
+    return `<div class="ha-person ${home ? 'home' : 'away'}">
+      <div class="ha-person-dot" aria-hidden="true">${escapeHtmlD(initial)}</div>
+      <div class="ha-person-text"><div class="ha-label">${escapeHtmlD(label)}</div><div class="ha-person-state">${escapeHtmlD(place)}</div></div>
+    </div>`;
+  }
+
+  // A Home Assistant weather entity (a weather station, a forecast integration): the condition and the numbers it reports.
+  if (domain === 'weather') {
+    const cond = String(data.state || '').toLowerCase();
+    const icons = { 'clear-night': '🌙', cloudy: '☁️', exceptional: '⚠️', fog: '🌫️', hail: '🌨️', lightning: '⛈️', 'lightning-rainy': '⛈️', partlycloudy: '⛅', pouring: '🌧️', rainy: '🌧️', snowy: '❄️', 'snowy-rainy': '🌨️', sunny: '☀️', windy: '💨', 'windy-variant': '💨' };
+    const names = { 'clear-night': 'Clear night', partlycloudy: 'Partly cloudy', lightning: 'Thunderstorm', 'lightning-rainy': 'Thunderstorm', pouring: 'Heavy rain', rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', 'windy-variant': 'Windy' };
+    const name = names[cond] || (cond ? cond.charAt(0).toUpperCase() + cond.slice(1).replace(/[-_]/g, ' ') : '—');
+    const bits = [];
+    if (typeof data.targetHumidity === 'number') bits.push('💧 ' + Math.round(data.targetHumidity) + '%');
+    if (typeof data.windSpeed === 'number') bits.push('💨 ' + Math.round(data.windSpeed) + (data.windUnit ? ' ' + data.windUnit : ''));
+    return `<div class="ha-label">${escapeHtmlD(label)}</div>
+      <div class="ha-weather"><span class="ha-weather-icon" aria-hidden="true">${icons[cond] || '🌡️'}</span>
+        <span class="ha-weather-temp">${typeof data.targetTemp === 'number' ? Math.round(data.targetTemp) + escapeHtmlD(data.tempUnit || '°') : ''}</span></div>
+      <div class="ha-toggle-state">${escapeHtmlD(name)}${bits.length ? ' · ' + bits.map(escapeHtmlD).join(' · ') : ''}</div>`;
+  }
+
   // Tier 1 fallback: anything else stays read-only, exactly as before —
   // plus, for a numeric sensor in the Entity Status widget, a 24h sparkline
   // (filled in after render by wireHaSparklines()).
@@ -682,7 +724,7 @@ function renderEntityStatus(widget) {
     : HA_TRIGGER_DOMAINS.has(domain) ? ' ha-trigger-layout'
     : domain === 'cover' ? ' ha-climate-layout'
     : domain === 'lock' ? ' ha-trigger-layout'
-    : domain === 'media_player' ? ' ha-climate-layout' : '';
+    : (domain === 'media_player' || domain === 'vacuum' || domain === 'lawn_mower') ? ' ha-climate-layout' : '';
   const since = (w.haShowSince && data && !data.error) ? haSinceHtml(data.changed) : '';
   return `<div class="w-entitystatus${layoutClass}" style="${style}">${renderHaEntityControl(w.haEntityId, data, label, w.haShowUnit !== false, wAttrs, w.haShowSparkline !== false,
     { unit: String(w.haUnit || '').trim().slice(0, 12), scale: parseFloat(w.haScale), decimals: (w.haDecimals === '' || w.haDecimals == null) ? NaN : Number(w.haDecimals), today: w.haToday === true, range: w.haGraphRange })}${since}</div>`;
@@ -1190,7 +1232,7 @@ async function pollHaAlerts() {
   applyAlertBannerConfig();
   bar.innerHTML = items.map(n => `
     <div class="ha-alert-row" data-notif-key="${escapeHtmlD(n.key)}">
-      <span class="ha-alert-msg">⚠ ${escapeHtmlD(n.body || n.title || 'Alert')}</span>
+      <span class="ha-alert-msg">${n.kind === 'automation' ? '🏠 ' + escapeHtmlD((n.title && n.title !== 'Home' ? n.title + ': ' : '') + (n.body || '')) : '⚠ ' + escapeHtmlD(n.body || n.title || 'Alert')}</span>
       <button type="button" class="ha-alert-x" data-interactive="1" aria-label="Dismiss">✕</button>
     </div>`).join('');
   bar.querySelectorAll('.ha-alert-x').forEach(btn => {

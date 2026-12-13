@@ -192,3 +192,177 @@ function wireRotationSection(w) {
     showToast(def.label + ' added to the rotation');
   });
 }
+
+// ── "Show only when": a widget that appears only while a Home Assistant entity is in a state (w.showWhen = { entityId, op, value, also: [more entity ids], and: [{ entityId, op, value }, ...] }; the wall decides, see
+// haConditionMet in public/js/display/14-widget-rotation.js). The card sits under Rotation in every widget's settings panel. 'also' devices count too (any one is enough), and
+// 'happened in the last' is for devices that report the time of their last event (a doorbell's ring or motion).
+const APP_COND_OPS = [['eq', 'is'], ['ne', 'is not'], ['above', 'is above'], ['below', 'is below'], ['recent', 'happened in the last (seconds)']];
+function appCondName(id) {
+  const ent = typeof cachedHaEntities !== 'undefined' && Array.isArray(cachedHaEntities) ? cachedHaEntities.find((e) => e.entity_id === id) : null;
+  return (ent && ent.friendly_name) || id;
+}
+// One-tap shortcuts for the two cards below. A device preset fills in the whole "Show only when" condition from what Home Assistant has (everyone who is a person, the sun), so nobody has to
+// find the entity; it appears only when those entities exist. A time preset sets From/Until/days. Both replace what was there before (Undo in the layout editor brings it back).
+function appCondPresets(entities) {
+  const list = Array.isArray(entities) ? entities : [];
+  const people = list.map((e) => e && e.entity_id).filter((id) => /^person\./.test(id || ''));
+  const out = [];
+  if (people.length) {
+    out.push({ key: 'home', label: 'Someone is home', showWhen: Object.assign({ entityId: people[0], op: 'eq', value: 'home' }, people.length > 1 ? { also: people.slice(1, 7) } : {}) });
+    out.push({ key: 'away', label: 'Nobody is home', showWhen: Object.assign({ entityId: people[0], op: 'ne', value: 'home' }, people.length > 1 ? { and: people.slice(1, 5).map((id) => ({ entityId: id, op: 'ne', value: 'home' })) } : {}) });
+  }
+  if (list.some((e) => e && e.entity_id === 'sun.sun')) {
+    out.push({ key: 'dark', label: 'After dark', showWhen: { entityId: 'sun.sun', op: 'eq', value: 'below_horizon' } });
+    out.push({ key: 'day', label: 'In daylight', showWhen: { entityId: 'sun.sun', op: 'eq', value: 'above_horizon' } });
+  }
+  return out;
+}
+const APP_SCHED_PRESETS = [
+  { key: 'morning', label: 'Mornings', from: '05:00', to: '10:00' },
+  { key: 'evening', label: 'Evenings', from: '17:00', to: '22:00' },
+  { key: 'night', label: 'Overnight', from: '22:00', to: '06:00' },
+  { key: 'weekdays', label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+  { key: 'weekends', label: 'Weekends', days: [0, 6] },
+];
+function appApplySchedPreset(w, p) {
+  delete w.showFrom; delete w.showTo; delete w.showDays;
+  if (p.from) w.showFrom = p.from;
+  if (p.to) w.showTo = p.to;
+  if (p.days) w.showDays = p.days.slice();
+}
+const appPresetChips = (items, attr) => items.map((p) => '<button type="button" class="cond-chip" ' + attr + '="' + p.key + '">' + appRotEsc(p.label) + '</button>').join('');
+function conditionSectionHtml(w) {
+  const c = w.showWhen && w.showWhen.entityId ? w.showWhen : null;
+  const ent = c && typeof cachedHaEntities !== 'undefined' && Array.isArray(cachedHaEntities) ? cachedHaEntities.find((e) => e.entity_id === c.entityId) : null;
+  const label = c ? appCondName(c.entityId) : 'Choose an entity…';
+  const also = c && Array.isArray(c.also) ? c.also : [];
+  let html = '<div class="settings-row" id="cond-section"><label>🏠 Show only when</label>'
+    + '<div class="rot-hint">Show this widget only while a Home Assistant device is in a certain state, for example a camera only while the doorbell is on. The rest of the time it is hidden (Live Edit shows it dimmed).</div>'
+    + '<div class="cond-quick" id="cond-presets-wrap" style="display:none"><span class="rot-hint">Quick set</span><div class="cond-chips" id="cond-presets"></div></div>'
+    + '<button type="button" class="form-input" id="app-cond-entity" style="text-align:left;cursor:pointer;margin-bottom:8px;' + (c ? '' : 'color:var(--muted)') + '">' + appRotEsc(label) + '</button>';
+  if (c) {
+    const isRecent = c.op === 'recent';
+    html += also.map((id, i) => '<div class="rot-line"><span class="rot-hint" style="flex:1;margin:0">or ' + appRotEsc(appCondName(id)) + '</span><button type="button" class="icon-btn app-cond-also-rm" data-i="' + i + '" aria-label="Remove">✕</button></div>').join('')
+      + '<button type="button" class="icon-btn" id="app-cond-add" style="margin-bottom:8px">+ Or another device</button>'
+      + '<div class="rot-line"><select class="form-input" id="app-cond-op" style="flex:' + (isRecent ? '1 1 100%' : '0 0 38%') + '">'
+      + APP_COND_OPS.map(([v, t]) => '<option value="' + v + '"' + ((c.op || 'eq') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>'
+      + '<input class="form-input" id="app-cond-value" list="app-cond-values" value="' + appRotEsc(c.value == null ? '' : c.value) + '" style="flex:1 1 ' + (isRecent ? '100%' : '0') + ';min-width:0">'
+      + (isRecent ? '' : '<datalist id="app-cond-values">' + [...new Set([ent && ent.state, 'on', 'off', 'home', 'not_home', 'open', 'closed', 'locked', 'unlocked'].filter(Boolean))].map((v) => '<option value="' + appRotEsc(v) + '">').join('') + '</datalist>') + '</div>'
+      + '<div class="rot-hint">' + (isRecent ? 'Shows for this many seconds after a ring, motion or other event, then hides again.' : (ent ? 'Now: ' + appRotEsc(ent.state) : '')) + '</div>'
+      + (Array.isArray(c.and) ? c.and : []).map((a, i) => '<div class="rot-hint" style="margin:10px 0 0;font-weight:600">and ' + appRotEsc(appCondName(a.entityId)) + '</div>'
+        + '<div class="rot-line"><select class="form-input app-cond-and-op" data-i="' + i + '" style="flex:0 0 38%">' + APP_COND_OPS.map(([v, t]) => '<option value="' + v + '"' + ((a.op || 'eq') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>'
+        + '<input class="form-input app-cond-and-val" data-i="' + i + '" value="' + appRotEsc(a.value == null ? '' : a.value) + '" placeholder="' + (a.op === 'recent' ? '60' : 'on') + '" style="flex:1 1 0;min-width:0">'
+        + '<button type="button" class="icon-btn app-cond-and-rm" data-i="' + i + '" aria-label="Remove">✕</button></div>').join('')
+      + ((Array.isArray(c.and) ? c.and.length : 0) < 4 ? '<button type="button" class="icon-btn" id="app-cond-and-add" style="margin:8px 0">+ And another condition</button>' : '')
+      + '<div class="rot-hint">With "and", the widget shows only while the first condition holds (or any of its "or" devices) and every "and" condition holds too.</div>'
+      + '<button type="button" class="icon-btn rot-out" id="app-cond-clear">Remove the condition</button>';
+  }
+  html += '</div>';
+  // the time schedule works with or without a condition above; when both are set, both have to hold
+  const days = Array.isArray(w.showDays) ? w.showDays : [];
+  html += '<div class="settings-row" id="sched-section"><label>🕒 Show only at certain times</label>'
+    + '<div class="rot-hint">Show this widget only between these times and on these days. If it also has a "Show only when" condition, both have to be true. Live Edit shows it dimmed outside its times.</div>'
+    + '<div class="cond-quick"><span class="rot-hint">Quick set</span><div class="cond-chips" id="sched-presets">' + appPresetChips(APP_SCHED_PRESETS, 'data-sp') + '</div></div>'
+    + '<div class="rot-line"><span>From</span><input class="form-input" id="app-show-from" type="time" value="' + appRotEsc(w.showFrom || '') + '"></div>'
+    + '<div class="rot-line"><span>Until</span><input class="form-input" id="app-show-to" type="time" value="' + appRotEsc(w.showTo || '') + '"></div>'
+    + '<div class="rot-line"><span>On these days</span></div><div class="rot-days">' + [0, 1, 2, 3, 4, 5, 6].map((d) => '<button type="button" class="rot-day' + (days.includes(d) ? ' on' : '') + '" data-d="' + d + '">' + appRotDayName(d) + '</button>').join('') + '</div>'
+    + ((w.showFrom || w.showTo || days.length) ? '<button type="button" class="icon-btn" id="app-show-clear" style="width:100%;height:auto;padding:8px 10px;margin:6px 0;font-size:12px">Show at any time</button>' : '')
+    + '</div>';
+  return html;
+}
+function wireConditionSection(w) {
+  const $c = (id) => document.getElementById(id);
+  const btn = $c('app-cond-entity');
+  if (!btn) return;
+  const save = (redraw) => { autoSaveLayout(); if (redraw) drawWidgetSettingsPanel(); };
+  const sched = (field, value) => { snapshotLayout(); if (value && (!Array.isArray(value) || value.length)) w[field] = value; else delete w[field]; save(true); };
+  document.querySelectorAll('#sched-presets [data-sp]').forEach((b) => b.addEventListener('click', () => {
+    const p = APP_SCHED_PRESETS.find((x) => x.key === b.dataset.sp); if (!p) return;
+    snapshotLayout(); appApplySchedPreset(w, p); save(true); showToast('Times set');
+  }));
+  const wireDevicePresets = (entities) => {
+    const wrap = $c('cond-presets-wrap'), box = $c('cond-presets'); if (!wrap || !box) return;
+    const presets = appCondPresets(entities);
+    if (!presets.length) return;
+    box.innerHTML = appPresetChips(presets, 'data-cp'); wrap.style.display = '';
+    box.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => {
+      const p = presets.find((x) => x.key === b.dataset.cp); if (!p) return;
+      snapshotLayout(); w.showWhen = JSON.parse(JSON.stringify(p.showWhen)); save(true); showToast('Condition set');
+    }));
+  };
+  if (Array.isArray(cachedHaEntities)) wireDevicePresets(cachedHaEntities);
+  else apiFetch('/api/ha/entities').then((r) => { if (Array.isArray(r)) { cachedHaEntities = r; wireDevicePresets(r); } }).catch(() => {});
+  const showFrom = $c('app-show-from'), showTo = $c('app-show-to');
+  if (showFrom) showFrom.addEventListener('change', () => sched('showFrom', showFrom.value));
+  if (showTo) showTo.addEventListener('change', () => sched('showTo', showTo.value));
+  document.querySelectorAll('#sched-section .rot-day').forEach((b) => b.addEventListener('click', () => {
+    const d = Number(b.dataset.d), cur = Array.isArray(w.showDays) ? w.showDays.slice() : [];
+    sched('showDays', cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d).sort());
+  }));
+  const showClear = $c('app-show-clear');
+  if (showClear) showClear.addEventListener('click', () => { snapshotLayout(); delete w.showFrom; delete w.showTo; delete w.showDays; save(true); });
+  const andAdd = $c('app-cond-and-add');
+  if (andAdd) andAdd.addEventListener('click', () => openHaEntitySearch({
+    current: '',
+    onPick: (id) => {
+      if (!id) return;
+      snapshotLayout();
+      const e = (Array.isArray(cachedHaEntities) ? cachedHaEntities : []).find((x) => x.entity_id === id);
+      const list = Array.isArray(w.showWhen.and) ? w.showWhen.and : [];
+      w.showWhen.and = list.concat({ entityId: id, op: /^event\./.test(id) ? 'recent' : 'eq', value: /^event\./.test(id) ? '60' : ((e && e.state) || 'on') }).slice(0, 4);
+      save(true);
+    },
+  }));
+  document.querySelectorAll('.app-cond-and-op').forEach((sel) => sel.addEventListener('change', () => {
+    const a = w.showWhen.and[Number(sel.dataset.i)]; if (!a) return;
+    snapshotLayout(); const was = a.op === 'recent'; a.op = sel.value;
+    if (sel.value === 'recent' && !was) a.value = '60'; else if (sel.value !== 'recent' && was) a.value = 'on';
+    save(true);
+  }));
+  document.querySelectorAll('.app-cond-and-val').forEach((inp) => inp.addEventListener('change', () => {
+    const a = w.showWhen.and[Number(inp.dataset.i)]; if (!a) return;
+    snapshotLayout(); a.value = inp.value.trim(); save(false);
+  }));
+  document.querySelectorAll('.app-cond-and-rm').forEach((b) => b.addEventListener('click', () => {
+    snapshotLayout();
+    const list = (w.showWhen.and || []).filter((_, i) => i !== Number(b.dataset.i));
+    if (list.length) w.showWhen.and = list; else delete w.showWhen.and;
+    save(true);
+  }));
+  btn.addEventListener('click', () => openHaEntitySearch({
+    current: (w.showWhen && w.showWhen.entityId) || '',
+    onPick: (id) => {
+      snapshotLayout();
+      const e = (Array.isArray(cachedHaEntities) ? cachedHaEntities : []).find((x) => x.entity_id === id);
+      const same = w.showWhen && w.showWhen.entityId === id;
+      const isEvent = /^event\./.test(id);                      // an event entity's state is the time of its last event: "happened in the last" is what makes sense
+      w.showWhen = same ? w.showWhen : (isEvent ? { entityId: id, op: 'recent', value: '60' } : { entityId: id, op: 'eq', value: (e && e.state) || 'on' });
+      save(true);
+    },
+  }));
+  const add = $c('app-cond-add');
+  if (add) add.addEventListener('click', () => openHaEntitySearch({
+    current: '',
+    onPick: (id) => {
+      snapshotLayout();
+      const list = Array.isArray(w.showWhen.also) ? w.showWhen.also : [];
+      if (id && id !== w.showWhen.entityId && !list.includes(id)) w.showWhen.also = list.concat(id).slice(0, 6);
+      save(true);
+    },
+  }));
+  document.querySelectorAll('.app-cond-also-rm').forEach((b) => b.addEventListener('click', () => {
+    snapshotLayout();
+    const list = (w.showWhen.also || []).filter((_, i) => i !== Number(b.dataset.i));
+    if (list.length) w.showWhen.also = list; else delete w.showWhen.also;
+    save(true);
+  }));
+  const op = $c('app-cond-op'), val = $c('app-cond-value'), clear = $c('app-cond-clear');
+  if (op) op.addEventListener('change', () => {
+    snapshotLayout(); const was = w.showWhen.op === 'recent'; w.showWhen.op = op.value;
+    if (op.value === 'recent' && !was) w.showWhen.value = '60'; else if (op.value !== 'recent' && was) w.showWhen.value = 'on';
+    save(true);
+  });
+  if (val) val.placeholder = (w.showWhen && w.showWhen.op === 'recent') ? '60' : 'on';
+  if (val) val.addEventListener('change', () => { snapshotLayout(); w.showWhen.value = val.value.trim(); save(false); });
+  if (clear) clear.addEventListener('click', () => { snapshotLayout(); delete w.showWhen; save(true); });
+}
