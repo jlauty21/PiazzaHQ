@@ -16,6 +16,7 @@ module.exports = function registerNotifications({ fs, app, IS_DEMO, resolveUpdat
     { id: 'ha-alert', label: 'Home Assistant alerts' },
     { id: 'weather-alert', label: 'Severe weather alerts' },
     { id: 'automation', label: 'Home automation messages' },
+    { id: 'google-connection', label: 'Google connection problems' },
   ];
   function getNotifPrefs() {
     let stored = {};

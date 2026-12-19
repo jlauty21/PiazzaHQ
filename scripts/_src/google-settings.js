@@ -4,7 +4,9 @@
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/calendar-push-settings.test.js.
 module.exports = function registerGoogleSettings({ app, db, getSetting, googleClientConfigured, setGoogleDisconnected, setSetting }) {
   app.get('/api/google-settings', (req, res) => {
+    const lost = getSetting('google_login_lost_at') ? { google_login_lost_at: getSetting('google_login_lost_at'), google_login_lost_detail: getSetting('google_login_lost_detail') || '' } : {};
     res.json({
+      ...lost,
       google_push_enabled: getSetting('google_push_enabled') || '0',
       google_connected: !!getSetting('google_refresh_token'),
       google_client_configured: googleClientConfigured(),

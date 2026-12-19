@@ -2,7 +2,7 @@
 // Calendar sync: reading calendar feeds (ICS links, Google and iCloud), the ICS parser and repeat rules, the feed sync loop, and pushing local events out to iCloud (CalDAV) and Google. One module because these parts call each other throughout.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/unit/parse-ics, recurrence-count, build-event-ics, google/icloud pull, boot-sync-delay tests and test/api feed / pull / event tests.
-module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting }) {
+module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification, clearNotification }) {
 
   // Real, confirmed bug (contact-form inquiry #6, 2026-09-12): a household on
   // a network with broken/partial outbound IPv6 (common — many home ISPs/
@@ -1100,6 +1100,59 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     for (const k of ['google_refresh_token', 'google_access_token', 'google_access_token_expiry',
                      'google_account_email', 'google_calendar_id', 'google_calendar_name']) setSetting(k, '');
     setSetting('google_push_enabled', '0');
+    setSetting('google_pending_deletes', '');
+    clearGoogleLoginLost();
+  }
+
+  // ── Google signs the account out ─────────────────────────────────────────────
+  // Google can refuse the saved login at any time (the person changed their password or removed access, or the Google Cloud app is still in "Testing", where
+  // Google expires the login after 7 days). That used to wipe the whole connection quietly - calendar choice and push switch included - and nothing told anyone,
+  // so events added afterwards never reached Google. Now only the login is dropped: the calendar, the account and the push switch stay, the problem is written
+  // down (shown in Settings, on the wall display and on phones), events added meanwhile are marked to be sent, and reconnecting sends them.
+  const LOST_NOTICE_KEY = 'google-connection:calendar';
+  const googleLoginLostAt = () => getSetting('google_login_lost_at') || '';
+  function announceGoogleLoginLost() {
+    if (!googleLoginLostAt() || typeof raiseNotification !== 'function' || IS_DEMO || isSlave()) return;
+    raiseNotification({ kind: 'google-connection', key: LOST_NOTICE_KEY, title: 'Google Calendar disconnected',
+      body: 'Google Calendar is disconnected, so new events are not reaching it. Reconnect in Settings > Data Sources.' });
+  }
+  function loseGoogleLogin(detail) {
+    for (const k of ['google_refresh_token', 'google_access_token', 'google_access_token_expiry']) setSetting(k, '');
+    if (!googleLoginLostAt()) setSetting('google_login_lost_at', new Date().toISOString());
+    setSetting('google_login_lost_detail', String(detail || '').slice(0, 200));
+    try { broadcastUpdate('settings'); } catch {}
+    announceGoogleLoginLost();
+  }
+  function clearGoogleLoginLost() {
+    setSetting('google_login_lost_at', ''); setSetting('google_login_lost_detail', '');
+    if (typeof clearNotification === 'function') clearNotification(LOST_NOTICE_KEY);
+  }
+  // The banner is in memory, so say it again after a restart and then once a day for as long as the problem lasts.
+  setTimeout(announceGoogleLoginLost, 45 * 1000).unref();
+  setInterval(announceGoogleLoginLost, 24 * 60 * 60 * 1000).unref();
+
+  // Events deleted here while the login was gone are remembered (by their Google id) and removed from Google after reconnecting.
+  function rememberGoogleDelete(gid) {
+    let list = []; try { list = JSON.parse(getSetting('google_pending_deletes') || '[]') || []; } catch {}
+    if (!list.includes(gid)) list.push(gid);
+    setSetting('google_pending_deletes', JSON.stringify(list.slice(-200)));
+  }
+  // After a reconnect: send what was added or changed meanwhile, then remove what was deleted meanwhile.
+  async function catchUpGoogle() {
+    if (IS_DEMO || isSlave()) return;
+    await retryFailedExternalPushes();
+    let list = []; try { list = JSON.parse(getSetting('google_pending_deletes') || '[]') || []; } catch {}
+    if (!list.length) return;
+    const cfg = getGoogleConfig();
+    if (!cfg.refreshToken || !googleClientConfigured()) return;
+    const left = [];
+    for (const gid of list) {
+      try {
+        const res = await googleApi(`/calendars/${encodeURIComponent(cfg.calendarId || 'primary')}/events/${gid}`, 'DELETE', { token: await getGoogleAccessToken() });
+        if (!((res.statusCode >= 200 && res.statusCode < 300) || res.statusCode === 404 || res.statusCode === 410)) left.push(gid);
+      } catch { left.push(gid); }
+    }
+    setSetting('google_pending_deletes', JSON.stringify(left));
   }
 
   const formEncode = (obj) => Object.entries(obj).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
@@ -1119,9 +1172,8 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     });
     let data = {}; try { data = JSON.parse(res.body || '{}'); } catch {}
     if (res.statusCode !== 200 || !data.access_token) {
-      // A revoked/expired refresh token is permanent — reflect that in the UI
-      // rather than failing every push forever against a dead credential.
-      if (data.error === 'invalid_grant') { console.warn('[google] Calendar connection cleared: Google refused the saved login (' + data.error + (data.error_description ? ': ' + data.error_description : '') + ')'); setGoogleDisconnected(); }
+      // A revoked/expired refresh token is permanent. Drop the login (not the choices), say so everywhere, and stop failing every push against a dead credential.
+      if (data.error === 'invalid_grant') { console.warn('[google] Calendar login lost: Google refused the saved login (' + data.error + (data.error_description ? ': ' + data.error_description : '') + ')'); loseGoogleLogin(data.error_description || data.error); }
       throw new Error('Google token refresh failed: ' + (data.error || `HTTP ${res.statusCode}`));
     }
     setSetting('google_access_token', data.access_token);
@@ -1182,6 +1234,11 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       // An explicit 'google' choice pushes even if the global toggle is off;
       // the default (no choice) still respects the toggle.
       if (t !== 'google' && !cfg.enabled) return;
+      if (!cfg.refreshToken && cfg.calendarId && googleLoginLostAt()) {
+        // Google signed the account out: remember this event so the catch-up after reconnecting sends it.
+        setEventCaldavFields(row.id, { google_push_error: 'Waiting for you to reconnect Google Calendar' });
+        return;
+      }
       if (!cfg.refreshToken || !cfg.calendarId || !googleClientConfigured()) return;
       const token = await getGoogleAccessToken();
       const calId = encodeURIComponent(cfg.calendarId);
@@ -1211,6 +1268,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     try {
       if (!row || !row.google_event_id) return;
       const cfg = getGoogleConfig();
+      if (!cfg.refreshToken && googleLoginLostAt()) { rememberGoogleDelete(row.google_event_id); return; }
       if (!cfg.refreshToken || !googleClientConfigured()) return;
       const calId = encodeURIComponent(cfg.calendarId || 'primary');
       const token = await getGoogleAccessToken();
@@ -1245,5 +1303,5 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     }
   }
   setInterval(retryFailedExternalPushes, 15 * 60 * 1000);
-  return { reconcilePushedGoogleEvents, reconcilePushedFromIcs, fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS };
+  return { reconcilePushedGoogleEvents, reconcilePushedFromIcs, fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, clearGoogleLoginLost, catchUpGoogle, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS };
 };

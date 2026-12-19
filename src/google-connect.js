@@ -2,7 +2,7 @@
 // Connect Google: the authorization-code flow relayed through the mothership (start returns a consent URL with PKCE; poll exchanges the code directly with Google).
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/google-connect.test.js.
-module.exports = function registerGoogleConnect({ crypto, app, resolveUpdateServerUrl, getSetting, httpsRequest, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, formEncode, googleGetAccountEmail, setSetting }) {
+module.exports = function registerGoogleConnect({ crypto, app, resolveUpdateServerUrl, getSetting, httpsRequest, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, formEncode, googleGetAccountEmail, setSetting, clearGoogleLoginLost, catchUpGoogle }) {
   // Google's device flow doesn't allow Calendar scopes, and this device has no
   // stable public URL to be a redirect target. So: the consent redirect goes to
   // https://piazzahq.com/oauth/google/callback, which just stashes the auth
@@ -83,6 +83,9 @@ module.exports = function registerGoogleConnect({ crypto, app, resolveUpdateServ
         setSetting('google_calendar_id', 'primary');
         setSetting('google_calendar_name', email ? `${email} (primary)` : 'Primary calendar');
       }
+      // Reconnected after Google signed the account out: the problem notice goes away, and whatever was added or deleted meanwhile is sent now.
+      clearGoogleLoginLost();
+      catchUpGoogle().catch((e) => console.warn('[google] catch-up after reconnecting failed:', e.message));
       res.json({ status: 'connected', email });
     } catch (e) {
       res.status(502).json({ status: 'error', error: e.message });

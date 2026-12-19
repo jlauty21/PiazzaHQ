@@ -30,6 +30,11 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.7': [
+    "New: change the theme of a layout you already built. In Layout > Editor tap Theme…, or tap Change theme in the Layouts list. Your widgets stay as they are.",
+    "Fixed: Google Calendar and Tasks no longer disconnect silently. Piazza HQ now shows a notice on the screen and in the app, keeps your calendar settings, and sends the events you added in the meantime once you reconnect.",
+    "Other minor fixes.",
+  ],
   '1.95.6': [
     "New: the Timer widget has buttons and an alarm, and the Recipe widget has a \"Choose a recipe\" button.",
     "New: a popup and sound before an appointment starts (Settings, Appointment Alerts), and a Layout Switcher copy now leads back to where you came from.",

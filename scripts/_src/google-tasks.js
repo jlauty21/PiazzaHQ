@@ -4,7 +4,7 @@
 // It plugs into the Todoist routes instead of adding a widget: a Google task list appears in the same project pickers with the id "g:<listId>", its tasks come back
 // in Todoist's shape ({ id, content, due: { date } }) with the id "g:<listId>~<taskId>", and tapping one completes it on Google. src/todoist.js does that routing.
 // Covered by test/api/google-tasks.test.js against a fake Google. PIAZZA_GOOGLE_TASKS_URL points the Tasks API at that fake (tests only).
-module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, resolveUpdateServerUrl, getSetting, setSetting, httpsRequest, GOOGLE_TOKEN_URL, getGoogleConfig, formEncode, googleGetAccountEmail }) {
+module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, resolveUpdateServerUrl, getSetting, setSetting, httpsRequest, GOOGLE_TOKEN_URL, getGoogleConfig, formEncode, googleGetAccountEmail, IS_DEMO, isSlave, raiseNotification, clearNotification }) {
   const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
   const API = (process.env.PIAZZA_GOOGLE_TASKS_URL || 'https://tasks.googleapis.com/tasks/v1').replace(/\/$/, '');
   const SCOPE = 'openid email https://www.googleapis.com/auth/tasks';
@@ -14,7 +14,30 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
 
   const redirectUri = () => resolveUpdateServerUrl() + '/oauth/google/callback';
   const connected = () => !!getSetting('gtasks_refresh_token');
-  function disconnect() { for (const k of KEYS) setSetting(k, ''); }
+  function disconnect() { for (const k of KEYS) setSetting(k, ''); clearLost(); }
+
+  // Google can refuse the saved login at any time (password change, access removed, or a Google Cloud app still in "Testing", where it expires after 7 days).
+  // Only the login is dropped: the problem is written down, shown in Settings, on the wall display and on phones, and reconnecting clears it.
+  const NOTICE_KEY = 'google-connection:tasks';
+  const lostAt = () => getSetting('gtasks_login_lost_at') || '';
+  function announce() {
+    if (!lostAt() || typeof raiseNotification !== 'function' || IS_DEMO || (typeof isSlave === 'function' && isSlave())) return;
+    raiseNotification({ kind: 'google-connection', key: NOTICE_KEY, title: 'Google Tasks disconnected',
+      body: 'Google Tasks is disconnected, so the Tasks widget cannot reach your tasks. Reconnect in Settings > Data Sources.' });
+  }
+  function loseLogin(detail) {
+    for (const k of ['gtasks_refresh_token', 'gtasks_access_token', 'gtasks_access_token_expiry']) setSetting(k, '');
+    if (!lostAt()) setSetting('gtasks_login_lost_at', new Date().toISOString());
+    setSetting('gtasks_login_lost_detail', String(detail || '').slice(0, 200));
+    try { broadcastUpdate('settings'); } catch {}
+    announce();
+  }
+  function clearLost() {
+    setSetting('gtasks_login_lost_at', ''); setSetting('gtasks_login_lost_detail', '');
+    if (typeof clearNotification === 'function') clearNotification(NOTICE_KEY);
+  }
+  setTimeout(announce, 45 * 1000).unref();                       // the banner is in memory: say it again after a restart,
+  setInterval(announce, 24 * 60 * 60 * 1000).unref();            // then once a day for as long as it lasts
   const isGoogleId = (id) => typeof id === 'string' && id.startsWith('g:');
 
   async function accessToken() {
@@ -27,7 +50,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
     const r = await httpsRequest(GOOGLE_TOKEN_URL, 'POST', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: formEncode({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: refresh, grant_type: 'refresh_token' }) });
     let d = {}; try { d = JSON.parse(r.body || '{}'); } catch {}
     if (r.statusCode !== 200 || !d.access_token) {
-      if (d.error === 'invalid_grant') { console.warn('[google] Tasks connection cleared: Google refused the saved login (' + d.error + (d.error_description ? ': ' + d.error_description : '') + ')'); disconnect(); throw new Error('Google Tasks access expired or was revoked - connect again in Settings.'); }
+      if (d.error === 'invalid_grant') { console.warn('[google] Tasks login lost: Google refused the saved login (' + d.error + (d.error_description ? ': ' + d.error_description : '') + ')'); loseLogin(d.error_description || d.error); throw new Error('Google Tasks access expired or was revoked - connect again in Settings.'); }
       throw new Error('Google token refresh failed: ' + (d.error || 'HTTP ' + r.statusCode));
     }
     setSetting('gtasks_access_token', d.access_token);
@@ -111,6 +134,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
     res.set('Cache-Control', 'no-store');
     const cfg = getGoogleConfig();
     const out = { configured: !!(cfg.clientId && cfg.clientSecret), connected: connected(), email: getSetting('gtasks_account_email') || '' };
+    if (lostAt()) { out.lostAt = lostAt(); out.lostDetail = getSetting('gtasks_login_lost_detail') || ''; }
     if (req.query.check && out.connected) { try { out.lists = (await lists()).length; } catch (e) { out.problem = e.message; } }
     res.json(out);
   });
@@ -149,6 +173,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
       setSetting('gtasks_access_token_expiry', String(Date.now() + (d.expires_in || 3600) * 1000));
       const email = await googleGetAccountEmail(d.access_token);
       if (email) setSetting('gtasks_account_email', email);
+      clearLost();
       broadcastUpdate('settings');
       res.json({ status: 'connected', email });
     } catch (e) { res.status(502).json({ status: 'error', error: e.message }); }

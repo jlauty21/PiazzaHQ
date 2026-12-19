@@ -452,6 +452,21 @@
   </div>
 </div>
 
+<!-- Change theme: a swatch grid for an existing layout (opened from the Layouts list and from the Editor).
+     Static markup, wired once in 03-family-hub-tab.js (wireThemePicker). Tapping a theme applies it. -->
+<div class="overlay" id="theme-picker-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Choose a theme</div>
+      <button class="icon-btn" id="tp-close-btn">✕</button>
+    </div>
+    <div id="tp-name" style="font-size:12px;color:var(--muted);margin:0 0 10px"></div>
+    <div id="tp-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:340px;overflow-y:auto;padding-bottom:4px"></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:12px;line-height:1.4"><input type="checkbox" id="tp-match-cal" style="margin-top:2px"><span>Also match the calendar decorations to the theme</span></label>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.4">Your widgets stay exactly as they are. Tap a theme to apply it.</p>
+  </div>
+</div>
+
 <!-- Manage Reminders — same top-level overlay pattern as Copy from Another
      Layout above, wired exactly once (see wireManageRemindersModal() in the
      script) rather than from inside the Reminders widget's own per-render

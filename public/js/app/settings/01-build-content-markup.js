@@ -1,5 +1,7 @@
 // Google News countries for Settings -> News -> News from (the same codes as src/news-editions.js; test/unit/news-editions.test.js keeps them in step).
 const NEWS_EDITION_OPTIONS = [['US', 'United States'], ['GB', 'United Kingdom'], ['CA', 'Canada (English)'], ['CA-fr', 'Canada (French)'], ['AU', 'Australia'], ['IE', 'Ireland'], ['NZ', 'New Zealand'], ['IN', 'India'], ['ZA', 'South Africa'], ['DE', 'Germany'], ['AT', 'Austria'], ['CH', 'Switzerland (German)'], ['CH-fr', 'Switzerland (French)'], ['FR', 'France'], ['BE', 'Belgium (French)'], ['ES', 'Spain'], ['MX', 'Mexico'], ['AR', 'Argentina'], ['CO', 'Colombia'], ['CL', 'Chile'], ['US-es', 'United States (Spanish)'], ['IT', 'Italy'], ['NL', 'Netherlands'], ['PT', 'Portugal'], ['BR', 'Brazil']];
+// "Dec 14, 9:05 AM" (in the browser's own language) for the notices that say Google signed an account out.
+function _googleLostWhen(iso) { const d = new Date(iso); return isNaN(d) ? 'an earlier day' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 function renderSettings_Build_contentMarkup(_c) {
   const { s, bs, ps, cs, gs, gtk, hs, phoneAlerts, haAlerts, notifKinds, notifPrefs, isBeta, hasSupportLinks, supportButtonsHtml, tzOptions } = _c;
   $('content').innerHTML = `
@@ -440,6 +442,7 @@ function renderSettings_Build_contentMarkup(_c) {
       ${!gs.google_client_configured ? `
       <div class="settings-row">
         <div style="font-size:12px;color:var(--muted);margin-bottom:8px">This server doesn't have a Google OAuth client configured yet. Paste the Client ID and Secret from your Google Cloud project (APIs &amp; Services &rarr; Credentials &rarr; a "TVs and Limited Input devices" OAuth client), or set <code>GOOGLE_OAUTH_CLIENT_ID</code> / <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in the environment.</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">After you create it, set the app's publishing status to "In production" (Google Auth Platform, then Audience, then Publish app). While it is set to "Testing", Google signs you out every 7 days.</div>
         <label>OAuth Client ID</label>
         <input class="form-input" id="s-google-client-id" value="" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off">
         <label style="margin-top:8px">OAuth Client Secret</label>
@@ -453,8 +456,17 @@ function renderSettings_Build_contentMarkup(_c) {
           <span>Push events created here to Google Calendar ${infoBtn("One-way: events you add in Piazza HQ get written to your Google Calendar. Changes made on Google's side don't flow back. Subscribed iCal feeds are unaffected.")}</span>
         </label>
       </div>
+      ${gs.google_login_lost_at && !gs.google_connected ? `
+      <div class="settings-row" id="s-google-lost-note">
+        <div style="font-size:13px;line-height:1.45;color:var(--text);background:rgba(220,70,70,.12);border:1px solid rgba(220,70,70,.45);border-radius:9px;padding:10px 12px">
+          <strong>Google disconnected this account on ${_googleLostWhen(gs.google_login_lost_at)}.</strong>
+          <div style="margin-top:4px">New events are not reaching Google Calendar. Tap the button below to sign in again. Events you added or deleted meanwhile are sent then.</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">If this keeps coming back: open the Google Cloud Console, go to Google Auth Platform, then Audience, and press Publish app. Google signs you out every 7 days while the app is set to "Testing".</div>
+          ${gs.google_login_lost_detail ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">Google said: ${String(gs.google_login_lost_detail).replace(/</g,'&lt;')}</div>` : ''}
+        </div>
+      </div>` : ''}
       <div class="settings-row" id="s-google-connect-row" style="${gs.google_connected ? 'display:none' : ''}">
-        <button id="s-google-connect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">Connect Google account</button>
+        <button id="s-google-connect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">${gs.google_login_lost_at ? 'Reconnect' : 'Connect'} Google account</button>
         <div id="s-google-connect-status" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:16px"></div>
       </div>
       <div class="settings-row" id="s-google-connected-row" style="${gs.google_connected ? '' : 'display:none'}">
@@ -514,8 +526,17 @@ function renderSettings_Build_contentMarkup(_c) {
         <div style="font-size:12px;color:var(--muted);margin-top:6px">Your Google task lists now appear in the Tasks widget's list picker (Layout &rarr; add or edit a Tasks widget). Tap a task on the display to complete it on Google.</div>
       </div>
       ` : `
+      ${gtk.lostAt ? `
+      <div class="settings-row" id="s-gtasks-lost-note">
+        <div style="font-size:13px;line-height:1.45;color:var(--text);background:rgba(220,70,70,.12);border:1px solid rgba(220,70,70,.45);border-radius:9px;padding:10px 12px">
+          <strong>Google disconnected your tasks on ${_googleLostWhen(gtk.lostAt)}.</strong>
+          <div style="margin-top:4px">The Tasks widget cannot reach them. Tap the button below to sign in again.</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">If this keeps coming back: open the Google Cloud Console, go to Google Auth Platform, then Audience, and press Publish app. Google signs you out every 7 days while the app is set to "Testing".</div>
+          ${gtk.lostDetail ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">Google said: ${String(gtk.lostDetail).replace(/</g,'&lt;')}</div>` : ''}
+        </div>
+      </div>` : ''}
       <div class="settings-row">
-        <button id="s-gtasks-connect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">Connect Google Tasks</button> ${infoBtn("Shows the to-do lists from the Google Tasks app (the checklist in Google Calendar and Gmail) in the display's Tasks widget. Tapping a task there marks it done on Google. Connecting asks only for your tasks, not your calendar.")}
+        <button id="s-gtasks-connect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">${gtk.lostAt ? 'Reconnect' : 'Connect'} Google Tasks</button> ${infoBtn("Shows the to-do lists from the Google Tasks app (the checklist in Google Calendar and Gmail) in the display's Tasks widget. Tapping a task there marks it done on Google. Connecting asks only for your tasks, not your calendar.")}
         <div id="s-gtasks-connect-status" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:16px"></div>
       </div>
       `}

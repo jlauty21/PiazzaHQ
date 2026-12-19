@@ -5765,7 +5765,7 @@ function httpsRequest(url, method, { body = null, headers = {}, auth = null, max
 
 // ── iCal parser ───────────────────────────────────────────────────────────────
 // This code lives in src/calendar-sync.js. It runs here, at the same place in the file as before.
-const { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS } = require('./src/calendar-sync.js')({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting });
+const { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, clearGoogleLoginLost, catchUpGoogle, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS } = require('./src/calendar-sync.js')({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a) });
 
 // ── Home Assistant condition alerts ────────────────────────────────────────
 // This code lives in src/ha-alerts.js. It runs here, at the same place in the file as before.
@@ -6080,7 +6080,7 @@ require('./src/timer-api.js').register({ app, db, broadcastUpdate });
 // ── Todoist proxy — uses personal API token ───────────────────────────────────
 // This code lives in src/todoist.js. It runs here, at the same place in the file as before.
 // Google Tasks plugs into the Todoist routes below, so it is registered first (src/google-tasks.js).
-const gtasks = require('./src/google-tasks.js')({ crypto, app, broadcastUpdate, resolveUpdateServerUrl, getSetting: (k) => getSetting(k), setSetting, httpsRequest, GOOGLE_TOKEN_URL, getGoogleConfig, formEncode, googleGetAccountEmail });
+const gtasks = require('./src/google-tasks.js')({ crypto, app, broadcastUpdate, resolveUpdateServerUrl, getSetting: (k) => getSetting(k), setSetting, httpsRequest, GOOGLE_TOKEN_URL, getGoogleConfig, formEncode, googleGetAccountEmail, IS_DEMO, isSlave, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a) });
 const todoistApi = require('./src/todoist.js')({ path, fetchWithTimeout, app, db, gtasks });
 const { todoistGet } = todoistApi;
 linkedProviders.todoist = todoistApi; linkedProviders.gtasks = gtasks;
@@ -6153,7 +6153,7 @@ require('./src/google-photos.js')({ crypto, path, fs, app, db, UPLOAD_DIR, broad
 
 // ── Google connect: authorization-code flow relayed through the mothership ──
 // This code lives in src/google-connect.js. It runs here, at the same place in the file as before.
-require('./src/google-connect.js')({ crypto, app, resolveUpdateServerUrl, getSetting, httpsRequest, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, formEncode, googleGetAccountEmail, setSetting });
+require('./src/google-connect.js')({ crypto, app, resolveUpdateServerUrl, getSetting, httpsRequest, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, formEncode, googleGetAccountEmail, setSetting, clearGoogleLoginLost, catchUpGoogle });
 
 // ── Briefing recipients (name + email, one row per person) ───────────────────
 // This code lives in src/briefing-recipients.js. It runs here, at the same place in the file as before.

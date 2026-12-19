@@ -509,6 +509,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
       <button class="btn btn-primary" id="layout-save-btn">Save Layout</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-save-preset-btn">Save as Preset…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-copy-from-btn">Copy From…</button>
+      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-theme-btn">Theme…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border);color:var(--muted)" id="layout-reset-btn">Reset</button>
     </div>
 
@@ -876,6 +877,15 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
   });
 
   $('layout-copy-from-btn').addEventListener('click', openCopyWidgetsModal);
+
+  // Theme…: change this layout's look. Save what is on screen first, because ticking "match the calendar
+  // decorations" rewrites calendar widgets on the server and the editor is then reloaded from there.
+  $('layout-theme-btn').addEventListener('click', async () => {
+    const disp = _editorAllDisplays.find(d => d.slug === currentDisplaySlug);
+    if (!disp) { showToast('Select a layout first'); return; }
+    await persistLayoutNow();
+    openThemePicker(disp, () => renderLayoutEditorSubTab());
+  });
 }
 
 // ── Copy from Another Layout ──────────────────────────────────────────────

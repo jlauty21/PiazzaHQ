@@ -1745,7 +1745,11 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
              the Layout tab's own "Open in New Tab" button, which correctly
              stays preview-flavored on purpose) had no way to tell that was
              why direct-editing wasn't showing up. -->
-        <a href="${url}" target="_blank" rel="noopener" style="display:inline-block;font-size:12px;color:var(--accent2);text-decoration:none">↗ Open this display in a new tab</a>        ${d.theme ? `<button class="display-cleartheme-btn" data-id="${d.id}" style="align-self:flex-start;background:none;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">Remove theme</button>` : ''}
+        <a href="${url}" target="_blank" rel="noopener" style="display:inline-block;font-size:12px;color:var(--accent2);text-decoration:none">↗ Open this display in a new tab</a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start">
+          <button class="display-theme-btn" data-id="${d.id}" style="background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">Change theme</button>
+          ${d.theme ? `<button class="display-cleartheme-btn" data-id="${d.id}" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">Remove theme</button>` : ''}
+        </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
           <div style="flex:1;min-width:130px">
             <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Force Orientation</label>
@@ -1863,6 +1867,14 @@ function wireProfilesList(displays) {
 
   document.querySelectorAll('.display-del-btn').forEach(btn => {
     btn.addEventListener('click', () => deleteDisplayById(btn.dataset.id, btn.dataset.name));
+  });
+
+  document.querySelectorAll('.display-theme-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const list = await getDisplaysList();
+      const d = list.find(x => String(x.id) === String(btn.dataset.id));
+      if (d) openThemePicker(d, () => renderLayoutProfilesSubTab());
+    });
   });
 
   document.querySelectorAll('.display-cleartheme-btn').forEach(btn => {
@@ -1988,6 +2000,59 @@ const TEMPLATE_EMOJI = {
   aviation:'✈️', flightdeck:'🛫', nautical:'⛵', thanksgiving:'🦃', hanukkah:'🕎',
   backtoschool:'🎒', custom:'🖌️',
 };
+
+// ── Change the theme of an existing layout ────────────────────────────────
+// A swatch grid in its own overlay (static markup in app.html, wired once below, same pattern as the
+// Copy from Another Layout dialog). Tapping a theme applies it right away through
+// POST /api/displays/:id/theme, which changes only the look; the widgets stay as they are unless the
+// "match the calendar decorations" box is ticked. Used from the Layouts list and from the Editor.
+// These template ids are whole-layout presets with no background of their own, so they are not offered.
+const THEME_PICKER_SKIP = new Set(['photoframe', 'dailydigest', 'commandcenter', 'backtoschool']);
+let _themePickerCtx = null;
+async function openThemePicker(display, onDone) {
+  _themePickerCtx = { display, onDone };
+  $('tp-name').textContent = display.name;
+  $('tp-match-cal').checked = false;
+  const grid = $('tp-grid');
+  grid.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:8px">Loading…</div>`;
+  $('theme-picker-overlay').classList.add('open');
+  let list = [];
+  try { list = await apiFetch('/api/templates'); } catch { list = []; }
+  if (!list.length) { grid.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:8px">Couldn't load themes.</div>`; return; }
+  const cur = display.theme || '';
+  const tile = (id, name, swatch, emoji) => `
+    <div class="tp-card" data-theme="${id}" style="border:2px solid ${id === cur ? 'var(--accent)' : 'var(--border)'};border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card)">
+      <div style="height:52px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div>
+      <div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div>
+    </div>`;
+  grid.innerHTML = tile('', 'No theme', '#0a0e1a', '🚫') + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
+    .map(t => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '🎨')).join('');
+}
+(function wireThemePicker() {
+  const overlay = $('theme-picker-overlay');
+  if (!overlay) return;
+  const close = () => overlay.classList.remove('open');
+  $('tp-close-btn').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  $('tp-grid').addEventListener('click', async (e) => {
+    const card = e.target.closest('.tp-card');
+    if (!card || !_themePickerCtx) return;
+    const { display, onDone } = _themePickerCtx;
+    const theme = card.dataset.theme;
+    card.style.opacity = '0.5';
+    let r;
+    try {
+      r = await apiFetch(`/api/displays/${display.id}/theme`, {
+        method: 'POST', body: JSON.stringify({ theme, matchCalendar: $('tp-match-cal').checked }),
+      });
+    } catch { r = { error: 'Could not change the theme. Try again.' }; }
+    if (r.error) { showToast('❌ ' + r.error); card.style.opacity = '1'; return; }
+    close();
+    cachedDisplays = null;
+    showToast(theme ? 'Theme changed ✓' : 'Theme removed');
+    if (onDone) onDone(r);
+  });
+})();
 
 async function loadTemplateGallery() {
   const gallery = $('template-gallery');

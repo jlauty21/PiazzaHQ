@@ -4873,6 +4873,26 @@
   "Zoom": "Zoom",
   "Zoom and scroll move the page inside the box; they do not reload it. A page's own scroll position cannot be read from here, so set how far down to start with the slider.": "Zoom und Scrollen verschieben die Seite innerhalb des Rahmens, ohne sie neu zu laden. Die eigene Scrollposition einer Seite kann von hier aus nicht gelesen werden – lege deshalb mit dem Regler fest, wie weit unten sie beginnen soll.",
   "Zoom and scroll move the page inside the box; they do not reload it. The box cannot read where a page is scrolled to, so set it here.": "Zoomen und Scrollen bewegen die Seite im Feld; sie laden sie nicht neu. Das Feld kann nicht erkennen, wie weit eine Seite gescrollt ist, also lege es hier fest.",
-  "Zoom Level": "Zoomstufe"
+  "Zoom Level": "Zoomstufe",
+  "Google disconnected this account on {when}.": "Google hat dieses Konto am {when} getrennt.",
+  "New events are not reaching Google Calendar. Tap the button below to sign in again. Events you added or deleted meanwhile are sent then.": "Neue Termine erreichen Google Kalender nicht mehr. Tippe unten auf die Schaltfläche, um dich erneut anzumelden. Termine, die du in der Zwischenzeit hinzugefügt oder gelöscht hast, werden dann übertragen.",
+  "If this keeps coming back: open the Google Cloud Console, go to Google Auth Platform, then Audience, and press Publish app. Google signs you out every 7 days while the app is set to \"Testing\".": "Falls das immer wieder passiert: Öffne die Google Cloud Console, gehe zu Google Auth Platform, dann zu Zielgruppe (Audience) und tippe auf App veröffentlichen (Publish app). Solange die App auf „Testing“ steht, meldet Google dich alle 7 Tage ab.",
+  "Google said: {detail}": "Google meldet: {detail}",
+  "Reconnect Google account": "Google-Konto erneut verbinden",
+  "Google disconnected your tasks on {when}.": "Google hat deine Aufgaben am {when} getrennt.",
+  "The Tasks widget cannot reach them. Tap the button below to sign in again.": "Das Aufgaben-Widget kommt nicht mehr an sie heran. Tippe unten auf die Schaltfläche, um dich erneut anzumelden.",
+  "Reconnect Google Tasks": "Google Tasks erneut verbinden",
+  "After you create it, set the app's publishing status to \"In production\" (Google Auth Platform, then Audience, then Publish app). While it is set to \"Testing\", Google signs you out every 7 days.": "Stelle nach dem Anlegen den Veröffentlichungsstatus der App auf „In Produktion“ (Google Auth Platform, dann Zielgruppe, dann App veröffentlichen). Solange er auf „Testing“ steht, meldet Google dich alle 7 Tage ab.",
+  "⚠ Google Calendar is disconnected, so new events are not reaching it. Reconnect in Settings > Data Sources.": "⚠ Google Kalender ist getrennt, daher erreichen neue Termine ihn nicht. Verbinde ihn unter Einstellungen > Datenquellen neu.",
+  "⚠ Google Tasks is disconnected, so the Tasks widget cannot reach your tasks. Reconnect in Settings > Data Sources.": "⚠ Google Tasks ist getrennt, daher erreicht das Aufgaben-Widget deine Aufgaben nicht. Verbinde es unter Einstellungen > Datenquellen neu.",
+  "Google connection problems": "Probleme mit der Google-Verbindung",
+  "⚠ {n} alerts active — tap to review": "⚠ {n} Warnungen aktiv – zum Ansehen tippen",
+  "Choose a theme": "Design wählen",
+  "Also match the calendar decorations to the theme": "Kalenderdekorationen ebenfalls an das Design anpassen",
+  "Your widgets stay exactly as they are. Tap a theme to apply it.": "Deine Widgets bleiben genau so, wie sie sind. Tippe auf ein Design, um es anzuwenden.",
+  "Change theme": "Design ändern",
+  "Couldn't load themes.": "Designs konnten nicht geladen werden.",
+  "Theme…": "Design…",
+  "Select a layout first": "Wähle zuerst ein Layout aus"
  }
 }

@@ -41,4 +41,42 @@ module.exports = function registerTemplatesApi({ app, db, broadcastUpdate, slugi
     broadcastUpdate('displays');
     res.status(201).json(db.prepare(`SELECT * FROM displays WHERE id = ?`).get(newId));
   });
+
+  // Change the look of an EXISTING layout without touching its widgets. The theme itself is only
+  // the display's `theme` value (the wall draws the background and colors from it live). The one
+  // thing a theme leaves inside widgets is the calendar decoration (Post-it notes, icons), so
+  // `matchCalendar: true` also sets that on the calendar widgets of both orientations (none when the
+  // theme has no decoration). Left off, no widget is changed.
+  // A few template ids (photoframe, dailydigest, commandcenter, backtoschool) are whole-layout presets
+  // with no scene of their own, so as a plain theme they would silently do nothing: refused here.
+  const NO_SCENE = new Set(['photoframe', 'dailydigest', 'commandcenter', 'backtoschool']);
+  const CAL_TYPES = new Set(['minical', 'upcoming', 'today', 'agenda']);
+  app.post('/api/displays/:id/theme', (req, res) => {
+    const display = db.prepare(`SELECT * FROM displays WHERE id = ?`).get(req.params.id);
+    if (!display) return res.status(404).json({ error: 'Display not found' });
+    const theme = String((req.body && req.body.theme) || '').trim();
+    const tpl = theme ? getTemplate(theme) : null;
+    if (theme && (!tpl || NO_SCENE.has(theme))) return res.status(400).json({ error: 'Unknown theme' });
+    const matchCalendar = !!(req.body && req.body.matchCalendar);
+    const decor = tpl && tpl.calDecor && tpl.calDecor !== 'none' ? tpl.calDecor : '';
+    let changed = 0;
+    db.transaction(() => {
+      db.prepare(`UPDATE displays SET theme = ? WHERE id = ?`).run(theme, display.id);
+      if (!matchCalendar) return;
+      for (const row of db.prepare(`SELECT orientation, widgets FROM layouts WHERE display_id = ?`).all(display.id)) {
+        let widgets; try { widgets = JSON.parse(row.widgets); } catch { continue; }
+        if (!Array.isArray(widgets)) continue;
+        let touched = false;
+        for (const w of widgets) {
+          if (!w || !CAL_TYPES.has(w.type)) continue;
+          if (decor) { if (w.calDecor !== decor) { w.calDecor = decor; touched = true; changed++; } }
+          else if (w.calDecor && w.calDecor !== 'none') { delete w.calDecor; touched = true; changed++; }
+        }
+        if (touched) db.prepare(`UPDATE layouts SET widgets = ? WHERE display_id = ? AND orientation = ?`).run(JSON.stringify(widgets), display.id, row.orientation);
+      }
+    })();
+    broadcastUpdate('displays');
+    if (changed) broadcastUpdate('layout', display.id);
+    res.json({ ok: true, display: db.prepare(`SELECT * FROM displays WHERE id = ?`).get(display.id), calendarWidgetsChanged: changed });
+  });
 };
