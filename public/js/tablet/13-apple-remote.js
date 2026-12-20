@@ -54,10 +54,16 @@ function tbAppleRemote(tile, v) {
   const editBtn = box.querySelector('[data-edit]'); if (editBtn) editBtn.addEventListener('click', () => { close(); tbStartEdit(); });
 
   // presses go out one after another, in order; a tile that needs a PIN asks once while the pad is open (again after a press is refused)
-  let pin, queue = Promise.resolve();
+  // Each press is a round trip to the Apple TV, so a long drag could queue up dozens and keep scrolling after the finger lifted. Steps of the touch area that have not gone out yet are dropped
+  // when the finger lifts (epoch), and no more than two wait at a time, so the screen follows the finger and stops when it stops.
+  let pin, queue = Promise.resolve(), epoch = 0, waiting = 0;
+  const DIRS = { up: 1, down: 1, left: 1, right: 1 };
   const send = (k, index) => {
     if (k && !has(k)) return;
+    const dir = !!DIRS[k], mine = epoch;
+    if (dir) { if (waiting >= 2) return; waiting++; }
     queue = queue.then(async () => {
+      if (dir) { waiting--; if (mine !== epoch) return; }
       if (!box.isConnected) return;
       if (tile.needs_pin && pin === undefined) { const p = await tbTilePin(tile.label || v.label); if (p === null) return; pin = p; }
       const ok = await tbRemotePress(tile, k, index, tile.needs_pin ? pin : undefined);
@@ -116,6 +122,7 @@ function tbAppleRemote(tile, v) {
     if (!st || e.pointerId !== st.id) return;
     const [x, y] = at(e), dx = x - st.x0, dy = y - st.y0, dist = Math.hypot(dx, dy), quick = Date.now() - st.t < 350;
     touch.classList.remove('on');
+    epoch++;                                                   // steps still waiting from this drag are not sent after the finger lifts
     if (!cancelled && !st.moved) {
       if (dist < 14 && Date.now() - st.t < 700) { pad.classList.remove('tap'); void pad.offsetWidth; pad.classList.add('tap'); send('ok'); }
       else if (dist >= 20 && quick) move(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));

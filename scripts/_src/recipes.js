@@ -8,6 +8,7 @@
 const { parseIngredient, parseIngredientLines, ingredientDisplay, parseTimer } = require('./recipe-parse');
 const { parseRecipeText, extractRecipeFromHtml, safeGet, imageKind } = require('./recipe-import');
 const { buildRecipePdf } = require('./recipe-pdf');
+const { parseAnyListFile, MAX_BYTES: FILE_MAX } = require('./recipe-anylist');
 
 module.exports = function registerRecipes({ path, fs, crypto, app, db, UPLOAD_DIR, multer, broadcastUpdate, forgetRecipe }) {
   const MAX_RECIPES = 2000;
@@ -20,6 +21,8 @@ module.exports = function registerRecipes({ path, fs, crypto, app, db, UPLOAD_DI
     limits: { fileSize: 10 * 1024 * 1024, files: 1 },
     fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype)),
   });
+
+  const uploadFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: FILE_MAX, files: 1 } });      // a recipe file from another app
 
   const clampNum = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
   const clampInt = (v, lo, hi, dflt) => Math.round(clampNum(v, lo, hi, dflt));
@@ -274,6 +277,17 @@ module.exports = function registerRecipes({ path, fs, crypto, app, db, UPLOAD_DI
     const p = parseRecipeText(text);
     if (!p || (!p.ingredients.length && !p.steps.length)) return res.status(422).json({ error: 'No ingredients or steps could be found in that text. Try adding the words Ingredients and Directions on lines of their own.' });
     res.json(previewOut(p));
+  });
+
+  // A recipe file from another app (AnyList's .anylistrecipes). Reads only, like the two above: the preview comes back as { recipes: [...] } (one or several) for the editor.
+  app.post('/api/recipes/import-file', (req, res) => {
+    uploadFile.single('file')(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'That file is too big (8 MB at most).' : 'The file could not be read.' });
+      if (!req.file) return res.status(400).json({ error: 'Choose a recipe file first.' });
+      const list = parseAnyListFile(req.file.buffer);
+      if (!list) return res.status(422).json({ error: 'No recipe could be read from that file. It should be an AnyList recipe file (.anylistrecipes).' });
+      res.json({ recipes: list.map(previewOut) });
+    });
   });
 
   app.post('/api/recipes/import-url', async (req, res) => {

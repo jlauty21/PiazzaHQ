@@ -30,6 +30,11 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.95.8': [
+    "New: show an album from your Immich server. In Photos open Immich, type the server address and an API key, and pick an album. New photos arrive by themselves.",
+    "New: import a recipe from an AnyList recipe file. In Recipes, tap Import, then choose the file.",
+    "Other minor fixes.",
+  ],
   '1.95.7': [
     "New: change the theme of a layout you already built. In Layout > Editor tap Theme…, or tap Change theme in the Layouts list. Your widgets stay as they are.",
     "Fixed: Google Calendar and Tasks no longer disconnect silently. Piazza HQ now shows a notice on the screen and in the app, keeps your calendar settings, and sends the events you added in the meantime once you reconnect.",
@@ -883,7 +888,7 @@ const SETTINGS_ICONS = {
   'Stocks':'📈', 'News':'📰', 'Daily Briefing':'✉️', 'Feedback & Ideas':'💬', 'Version & License':'⬆️', 'Security':'🔒', 'Multi-Device':'🖥️', 'Home Assistant':'🏠', 'Cameras':'📷', 'Home Assistant Control':'🏠', 'Severe Weather Alerts':'⚠️', 'App Preferences':'📱', 'Beta Checklist':'✅',
   'Support the Project':'☕',
   'Push to iCloud Calendar':'📅', 'Push to Google Calendar':'📅', 'Handwriting input':'✍️',
-  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔',
+  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔', 'AI Agents':'🤖',
 };
 // Sections nested inside a named group's own mini-accordion, rather than
 // sitting as top-level accordion items — cuts the scanning distance for a
@@ -935,7 +940,7 @@ const BOTTOM_ANCHORED_SECTIONS = ['Feedback & Ideas', 'Support the Project'];
 // transformSettingsToAccordion) whenever /api/version reports demo mode.
 const DEMO_HIDDEN_SETTINGS_SECTIONS = new Set([
   'Custom Theme', 'Calendar Sync', 'Push to iCloud Calendar', 'Push to Google Calendar',
-  'Handwriting input', 'Todoist', 'Google Tasks', 'Home Assistant', 'Cameras', 'Home Assistant Control', 'Voice Control (Siri Shortcuts)',
+  'Handwriting input', 'Todoist', 'Google Tasks', 'Home Assistant', 'Cameras', 'Home Assistant Control', 'Voice Control (Siri Shortcuts)', 'AI Agents',
   'Daily Briefing', 'Security', 'Feedback & Ideas', 'Multi-Device', 'Version & License',
   'Update Backups', 'Beta Checklist', 'Backup',
 ]);

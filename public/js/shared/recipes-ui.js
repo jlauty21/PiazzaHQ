@@ -299,21 +299,40 @@
         <div class="rcp-field" style="margin-top:14px"><label>From a web address</label><div class="rcp-row" style="flex-wrap:nowrap"><input class="rcp-input" id="rcp-i-url" type="url" inputmode="url" placeholder="https://" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="rcp-btn primary" id="rcp-i-url-go">Read recipe</button></div></div>
         <div class="rcp-help" style="text-align:center;margin:10px 0">or</div>
         <div class="rcp-field"><label>Paste the recipe text</label><textarea class="rcp-ta" id="rcp-i-text" rows="10" placeholder="Pancakes&#10;Ingredients&#10;2 cups flour&#10;2 eggs&#10;Directions&#10;Mix. Fry."></textarea><div class="rcp-row" style="margin-top:8px"><button class="rcp-btn primary" id="rcp-i-text-go">Read text</button></div></div>
+        <div class="rcp-help" style="text-align:center;margin:10px 0">or</div>
+        <div class="rcp-field"><label>From a recipe file (an AnyList recipe, .anylistrecipes)</label><div class="rcp-row" style="flex-wrap:nowrap"><input class="rcp-input" id="rcp-i-file" type="file"><button class="rcp-btn primary" id="rcp-i-file-go">Read file</button></div></div>
         <div class="rcp-help" id="rcp-i-msg" role="status" style="min-height:20px;font-size:14px"></div>
+        <div id="rcp-i-many"></div>
       </div>`;
       root.querySelector('.rcp-cancel').addEventListener('click', () => loadList());
       const msg = root.querySelector('#rcp-i-msg');
       const go = async (path, body) => {
-        inputs('#rcp-i-url-go, #rcp-i-text-go').forEach((b) => { b.disabled = true; });
+        inputs('#rcp-i-url-go, #rcp-i-text-go, #rcp-i-file-go').forEach((b) => { b.disabled = true; });
         msg.style.color = ''; msg.textContent = 'Reading…';
         const r = await api(path, { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
         if (bad(r)) {
-          inputs('#rcp-i-url-go, #rcp-i-text-go').forEach((b) => { b.disabled = false; });
+          inputs('#rcp-i-url-go, #rcp-i-text-go, #rcp-i-file-go').forEach((b) => { b.disabled = false; });
           msg.style.color = '#e0584c'; msg.textContent = (r && r.error) || 'The recipe could not be read.';
           return;
         }
         openEditor(null, { prefill: r });
       };
+      root.querySelector('#rcp-i-file-go').addEventListener('click', async () => {
+        const file = root.querySelector('#rcp-i-file').files[0];
+        if (!file) { msg.style.color = '#e0584c'; msg.textContent = 'Choose a recipe file first.'; return; }
+        inputs('#rcp-i-url-go, #rcp-i-text-go, #rcp-i-file-go').forEach((b) => { b.disabled = true; });
+        msg.style.color = ''; msg.textContent = 'Reading…';
+        const fd = new FormData(); fd.append('file', file, file.name);
+        const r = await upload('/api/recipes/import-file', fd).catch(() => null);
+        inputs('#rcp-i-url-go, #rcp-i-text-go, #rcp-i-file-go').forEach((b) => { b.disabled = false; });
+        if (bad(r) || !r.recipes || !r.recipes.length) { msg.style.color = '#e0584c'; msg.textContent = (r && r.error) || 'The recipe could not be read.'; return; }
+        if (r.recipes.length === 1) return openEditor(null, { prefill: r.recipes[0] });
+        // several recipes in one file: pick the one to check and save first (come back here for the next)
+        msg.textContent = 'This file has ' + r.recipes.length + ' recipes. Pick one to check and save:';
+        const many = root.querySelector('#rcp-i-many');
+        many.innerHTML = r.recipes.map((x, n) => '<div class="rcp-row" style="margin:6px 0"><span style="flex:1">' + esc(x.title) + '</span><button class="rcp-btn primary" data-n="' + n + '">Review</button></div>').join('');
+        many.querySelectorAll('button[data-n]').forEach((b) => b.addEventListener('click', () => openEditor(null, { prefill: r.recipes[Number(b.dataset.n)] })));
+      });
       root.querySelector('#rcp-i-url-go').addEventListener('click', () => { const u = root.querySelector('#rcp-i-url').value.trim(); if (u) go('/api/recipes/import-url', { url: u }); else { msg.style.color = '#e0584c'; msg.textContent = 'Enter a web address first.'; } });
       root.querySelector('#rcp-i-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); root.querySelector('#rcp-i-url-go').click(); } });
       root.querySelector('#rcp-i-text-go').addEventListener('click', () => { const t = root.querySelector('#rcp-i-text').value; if (t.trim()) go('/api/recipes/parse-text', { text: t }); else { msg.style.color = '#e0584c'; msg.textContent = 'Paste the recipe text first.'; } });

@@ -2614,7 +2614,9 @@ function remoteBlockedPath(req) {
   if (/^\/api\/camera\/\d+\/(frame\.jpeg|ws)$/.test(p)) return true;   // camera media stays off the tunnel
   if (p === '/api/remote-access' || p.startsWith('/api/remote-access/')) return true;   // turning the tunnel on/off is a home-network action
   if (p.startsWith('/api/backup/')) return true;
+  if ((p === '/api/immich' || p.startsWith('/api/immich/')) && req.method !== 'GET') return true;   // the Immich address and API key are changed at home only
   if (p.startsWith('/api/sync/')) return true;                          // /api/sync/export is the whole database incl. every stored credential (the mirror's feed)
+  if (p === '/api/agent-keys' || p.startsWith('/api/agent-keys/') || p.startsWith('/api/agent/')) return true;   // making keys is a home-network action, and agents are not let in from outside
   if (p.startsWith('/api/voice-token/') || p.startsWith('/api/automation-token/')) return true;   // minting a new control credential
   if (p === '/api/license-devices' || p.startsWith('/api/license-devices/')) return true;          // listing / removing this account's devices                        // download = a full copy of the database; restore = overwrite it
   if (['/api/update', '/api/update-from-server', '/api/install-server', '/api/kiosk/exit'].includes(p)) return true;
@@ -2630,6 +2632,7 @@ function remoteSelfAuthenticatingPath(req) {
   const p = req.path, m = req.method;
   if ((m === 'GET' || m === 'POST') && (p === '/api/voice/add-item' || p === '/api/voice/recipe-ingredients' || p === '/api/voice/cook')) return true;
   if (m === 'POST' && p === '/api/alexa') return true;
+  if (p.startsWith('/api/agent/') && !requestIsRemote(req)) return true;   // an AI agent with a key, from the home network or Tailscale; never from the internet
   if (/^Bearer /.test(req.headers.authorization || '') && (
     (m === 'POST' && (/^\/api\/screens\/[^/]+\/tv\/[^/]+$/.test(p) || /^\/api\/saved-layouts\/[^/]+\/apply$/.test(p))) ||
     (m === 'GET' && /^\/api\/automation\/(screens|displays|saved-layouts)$/.test(p)))) return true;
@@ -2944,6 +2947,7 @@ if (IS_DEMO) {
     '/api/update', '/api/update-from-server', '/api/install-server',
     '/api/custom-theme', '/api/backup', '/api/restore',
     '/api/voice-token', '/api/sync', '/api/setup',
+    '/api/agent-keys', '/api/agent', // a shared demo must not hand out keys that let an outside assistant write to it
     '/api/cameras', // a shared demo instance must not spin up go2rtc against arbitrary RTSP
     '/api/flightmap', '/api/flight-watch', // a shared demo must not poll an outside ADS-B API on a lessee's behalf
   ];
@@ -3367,6 +3371,10 @@ function requireAuth(req, res, next) {
   // route's own comment), so both methods need the exemption, not just POST.
   if ((req.method === 'GET' || req.method === 'POST') && (fullPath === '/api/voice/add-item' || fullPath === '/api/voice/recipe-ingredients' || fullPath === '/api/voice/cook')) return next();   // the recipe ones check the same voice token
   if (req.method === 'POST' && fullPath === '/api/alexa') return next();
+  // AI agents (src/agent-api.js): every /api/agent/ route checks its own key (and level, and rate) before doing anything, so none of them needs a PIN session.
+  // The one other way past the PIN is the agent code calling this app's own routes from this same machine with a secret that exists only in memory.
+  if (fullPath.startsWith('/api/agent/')) return next();
+  if (agentApi.isInternal(req)) return next();
   // Home Assistant (or any automation) controlling a small, explicit set of
   // device-control routes with its own bearer token — same "authenticates
   // itself instead of a PIN session" idea as Alexa/Shortcuts just above, but
@@ -5487,7 +5495,8 @@ function slaveWriteGuard(req, res, next) {
                     // update_license_key) and can have its own "other devices on this
                     // license" to browse/revoke — proxying to the host would act on the
                     // HOST's license instead of whichever one this device actually presents.
-                    p.startsWith('/api/license-devices');
+                    p.startsWith('/api/license-devices') ||
+                    p.startsWith('/api/agent');          // AI agent keys and calls (src/agent-api.js): the keys belong to THIS device, and the tools reach the host through the normal routes below
   if (localOnly) return next();
   // Settings writes are split: device-local keys stay here; shared keys proxy to host.
   if (p.startsWith('/api/settings')) return proxySettingsWrite(req, res, next);
@@ -5993,6 +6002,8 @@ scheduleNextDailyUpdateInstall(); // arm at boot — no-op if mode is 'immediate
 const { scheduleIcloudAlbumSync } = require('./src/shared-album.js')({ path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, downloadFile, getSetting: (k) => getSetting(k), isSlave: () => isSlave(), setSetting, URL });
 // Google Photos shared-album import (EXPERIMENTAL; reads the album's public web page, not Google's API). Same idea as the iCloud card above.
 const googleAlbum = require('./src/google-album.js')({ crypto, path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, getSetting: (k) => getSetting(k), setSetting, isSlave: () => isSlave(), URL, forgetPlaylist: (id) => presentations.forgetTarget('playlist', id) });
+// Immich photo source (feedback #70): an Immich server's album, copied in by itself (API key, read only). Same shape as the Google album card above.
+require('./src/immich.js')({ crypto, path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, getSetting: (k) => getSetting(k), setSetting, isSlave: () => isSlave(), URL, forgetPlaylist: (id) => presentations.forgetTarget('playlist', id) });
 
 // ── Photos API ────────────────────────────────────────────────────────────────
 
@@ -6126,6 +6137,8 @@ const { reminderOccursOnDateServer } = require('./src/reminder-recurrence.js')({
 
 // ── Home automation surface (notify / status / agenda / events under the automation token) ─────────
 // This code lives in src/automation-api.js. It runs here, after notifications, events and reminders exist.
+// AI agent access (src/agent-api.js): keys, the tool list, REST, OpenAPI and MCP. Its tools call this app's own routes, so it runs after they exist.
+const agentApi = require('./src/agent-api.js')({ app, db, crypto, APP_VERSION, port: PORT });
 const automationApi = require('./src/automation-api.js')({ app, db, APP_VERSION, DEVICE_ID, SCREEN_ONLINE_MS, localDateStr, localHHMM, listEvents, reminderOccursOnDateServer, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a), sendScreenCommand, getSetting, setSetting });
 // Rules that watch Home Assistant act the moment the live connection reports a change (and still on the periodic pass when it is down); a restart sends screens back from a held display.
 haLive.onChange((id, newState) => checkHaAlertsFor(id, newState));

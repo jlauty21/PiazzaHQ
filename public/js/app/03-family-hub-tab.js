@@ -909,6 +909,10 @@ async function renderIcloudAddCard(getColor, feeds) {
 }
 
 // ── Photos ────────────────────────────────────────────────────────────────────
+// The Photos tab is an accordion: your photos first, then one section per photo source, each with a one-line status in its header. The open section is remembered
+// while you work in it (every action re-draws the tab), and tapping a header opens that one and closes the others.
+var photosOpenSection = 'ph-mine';
+var photosImChoosing = false;
 async function renderPhotos() {
   if (typeof photosSubtab === 'function' && photosSubtab() === 'presentations') return renderPresentations();   // the Photos / Presentations switch
   const photos = await apiFetch('/api/photos');
@@ -934,9 +938,9 @@ async function renderPhotos() {
         + `</div>`;
     }
     albumCard = `
-    <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px">
-      <div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">
-        ☁️ iCloud Shared Album
+    <div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px">
+        How it works
         ${infoBtn('On an iPhone/iPad: open the shared album in Photos → the people icon → "Public Website" (turn it on) → "Share Link". Paste that <b>icloud.com/sharedalbum/…</b> link here. The hub copies new photos from that album into this library automatically. HEIC photos are skipped (browsers can\'t show them) — turn on "Most Compatible" in iPhone Settings → Camera → Formats if that\'s a problem.')}
       </div>
       <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Photos added to a public iCloud shared album show up here on their own, tagged <b>icloud</b>.</p>
@@ -970,8 +974,8 @@ async function renderPhotos() {
         + '<div id="gp-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>'
         + (gp.last_error ? `<div style="font-size:12px;color:#c0392b;margin-top:6px"><span>Last error:</span> ${esc(gp.last_error)}</div>` : '');
     }
-    gpCard = '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px">'
-      + '<div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">🖼️ Google Photos '
+    gpCard = '<div>'
+      + '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px">How it works '
       + infoBtn('Google only lets apps see the photos you choose. Tap <b>Pick photos</b>, choose what you want in Google\'s own picker, and tap Done — those photos are copied into this library (tagged <b>google-photos</b>). To add more later, tap Pick photos again. It does not keep itself in sync with your Google library.')
       + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Choose photos from your Google Photos library and copy them here.</p>' + body + '</div>';
   }
@@ -980,8 +984,10 @@ async function renderPhotos() {
   let ga = null;
   try { ga = await apiFetch('/api/google-album'); } catch (e) { ga = null; }
   let gaCard = '';
+  let im = null;
+  try { im = await apiFetch('/api/immich'); } catch (e) { im = null; }
   let gaScreens = [];
-  if (ga && !ga.error && ga.connected) { try { const sc = await apiFetch('/api/screens'); gaScreens = (Array.isArray(sc) ? sc : []).filter((x) => x.online && !String(x.device_id).startsWith('preview_')).map((x) => ({ ...x, name: x.name || x.assigned_display_name || 'This screen' })); /* a screen nobody has named yet is still a screen */ } catch (e) { gaScreens = []; } }
+  if ((ga && !ga.error && ga.connected) || (im && !im.error && im.album_id)) { try { const sc = await apiFetch('/api/screens'); gaScreens = (Array.isArray(sc) ? sc : []).filter((x) => x.online && !String(x.device_id).startsWith('preview_')).map((x) => ({ ...x, name: x.name || x.assigned_display_name || 'This screen' })); /* a screen nobody has named yet is still a screen */ } catch (e) { gaScreens = []; } }
   if (ga && !ga.error) {
     const gx = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const accBtn = 'background:var(--accent);color:#fff;border-color:var(--accent)';
@@ -1010,10 +1016,55 @@ async function renderPhotos() {
         + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="ga-save">Update link</button><button class="btn-mini" id="ga-sync">Check now</button><button class="btn-mini" id="ga-off" style="color:#c0392b">Disconnect</button></div>'
         + '<div id="ga-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
     }
-    gaCard = '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px" id="ga-card">'
-      + '<div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">🖼️ Google Photos shared album <span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:99px;padding:1px 7px;color:var(--muted)">Experimental</span> '
+    gaCard = '<div id="ga-card">'
+      + '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px">How it works '
       + infoBtn('In Google Photos open the album, tap <b>Share</b>, then <b>Create link</b>, and paste that link here once. Photos added to the album (by you or by guests) are copied into this library by themselves, about every 10 minutes, and a photo taken out of the album is removed here too. To let guests add photos, turn on <b>Collaborate</b> for the album in Google Photos, then choose <b>My Google Photos album</b> under Guest photo upload below so the QR code on the screen opens it. This reads the album\'s public web page, not Google\'s official API, so it could stop working if Google changes that page. When that happens nothing is deleted and this card says so.')
       + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Keep a Google Photos album and the slideshow in step, with nothing to tap after setup.</p>' + gabody + '</div>';
+  }
+
+  // Immich card (feedback #70) — an Immich server's album copied in by itself (src/immich.js). Address + API key once, then pick the album.
+  let imCard = '';
+  let imAlbums = null;
+  if (im && !im.error && im.connected && (!im.album_id || photosImChoosing)) { try { const r = await apiFetch('/api/immich/albums'); imAlbums = r && r.albums ? r.albums : []; if (r && r.error) imAlbums = null; } catch (e) { imAlbums = null; } }
+  if (im && !im.error) {
+    const ix = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const accBtn = 'background:var(--accent);color:#fff;border-color:var(--accent)';
+    let imbody;
+    if (!im.connected) {
+      imbody = '<input class="form-input" id="im-url" placeholder="http://192.168.1.20:2283" value="' + ix(im.url) + '" style="margin:0 0 8px" autocomplete="off">'
+        + '<input class="form-input" id="im-key" type="password" placeholder="API key" style="margin:0 0 8px" autocomplete="off">'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-mini" id="im-connect" style="' + accBtn + '">Connect</button></div>'
+        + '<div id="im-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
+    } else if (!im.album_id || photosImChoosing) {
+      imbody = '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Connected. Pick the album to show.</div>'
+        + (imAlbums && imAlbums.length
+          ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="form-input" id="im-album" style="width:auto;margin:0;max-width:100%">' + imAlbums.map((a) => '<option value="' + ix(a.id) + '"' + (a.id === im.album_id ? ' selected' : '') + '>' + ix(a.name) + ' (' + a.count + ')</option>').join('') + '</select><button class="btn-mini" id="im-pick" style="' + accBtn + '">Use this album</button>' + (im.album_id ? '<button class="btn-mini" id="im-pick-cancel">Cancel</button>' : '') + '</div>'
+          : '<div style="font-size:12px;color:#c0392b">' + (imAlbums ? 'This Immich has no albums yet. Make one in Immich, then come back.' : "Couldn't read the albums. Check that the key has the album.read permission.") + '</div>')
+        + '<div style="margin-top:10px"><button class="btn-mini" id="im-off" style="color:#c0392b">Disconnect</button></div>'
+        + '<div id="im-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
+    } else {
+      const last = im.last_sync ? new Date(im.last_sync) : null;
+      const lastTxt = last && !isNaN(last) ? last.toLocaleString((window.i18n && i18n.lang) || undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never';
+      imbody = '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">' + (im.title ? '<b>' + ix(im.title) + '</b> · ' : '') + im.count + ' photo' + (im.count === 1 ? '' : 's') + ' copied · last checked ' + lastTxt + (im.syncing ? ' · <span style="color:var(--accent)">checking now…</span>' : '') + '</div>'
+        + (im.last_error ? '<div style="font-size:12px;color:#c0392b;margin-bottom:8px">' + ix(im.last_error) + '</div>' : '')
+        + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="im-approve"' + (im.approve ? ' checked' : '') + ' style="margin-top:3px"><span>I look at new photos first (they stay out of the slideshow until I add them)</span></label>'
+        + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="im-full"' + (im.full ? ' checked' : '') + ' style="margin-top:3px"><span>Use the full-size pictures (sharper on a big screen, uses more space; the key also needs the asset.download permission)</span></label>'
+        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">▶ Show this album on a screen</div>'
+        + (gaScreens.length
+          ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><select class="form-input" id="im-screen" style="width:auto;margin:0">' + gaScreens.map((x) => '<option value="' + ix(x.device_id) + '">' + ix(x.name) + '</option>').join('') + '</select>'
+            + '<select class="form-input" id="im-secs" style="width:auto;margin:0" title="Seconds each photo stays up">' + [5, 10, 15, 30, 60].map((n) => '<option value="' + n + '"' + (Number(im.seconds) === n ? ' selected' : '') + '>' + n + ' sec per photo</option>').join('') + '</select>'
+            + '<button class="btn-mini" id="im-start" style="' + accBtn + '">▶ Start</button><button class="btn-mini" id="im-stop">■ Stop</button></div>'
+            + '<div style="font-size:12px;color:var(--muted);margin-top:6px">It also appears under Presentations as a playlist.</div>'
+          : '<div style="font-size:12px;color:var(--muted)">No screen is online right now. When one is, you can start the album on it here.</div>')
+        + '</div>'
+        + (im.waiting ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><span style="font-size:13px;font-weight:600">' + im.waiting + ' photo' + (im.waiting === 1 ? '' : 's') + ' waiting for you</span><button class="btn-mini" id="im-approve-all" style="' + accBtn + '">Add all to the slideshow</button></div>' : '')
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn-mini" id="im-sync">Check now</button><button class="btn-mini" id="im-change">Change album</button><button class="btn-mini" id="im-off" style="color:#c0392b">Disconnect</button></div>'
+        + '<div id="im-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>';
+    }
+    imCard = '<div id="im-card">'
+      + '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px">How it works '
+      + infoBtn('In Immich open <b>Account Settings → API Keys → New API Key</b>, give it the permissions <b>album.read</b>, <b>asset.read</b> and <b>asset.view</b> (nothing that can change anything; add <b>asset.download</b> only if you want the full-size pictures), and paste the key here together with the address you use to open Immich, for example <b>http://192.168.1.20:2283</b>. Then pick an album. Photos added to the album are copied into this library by themselves, about every 10 minutes, and a photo taken out of the album is removed here too. The screen that runs Piazza HQ must be able to reach your Immich server.')
+      + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 4px">Show an album from your own Immich server, with nothing to tap after setup.</p><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Tested with Immich 1.144.1, 2.7.5, 3.4.3 and 4.0.0. Other versions are not checked.</p>' + imbody + '</div>';
   }
 
   // Guest photo upload card — a QR code on the screen during a presentation; guests add photos from their own phone (src/guest-upload.js). Off until turned on.
@@ -1077,8 +1128,8 @@ async function renderPhotos() {
         gbody += '<div style="font-size:12px;color:var(--muted);margin-top:8px">' + guest.total + ' guest photo' + (guest.total === 1 ? '' : 's') + ' so far. Nothing is waiting.</div>';
       }
     }
-    guestCard = '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px" id="guest-card">'
-      + '<div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px">📱 Guest photo upload '
+    guestCard = '<div id="guest-card">'
+      + '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px">How it works '
       + infoBtn('Show a QR code on the screen while a presentation runs. Guests scan it with their phone camera and add photos, with no app and no sign-in. It only works on your home Wi-Fi (a guest Wi-Fi that is kept separate cannot reach it), it only adds photos, and the link stops working when you make a new one or the time you set runs out. Photos wait for your OK unless you turn that off, and they are tagged <b>guest</b>.')
       + '</div><p style="font-size:12px;color:var(--muted);margin:0 0 6px">Let people at a party, class or meeting add photos from their own phone.</p>' + gbody + '</div>';
   }
@@ -1117,24 +1168,37 @@ async function renderPhotos() {
       }).join('') + `</div>`;
   }
 
-  $('content').innerHTML = `
-    ${typeof photosSubtabBar === 'function' ? photosSubtabBar('photos') : ''}
-    <div class="section-header" style="margin-top:4px">Your Photos (${photos.length})</div>
+  const pn = (n) => n + ' photo' + (n === 1 ? '' : 's');
+  const phSection = (id, icon, label, sub, inner) => accordionSection({ id, icon, label, sub: String(sub).replace(/&/g, '&amp;').replace(/</g, '&lt;'), inner }, photosOpenSection === id);
+  const expPill = ' <span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:99px;padding:1px 7px;color:var(--muted);vertical-align:middle">Experimental</span>';
+  const warn = (e) => e ? '⚠ ' : '';
+  const secs = [];
+  secs.push(phSection('ph-mine', '🖼️', 'Your photos', pn(photos.length), `
     <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">Upload your photos here. Tap the 🏷️ on a photo to tag it (e.g. "kids", "vacation") — then in the <b>Devices</b> tab, point any screen's screensaver at a tag so it shows just that subset. To choose <b>which</b> photos show in a placed widget, add a Photo widget in the <b>Layout</b> tab instead.</p>
-    ${albumCard}
-    ${gpCard}
-    ${gaCard}
-    ${guestCard}
     ${photoGrid}
 
     <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif">
     <div class="upload-zone" id="upload-zone">
       <div class="emoji">📸</div>
       <p>Tap to upload a photo</p>
-    </div>
+    </div>`));
+  if (albumCard) secs.push(phSection('ph-icloud', '☁️', 'iCloud Shared Album', warn(album.last_error) + (album.connected ? pn(album.count) + ' imported' : 'Not connected'), albumCard));
+  if (gpCard) secs.push(phSection('ph-gp', '🖼️', 'Google Photos', !gp.configured ? 'Needs Google setup first' : (gp.connected ? pn(gp.count) + ' imported' : 'Not connected'), gpCard));
+  if (gaCard) secs.push(phSection('ph-ga', '🖼️', 'Google Photos shared album' + expPill, warn(ga.last_error) + (ga.connected ? (ga.title ? ga.title + ' · ' : '') + pn(ga.count) : 'Not connected'), gaCard));
+  if (imCard) secs.push(phSection('ph-im', '🗂️', 'Immich', warn(im.last_error) + (!im.connected ? 'Not connected' : (im.album_id ? (im.title ? im.title + ' · ' : '') + pn(im.count) : 'Pick an album')), imCard));
+  if (guestCard) secs.push(phSection('ph-guest', '📱', 'Guest photo upload', !guest.enabled ? 'Off' : (!guest.open ? 'Closed' : (guest.waiting ? 'On · ' + pn(guest.waiting) + ' waiting' : 'On')), guestCard));
 
-    <button class="btn btn-primary" id="ps-save-btn">Save Photo Settings</button>
+  $('content').innerHTML = `
+    ${typeof photosSubtabBar === 'function' ? photosSubtabBar('photos') : ''}
+    <div class="accordion" id="photos-accordion" style="margin-top:4px">${secs.join('')}</div>
+
+    <button class="btn btn-primary" id="ps-save-btn" style="margin-top:16px">Save Photo Settings</button>
   `;
+  wireAccordion('photos-accordion');
+  document.querySelectorAll('#photos-accordion > .acc-section > .acc-head').forEach((h) => h.addEventListener('click', () => {      // remember which section is open (this runs after the accordion's own handler)
+    const sec = h.parentElement;
+    photosOpenSection = sec.classList.contains('open') ? sec.dataset.acc : '';
+  }));
 
   if (typeof wirePhotosSubtabBar === 'function') wirePhotosSubtabBar();
   // Upload
@@ -1244,6 +1308,76 @@ async function renderPhotos() {
       if (!confirm('Disconnect this album? The photos copied from it are removed from this library. Your own uploads and the album in Google Photos are not touched.')) return;
       const r = await apiFetch('/api/google-album', { method: 'DELETE' });
       showToast(r && r.removed != null ? 'Album disconnected. Removed ' + r.removed + ' copied photo' + (r.removed === 1 ? '' : 's') : 'Album disconnected'); renderPhotos();
+    });
+  }
+
+  // Immich card
+  if ($('im-card')) {
+    const imStatus = (h) => { if ($('im-status')) $('im-status').innerHTML = h; };
+    const imErr = (m) => '<span style="color:#c0392b">' + String(m || '').replace(/</g, '&lt;') + '</span>';
+    if ($('im-connect')) $('im-connect').addEventListener('click', async () => {
+      const url = $('im-url').value.trim(), key = $('im-key').value.trim();
+      if (!url || !key) { imStatus(imErr('Type the address of your Immich server and paste an API key.')); return; }
+      $('im-connect').disabled = true; imStatus('Connecting…');
+      const r = await apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ url, key }) });
+      if (r && r.error) { imStatus(imErr(r.error)); $('im-connect').disabled = false; return; }
+      showToast('Immich connected ✓ now pick an album');
+      renderPhotos();
+    });
+    if ($('im-pick')) $('im-pick').addEventListener('click', async () => {
+      $('im-pick').disabled = true; imStatus('Copying the photos…');
+      const r = await apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ album_id: $('im-album').value }) });
+      if (r && r.error) { imStatus(imErr(r.error)); $('im-pick').disabled = false; return; }
+      photosImChoosing = false;
+      showToast('Album connected ✓ copying the photos now');
+      let tries = 0;
+      const tick = async () => {
+        if (!$('im-card') || tries++ > 25) return;
+        let s = null; try { s = await apiFetch('/api/immich'); } catch (e) { s = null; }
+        if (s && !s.syncing && (s.last_sync || s.last_error)) { renderPhotos(); return; }
+        setTimeout(tick, 2500);
+      };
+      renderPhotos(); setTimeout(tick, 2500);
+    });
+    if ($('im-pick-cancel')) $('im-pick-cancel').addEventListener('click', () => { photosImChoosing = false; renderPhotos(); });
+    if ($('im-change')) $('im-change').addEventListener('click', () => { photosImChoosing = true; renderPhotos(); });
+    if ($('im-sync')) $('im-sync').addEventListener('click', async () => {
+      $('im-sync').disabled = true; imStatus('Checking the album…');
+      const r = await apiFetch('/api/immich/sync', { method: 'POST', body: '{}' });
+      if (r && r.error) showToast(r.error); else showToast(r && (r.added || r.removed) ? 'Album checked: ' + (r.added || 0) + ' added, ' + (r.removed || 0) + ' removed' : 'Album checked: nothing new');
+      renderPhotos();
+    });
+    if ($('im-start')) {
+      $('im-secs').addEventListener('change', () => apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ seconds: Number($('im-secs').value) }) }));
+      $('im-start').addEventListener('click', async () => {
+        const id = $('im-screen').value, name = $('im-screen').selectedOptions[0] ? $('im-screen').selectedOptions[0].textContent : 'the screen';
+        $('im-start').disabled = true; imStatus('Starting…');
+        const secs = await apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ seconds: Number($('im-secs').value) }) }).catch((e) => ({ error: e && e.message }));
+        const pl = secs && secs.error ? secs : await apiFetch('/api/immich/playlist', { method: 'POST', body: '{}' }).catch((e) => ({ error: e && e.message }));
+        if (!pl || pl.error) { imStatus(imErr((pl && pl.error) || 'Could not start.')); $('im-start').disabled = false; return; }
+        const r = await apiFetch('/api/screens/' + encodeURIComponent(id) + '/presentation', { method: 'POST', body: JSON.stringify({ action: 'start', kind: 'playlist', id: pl.playlist_id, mode: 'auto' }) }).catch((e) => ({ error: e && e.message }));
+        $('im-start').disabled = false;
+        if (!r || r.error) { imStatus(imErr((r && r.error) || 'Could not start.')); return; }
+        imStatus(`Showing the album on ${String(name).replace(/</g, '&lt;')} ✓`);
+        showToast(`Album started on ${name} ✓`);
+      });
+      $('im-stop').addEventListener('click', async () => {
+        const id = $('im-screen').value;
+        const r = await apiFetch('/api/screens/' + encodeURIComponent(id) + '/presentation', { method: 'POST', body: JSON.stringify({ action: 'stop' }) }).catch((e) => ({ error: e && e.message }));
+        if (r && r.error) imStatus(imErr(r.error)); else { imStatus('Stopped ✓'); showToast('Presentation stopped'); }
+      });
+    }
+    if ($('im-approve')) $('im-approve').addEventListener('change', async () => { await apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ approve: $('im-approve').checked }) }); renderPhotos(); });
+    if ($('im-full')) $('im-full').addEventListener('change', async () => { await apiFetch('/api/immich', { method: 'PUT', body: JSON.stringify({ full: $('im-full').checked }) }); showToast($('im-full').checked ? 'Full-size pictures from the next check' : 'Screen-size pictures from the next check'); });
+    if ($('im-approve-all')) $('im-approve-all').addEventListener('click', async () => {
+      const r = await apiFetch('/api/immich/approve', { method: 'POST', body: '{}' });
+      showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
+    });
+    if ($('im-off')) $('im-off').addEventListener('click', async () => {
+      if (!confirm('Disconnect Immich? The photos copied from it are removed from this library. Your own uploads and your Immich server are not touched.')) return;
+      const r = await apiFetch('/api/immich', { method: 'DELETE' });
+      photosImChoosing = false;
+      showToast(r && r.removed != null ? 'Immich disconnected. Removed ' + r.removed + ' copied photo' + (r.removed === 1 ? '' : 's') : 'Immich disconnected'); renderPhotos();
     });
   }
 
