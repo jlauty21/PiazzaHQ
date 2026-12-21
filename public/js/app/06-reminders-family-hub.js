@@ -480,7 +480,7 @@ function renderLayerList() {
       e.stopPropagation();
       const id = x.dataset.layerDel;
       snapshotLayout();
-      layoutWidgets = layoutWidgets.filter(w => w.id !== id);
+      removeLayoutWidget(id);
       if (selectedId === id) { selectedId = null; drawWidgetSettingsPanel(); }
       rebuildCanvas(); renderLayerList();
     });
@@ -507,6 +507,7 @@ function renderLayerList() {
       const id = x.dataset.layerExpand;
       const w = layoutWidgets.find(x => x.id === id);
       if (!w) return;
+      if (layoutIsCards() && w.card && cardEligible(w)) { cardResizeBy(w, 1, 1); return; }      // a card grows by a whole column and row, never over another card
       snapshotLayout();
       const minSize = GRID * 2;
       const newW = clamp(snap(w.w * 1.1), minSize, 100);
@@ -560,6 +561,7 @@ function rebuildCanvas() {
   const canvas = $('editor-canvas');
   if (!canvas) return;
   canvas.innerHTML = '';
+  if (typeof cardsDecorateCanvas === 'function') cardsDecorateCanvas(canvas);      // a Cards layout is a board of tile slots
   // A rotation shows as one box (the member being edited); the others wait behind it. See 11-widget-rotation.js.
   if (typeof appRotNormalize === 'function') appRotNormalize();
   layoutWidgets.forEach(w => { if (typeof appRotIsFront !== 'function' || appRotIsFront(w)) canvas.appendChild(makeEditorWidget(w)); });
@@ -578,7 +580,7 @@ function makeEditorWidget(w) {
   // why, not mistaken for the person having locked it themselves.
   const fsBg = !!w.photoFullscreenBg;
   const noDragResize = w.locked || fsBg;
-  el.className = 'editor-widget' + (w.id === selectedId ? ' selected' : '') + (w.locked ? ' locked' : '') + (fsBg ? ' fullscreen-bg' : '');
+  el.className = 'editor-widget' + (w.id === selectedId ? ' selected' : '') + (w.locked ? ' locked' : '') + (fsBg ? ' fullscreen-bg' : '') + (w.card ? ' is-card' : '');
   el.dataset.id = w.id;
   if (fsBg) {
     el.style.left = '0%';
@@ -601,7 +603,7 @@ function makeEditorWidget(w) {
     ${w.locked ? `<div class="w-lock-badge" title="Position locked — unlock in settings to move or resize">🔒</div>` : ''}
     ${fsBg ? `<div class="w-lock-badge" title="Full-screen background — turn off in settings to move or resize">🖼️</div>` : ''}
     <button class="w-del" data-id="${w.id}">✕</button>
-    ${noDragResize ? '' : `
+    ${noDragResize ? '' : (w.card && cardEligible(w) ? `<div class="resize-handle rh-se" data-id="${w.id}" data-corner="se" title="Drag to make it bigger or smaller"></div>` : `
     <div class="resize-handle rh-nw" data-id="${w.id}" data-corner="nw"></div>
     <div class="resize-handle rh-ne" data-id="${w.id}" data-corner="ne"></div>
     <div class="resize-handle rh-sw" data-id="${w.id}" data-corner="sw"></div>
@@ -610,7 +612,7 @@ function makeEditorWidget(w) {
     <div class="resize-handle rh-s" data-id="${w.id}" data-corner="s"></div>
     <div class="resize-handle rh-e" data-id="${w.id}" data-corner="e"></div>
     <div class="resize-handle rh-w" data-id="${w.id}" data-corner="w"></div>
-    `}
+    `)}
   `;
 
   // Select on tap — with cycle-through for overlapping widgets. If several widgets
@@ -661,7 +663,7 @@ function makeEditorWidget(w) {
   el.querySelector('.w-del').addEventListener('click', (e) => {
     e.stopPropagation();
     snapshotLayout();
-    layoutWidgets = layoutWidgets.filter(x => x.id !== w.id);
+    removeLayoutWidget(w.id);
     if (selectedId === w.id) { selectedId = null; drawWidgetSettingsPanel(); }
     rebuildCanvas(); renderLayerList();
   });
@@ -750,7 +752,7 @@ async function drawWidgetSettingsPanel() {
   if (!w) { panel.innerHTML = ''; return; }
 
   const def = WIDGET_DEFS.find(d => d.type === w.type) || { icon:'?', label: w.type };
-  const isCalendarWidget = w.type === 'minical' || w.type === 'upcoming' || w.type === 'today' || w.type === 'agenda';
+  const isCalendarWidget = w.type === 'minical' || w.type === 'upcoming' || w.type === 'today' || w.type === 'agenda' || w.type === 'daycard';
   _st.wxSettings = null; // populated below when rendering a Weather widget; reused later when wiring its listeners
 
   _st.typeSpecificHtml = '';
@@ -1018,6 +1020,8 @@ async function drawWidgetSettingsPanel() {
     `;
   } else if (w.type === 'groupcontrol') {
     drawWidgetSettingsPanel_Build_groupcontrol({ w, _st });
+  } else if (w.type === 'daycard') {
+    drawWidgetSettingsPanel_Build_daycard({ w, _st });
   }
 
   // Shared "Content" filters for the three calendar-data widgets: which calendars
@@ -1058,13 +1062,14 @@ async function drawWidgetSettingsPanel() {
         </div>
       </div>
     </div>
-    <div class="settings-row">
+    ${cardSettingsHtml(w)}
+    ${layoutIsCards() && cardEligible(w) && w.card ? '' : `<div class="settings-row">
       <label>Tile Background ${infoBtn("Adds a translucent tile behind this widget so text stays readable over busy photos. 0% = no tile (fully see-through).")}</label>
       <div class="range-row">
         <input type="range" id="widget-tile-opacity-range" min="0" max="100" step="5" value="${tileOpacityVal}">
         <span class="range-val" id="widget-tile-opacity-val">${tileOpacityVal === 0 ? 'Off' : tileOpacityVal + '%'}</span>
       </div>
-    </div>
+    </div>`}
     <div class="settings-row">
       <label>Text / Color Opacity ${infoBtn("Fades this widget's words and colors so the background shows through. 100% = fully solid.")}</label>
       <div class="range-row">
@@ -1128,7 +1133,7 @@ async function drawWidgetSettingsPanel() {
   const panelDelBtn = $('widget-panel-del-btn');
   if (panelDelBtn) panelDelBtn.addEventListener('click', () => {
     snapshotLayout();
-    layoutWidgets = layoutWidgets.filter(x => x.id !== w.id);
+    removeLayoutWidget(w.id);
     selectedId = null;
     rebuildCanvas(); renderLayerList(); drawWidgetSettingsPanel();
     autoSaveLayout(); // same gap as above — without this, a deleted widget could reappear
@@ -1200,6 +1205,7 @@ async function drawWidgetSettingsPanel() {
     });
   }
 
+  wireCardSettings(w);   // 18-cards-layout.js
   if ($('widget-tile-opacity-range')) {
     $('widget-tile-opacity-range').addEventListener('input', (e) => {
       w.tileOpacity = parseInt(e.target.value);
@@ -1678,6 +1684,8 @@ async function drawWidgetSettingsPanel() {
     $('act-font').addEventListener('input', (e) => { w.actFontPx = parseInt(e.target.value, 10); $('act-font-val').textContent = w.actFontPx + 'px'; });
   } else if (w.type === 'groupcontrol') {
     drawWidgetSettingsPanel_Wire_groupcontrol({ w });
+  } else if (w.type === 'daycard') {
+    drawWidgetSettingsPanel_Wire_daycard({ w });
   }
 
   if (isCalendarWidget) {

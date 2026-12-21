@@ -904,19 +904,19 @@ function drawWidgetSettingsPanel_Wire_panelInnerHTML(_c) {
           <span style="font-size:11px;color:var(--muted);margin-left:4px">Layer: ${getLayerPosition(w)}</span>
         </span>
       </div>
-      <div class="settings-row">
+      <div class="settings-row"${(layoutIsCards() && cardEligible(w) && w.card) ? ' style="display:none"' : ''}>
         <label style="display:flex;justify-content:space-between;align-items:center">
           <span>🔒 Lock Position ${infoBtn("Prevents accidentally dragging or resizing this widget on the canvas. A 🔒 badge shows on the widget itself while locked — uncheck here to move it again.")}</span>
           <input type="checkbox" id="widget-lock-toggle" ${w.locked ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)">
         </label>
       </div>
-      <div class="settings-row">
+      <div class="settings-row"${(layoutIsCards() && cardEligible(w) && w.card) ? ' style="display:none"' : ''}>
         <label>Fine-Tune Position ${infoBtn("A zoomed-in view centered on this widget — drag it here for finer control than dragging on the full canvas allows, especially on a small screen.")}</label>
         <div id="fine-tune-viewport" style="position:relative;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--card);max-height:280px">
           <div id="fine-tune-stage"></div>
         </div>
       </div>
-      <div class="settings-row">
+      <div class="settings-row"${(layoutIsCards() && cardEligible(w) && w.card) ? ' style="display:none"' : ''}>
         <label>Layer Order</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <button class="icon-btn" id="layer-front-btn" style="width:100%;font-size:12px;gap:6px;display:flex;align-items:center;justify-content:center">⬆️ Bring to Front</button>

@@ -422,6 +422,7 @@ async function onDragEnd(e) {
     newX = Math.max(0, Math.min(100 - w.w, newX));
     newY = Math.max(0, Math.min(100 - w.h, newY));
     w.x = newX; w.y = newY;
+    cardSettleWidget(w, null); cardLiveFix(w); newX = w.x; newY = w.y;   // a card lands on whole grid cells, and the cards in its way step aside
     if (typeof rotSyncGeometry === 'function') rotSyncGeometry(w);
     // Snap the visual position to the clamped/final value too, in case the
     // drag went past a boundary — otherwise the widget would visually sit
@@ -679,6 +680,7 @@ async function onResizeEnd(e) {
   // rendered size (fitCalendarCells(), normally run after a full
   // renderLayout()) — re-run it here too so a just-resized calendar doesn't
   // sit with stale overflow trimming until the next unrelated re-render.
+  try { const cw = state.layout.find(x => String(x.id) === String(el.dataset.widgetId)); if (cw) { cardSettleWidget(cw, el); cardLiveFix(cw); if (cw.card) { const W2 = effectiveWidth(), H2 = effectiveHeight(); el.style.left = (cw.x / 100 * W2) + 'px'; el.style.top = (cw.y / 100 * H2) + 'px'; el.style.width = (cw.w / 100 * W2) + 'px'; el.style.height = (cw.h / 100 * H2) + 'px'; } } if (String(selectedWidgetId) === String(el.dataset.widgetId)) syncEditOverlayToWidget(el); } catch {}   // a card lands on whole grid cells
   try { adaptCalendarEventFontSizes(); fitCalendarCells(); } catch {}
   if (typeof rotSyncGeometry === 'function') { const rw = state.layout.find(x => String(x.id) === String(el.dataset.widgetId)); if (rw) rotSyncGeometry(rw); }
   await saveLayoutNow();

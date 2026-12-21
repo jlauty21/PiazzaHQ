@@ -2614,6 +2614,7 @@ function remoteBlockedPath(req) {
   if (/^\/api\/camera\/\d+\/(frame\.jpeg|ws)$/.test(p)) return true;   // camera media stays off the tunnel
   if (p === '/api/remote-access' || p.startsWith('/api/remote-access/')) return true;   // turning the tunnel on/off is a home-network action
   if (p.startsWith('/api/backup/')) return true;
+  if (p === '/api/ai-assist/settings' && req.method !== 'GET') return true;   // the AI key is added at home only
   if ((p === '/api/immich' || p.startsWith('/api/immich/')) && req.method !== 'GET') return true;   // the Immich address and API key are changed at home only
   if (p.startsWith('/api/sync/')) return true;                          // /api/sync/export is the whole database incl. every stored credential (the mirror's feed)
   if (p === '/api/agent-keys' || p.startsWith('/api/agent-keys/') || p.startsWith('/api/agent/')) return true;   // making keys is a home-network action, and agents are not let in from outside
@@ -2918,6 +2919,8 @@ function remoteGate(req, res, next) {
 // forged ones. Every other route keeps normal JSON parsing, unaffected.
 app.use((req, res, next) => {
   if (req.path === '/api/alexa') return next();
+  // an assistant's custom theme art arrives as base64 inside the JSON (src/agent-custom-theme.js), so those two routes take a bigger body than the 100 KB default
+  if (req.path.startsWith('/api/agent/') || req.path === '/api/custom-themes/import') return express.json({ limit: '24mb' })(req, res, next);
   express.json()(req, res, next);
 });
 // Remote login gate: must run before express.static and every route below.
@@ -2947,6 +2950,7 @@ if (IS_DEMO) {
     '/api/update', '/api/update-from-server', '/api/install-server',
     '/api/custom-theme', '/api/backup', '/api/restore',
     '/api/voice-token', '/api/sync', '/api/setup',
+    '/api/theme-recipes', '/api/theme-rules', '/api/theme-library', '/api/ai-assist', // a shared demo must not store an AI key or fill up with themes
     '/api/agent-keys', '/api/agent', // a shared demo must not hand out keys that let an outside assistant write to it
     '/api/cameras', // a shared demo instance must not spin up go2rtc against arbitrary RTSP
     '/api/flightmap', '/api/flight-watch', // a shared demo must not poll an outside ADS-B API on a lessee's behalf
@@ -3563,6 +3567,7 @@ function requireAuth(req, res, next) {
     { method: 'PUT', path: '/api/cameras' },
     { method: 'DELETE', path: '/api/cameras' },
     { method: 'GET', path: '/api/displays' },
+    { method: 'GET', path: '/api/theme-recipes' },     // a wall that switches to a recipe theme fetches that one recipe (prefix also covers /api/theme-recipes/<id>)
     { method: 'GET', path: '/api/event-targets' },
     { method: 'GET', path: '/api/flight-watch' },
     { method: 'GET', path: '/api/flightmap/basemap' },   // prefix also covers .../basemap.json
@@ -4486,6 +4491,8 @@ app.get('/api/settings', (req, res) => {
   // The tablet's own PIN is never sent back, to anyone: only whether there is one (tablet_pin_set), which is what the app's Settings shows.
   if (settings.tablet_pin) settings.tablet_pin_set = '1';
   delete settings.tablet_pin;
+  // the household's AI key is never sent back to any page, signed in or not: /api/ai-assist/status says only whether there is one and its last four characters
+  delete settings.ai_api_key;
   res.json(settings);
 });
 
@@ -4762,6 +4769,7 @@ const LOCAL_ONLY_SETTINGS = new Set([
   'remote_access_allow_control', 'remote_access_notice', // this box's own remote-access choices - never synced
   'remote_events_seen_at', // per-device: when THIS box's owner last looked at the remote sign-in activity
   'remote_access_mode', 'remote_access_address', 'remote_access_tunnel_token', 'remote_access_device_id', // this box's own tunnel - never synced to a mirror
+  'ai_api_key', 'ai_provider', 'ai_model',   // the AI key stays on the one box it was typed into (src/ai-assist.js)
   'system_rotation',     // per-device: whether THIS screen is turned by the desktop itself (src/system-rotation.js)
   'show_cursor',         // per-device: whether THIS screen is used with a mouse, so its pointer must stay visible (src/pointer.js)
   'tour_completed',      // per-device: whether THIS screen's spotlight tour has run
@@ -4986,6 +4994,8 @@ app.get('/api/sync/photos', (req, res) => {
   }
   // Recipe photos (flat files in uploads/).
   for (const r of db.prepare(`SELECT photo FROM recipes WHERE photo IS NOT NULL AND photo != ''`).all()) files.push(r.photo);
+  // Photos kept as the background of a theme (src/theme-recipes.js)
+  for (const fn of themeRecipes.photoFiles()) files.push(fn);
   // Presentation page pictures and previews (uploads/decks/<id>/<file>).
   for (const p of db.prepare(`SELECT filename, thumb FROM deck_pages`).all()) {
     if (p.filename) files.push(p.filename);
@@ -6003,6 +6013,8 @@ const { scheduleIcloudAlbumSync } = require('./src/shared-album.js')({ path, fs,
 // Google Photos shared-album import (EXPERIMENTAL; reads the album's public web page, not Google's API). Same idea as the iCloud card above.
 const googleAlbum = require('./src/google-album.js')({ crypto, path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, getSetting: (k) => getSetting(k), setSetting, isSlave: () => isSlave(), URL, forgetPlaylist: (id) => presentations.forgetTarget('playlist', id) });
 // Immich photo source (feedback #70): an Immich server's album, copied in by itself (API key, read only). Same shape as the Google album card above.
+// "Describe it" with the household's own AI key (src/ai-assist.js). The key is local to this box and never shown again.
+require('./src/ai-assist.js')({ app, getSetting: (k) => getSetting(k), setSetting });
 require('./src/immich.js')({ crypto, path, fs, fetchWithTimeout, app, db, UPLOAD_DIR, broadcastUpdate, getSetting: (k) => getSetting(k), setSetting, isSlave: () => isSlave(), URL, forgetPlaylist: (id) => presentations.forgetTarget('playlist', id) });
 
 // ── Photos API ────────────────────────────────────────────────────────────────
@@ -6044,7 +6056,7 @@ const { removeCustomThemeFile, copyCustomThemeFile } = require('./src/custom-the
 
 // ── Saved custom theme library ────────────────────────────────────────────────
 // This code lives in src/custom-themes.js. It runs here, at the same place in the file as before.
-require('./src/custom-themes.js')({ fs, app, db, uploadFilePath, broadcastUpdate, getSetting: (k) => getSetting(k), removeCustomThemeFile, copyCustomThemeFile, setSetting });
+require('./src/custom-themes.js')({ fs, path, CUSTOM_THEME_DIR, app, db, uploadFilePath, broadcastUpdate, getSetting: (k) => getSetting(k), removeCustomThemeFile, copyCustomThemeFile, setSetting });
 
 // ── Photo library routes ──────────────────────────────
 // This code lives in src/photos.js. It runs here, at the same place in the file as before.
@@ -6058,8 +6070,14 @@ require('./src/guest-upload.js')({ crypto, path, fs, app, db, UPLOAD_DIR, multer
 const { resolveDisplay, slugify, previewScreenName } = require('./src/displays.js')({ app, db, seedDefaultLayoutsForDisplay, broadcastUpdate, updateSetting });
 
 // ── Templates ─────────────────────────────────────────────────────────────────
+// Theme recipes (themes written as data: made by hand, from a photo, by an AI assistant or from the library). Registered before the templates routes, which accept `recipe:<id>` as a theme.
+const themeRecipes = require('./src/theme-recipes.js')({ app, db, broadcastUpdate, fs, UPLOAD_DIR, multer, isSlave: () => isSlave() });
+// The New layout wizard's placement of the chosen widgets (plans only, writes nothing): src/layout-wizard.js
+require('./src/layout-wizard.js')({ app });
 // This code lives in src/templates-api.js. It runs here, at the same place in the file as before.
-require('./src/templates-api.js')({ app, db, broadcastUpdate, slugify, getTemplateSummaries, getTemplate, materializeWidgets });
+require('./src/templates-api.js')({ getSetting: (k) => getSetting(k), app, db, broadcastUpdate, slugify, getTemplateSummaries, getTemplate, materializeWidgets });
+// Scheduled themes (src/theme-rules.js): a theme for Dec 1 to Jan 2 every year, or for the days around a calendar event. The host checks each minute.
+require('./src/theme-rules.js')({ app, db, broadcastUpdate, isSlave: () => isSlave(), localDateStr, getTemplate });
 
 // ── Layout Library (user-saved presets) ──────────────────────────────────────
 // This code lives in src/layout-library.js. It runs here, at the same place in the file as before.
@@ -6075,6 +6093,8 @@ const recipesApi = require('./src/recipes.js')({ path, fs, crypto, app, db, UPLO
 require('./src/voice-recipes.js')({ app, db, voiceAuth, recipes: recipesApi, presentations });
 // The community recipe library (share your own, browse and copy): src/recipe-library.js; the library itself is on the central server.
 require('./src/recipe-library.js')({ app, db, fs, path, URL, UPLOAD_DIR, recipes: recipesApi, isSlave: () => isSlave(), broadcastUpdate, central: { base: () => resolveFeedbackUrl(), key: () => resolveFeedbackKey(), fetch: fetchWithTimeout, deviceId: () => updateSetting('screen_device_id_cache', '') || DEVICE_ID || '' } });
+// The shared theme library (share a theme you made, browse and add one with a tap): src/theme-library.js; the library itself is on the central server.
+require('./src/theme-library.js')({ app, db, URL, themeRecipes, isSlave: () => isSlave(), broadcastUpdate, central: { base: () => resolveFeedbackUrl(), key: () => resolveFeedbackKey(), fetch: fetchWithTimeout, deviceId: () => updateSetting('screen_device_id_cache', '') || DEVICE_ID || '' } });
 require('./src/screens.js')({ getReachableAddresses, app, PORT, IS_DEMO, db, broadcastUpdate, sendScreenCommand, SCREEN_ONLINE_MS, DEVICE_ID, getSetting, isSlave, resolveDisplay, previewScreenName, updateSetting, sanitizeScreenHealth: (...a) => screenHealth.sanitize(...a) });
 // Screen health (Devices tab): each screen's summary, and "Reload display". src/screen-health.js.
 const screenHealth = require('./src/screen-health.js')({ app, fs, os, path, db, DEVICE_ID, APP_VERSION, DEPLOYMENT, SCREEN_ONLINE_MS, PORT, isSlave, displayPainted, sendScreenCommand, fetchWithTimeout, getSetting: (k) => getSetting(k) });

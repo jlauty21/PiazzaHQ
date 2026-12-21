@@ -30,6 +30,14 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.96.0': [
+    "New: Cards layout. Your widgets sit on a neat grid as rounded cards, with a new Day card. Cards snap to the grid, never overlap, and step aside when you drag one.",
+    "New: a \"New layout\" wizard in Layout. It replaces the Templates tab: pick a name, a theme, Cards or Freeform, and your widgets.",
+    "New: custom themes. Make your own from colors or a photo, schedule them for a time of year or a calendar event, and fit a photo background the way you like.",
+    "New: connect your own Anthropic or OpenAI key (Settings > Advanced > AI) to describe a theme or layout in words.",
+    "New: \"Apply to device\" in the layout editor picks which screen shows a layout.",
+    "Other minor fixes.",
+  ],
   '1.95.8': [
     "New: show an album from your Immich server. In Photos open Immich, type the server address and an API key, and pick an album. New photos arrive by themselves.",
     "New: import a recipe from an AnyList recipe file. In Recipes, tap Import, then choose the file.",
@@ -888,7 +896,7 @@ const SETTINGS_ICONS = {
   'Stocks':'📈', 'News':'📰', 'Daily Briefing':'✉️', 'Feedback & Ideas':'💬', 'Version & License':'⬆️', 'Security':'🔒', 'Multi-Device':'🖥️', 'Home Assistant':'🏠', 'Cameras':'📷', 'Home Assistant Control':'🏠', 'Severe Weather Alerts':'⚠️', 'App Preferences':'📱', 'Beta Checklist':'✅',
   'Support the Project':'☕',
   'Push to iCloud Calendar':'📅', 'Push to Google Calendar':'📅', 'Handwriting input':'✍️',
-  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔', 'AI Agents':'🤖',
+  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔', 'AI':'🤖',
 };
 // Sections nested inside a named group's own mini-accordion, rather than
 // sitting as top-level accordion items — cuts the scanning distance for a
@@ -924,6 +932,7 @@ const SETTINGS_GROUPS = {
   'Backup':             'Advanced',
   'Update Backups':     'Advanced',
   'Beta Checklist':     'Advanced',
+  'AI':                 'Advanced',
 };
 // Standalone top-level sections (not part of any named group) that should
 // still consistently sit at the very bottom of the whole accordion,
@@ -940,7 +949,7 @@ const BOTTOM_ANCHORED_SECTIONS = ['Feedback & Ideas', 'Support the Project'];
 // transformSettingsToAccordion) whenever /api/version reports demo mode.
 const DEMO_HIDDEN_SETTINGS_SECTIONS = new Set([
   'Custom Theme', 'Calendar Sync', 'Push to iCloud Calendar', 'Push to Google Calendar',
-  'Handwriting input', 'Todoist', 'Google Tasks', 'Home Assistant', 'Cameras', 'Home Assistant Control', 'Voice Control (Siri Shortcuts)', 'AI Agents',
+  'Handwriting input', 'Todoist', 'Google Tasks', 'Home Assistant', 'Cameras', 'Home Assistant Control', 'Voice Control (Siri Shortcuts)', 'AI',
   'Daily Briefing', 'Security', 'Feedback & Ideas', 'Multi-Device', 'Version & License',
   'Update Backups', 'Beta Checklist', 'Backup',
 ]);
@@ -997,7 +1006,7 @@ function initAppDemo(v) {
 const SETTINGS_GROUP_META = {
   'Display & Appearance': { icon: '🖥️', summary: 'Display behavior, photo defaults, custom theme', deferToEnd: false },
   'Data Sources':         { icon: '🔌', summary: 'Weather, news, stocks, calendars, Home Assistant, Todoist, handwriting', deferToEnd: false },
-  'Advanced':             { icon: '⚙︎', summary: 'Version & license, multi-device, briefing, feedback, backup', deferToEnd: true },
+  'Advanced':             { icon: '⚙︎', summary: 'Version & license, multi-device, AI, briefing, feedback, backup', deferToEnd: true },
 };
 // Settings Search — synonym expansion table. This is the "broad concept"
 // layer: the index itself is auto-scraped from the live DOM (every

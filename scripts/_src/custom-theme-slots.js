@@ -37,13 +37,13 @@ module.exports = function registerCustomThemeSlots({ path, fs, app, CUSTOM_THEME
     if (!req.file) return res.status(400).json({ error: 'No image uploaded (must be JPEG, PNG, or WebP).' });
     removeCustomThemeFile('custom_theme_bg');
     setSetting('custom_theme_bg', `/uploads/custom-theme/${req.file.filename}`);
-    broadcastUpdate('displays');
+    setSetting('custom_theme_loaded_id', ''); broadcastUpdate('displays');
     res.json({ ok: true, url: `/uploads/custom-theme/${req.file.filename}` });
   });
   app.delete('/api/custom-theme/background', (req, res) => {
     removeCustomThemeFile('custom_theme_bg');
     setSetting('custom_theme_bg', '');
-    broadcastUpdate('displays');
+    setSetting('custom_theme_loaded_id', ''); broadcastUpdate('displays');
     res.json({ ok: true });
   });
 
@@ -53,7 +53,7 @@ module.exports = function registerCustomThemeSlots({ path, fs, app, CUSTOM_THEME
     if (!req.file) return res.status(400).json({ error: 'No image uploaded (must be PNG, for transparency).' });
     removeCustomThemeFile(`custom_theme_deco${slot}`);
     setSetting(`custom_theme_deco${slot}`, `/uploads/custom-theme/${req.file.filename}`);
-    broadcastUpdate('displays');
+    setSetting('custom_theme_loaded_id', ''); broadcastUpdate('displays');
     res.json({ ok: true, url: `/uploads/custom-theme/${req.file.filename}` });
   });
   app.delete('/api/custom-theme/decoration/:slot', (req, res) => {
@@ -61,7 +61,7 @@ module.exports = function registerCustomThemeSlots({ path, fs, app, CUSTOM_THEME
     if (![1, 2, 3].includes(slot)) return res.status(400).json({ error: 'Slot must be 1, 2, or 3.' });
     removeCustomThemeFile(`custom_theme_deco${slot}`);
     setSetting(`custom_theme_deco${slot}`, '');
-    broadcastUpdate('displays');
+    setSetting('custom_theme_loaded_id', ''); broadcastUpdate('displays');
     res.json({ ok: true });
   });
   app.put('/api/custom-theme/decoration/:slot/behavior', (req, res) => {
@@ -70,7 +70,7 @@ module.exports = function registerCustomThemeSlots({ path, fs, app, CUSTOM_THEME
     const behavior = (req.body && req.body.behavior || '').trim();
     if (!VALID_DECO_BEHAVIORS.has(behavior)) return res.status(400).json({ error: 'Behavior must be top, bottom, left, right, or random.' });
     setSetting(`custom_theme_deco${slot}_behavior`, behavior);
-    broadcastUpdate('displays');
+    setSetting('custom_theme_loaded_id', ''); broadcastUpdate('displays');
     res.json({ ok: true });
   });
   return { removeCustomThemeFile, copyCustomThemeFile };

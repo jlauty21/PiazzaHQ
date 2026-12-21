@@ -221,7 +221,7 @@ function renderSettings_wireSavedThemes() {
       listEl.innerHTML = themes.map(t => `
         <div class="settings-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px">
           ${t.bg_file ? `<img src="${t.bg_file}" style="width:44px;height:30px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0">` : `<div style="width:44px;height:30px;border-radius:6px;background:var(--card);border:1px solid var(--border);flex-shrink:0"></div>`}
-          <div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.name)}</div>
+          <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.name)}</div>${t.made_by ? `<div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Made by ${escapeHtml(t.made_by)}</div>` : ''}</div>
           <button type="button" class="ghost small theme-load" data-id="${t.id}">Load</button>
           <button type="button" class="icon-btn theme-rename" data-id="${t.id}" data-name="${escapeHtml(t.name)}" title="Rename">✏️</button>
           <button type="button" class="icon-btn del theme-delete" data-id="${t.id}" title="Delete">🗑️</button>

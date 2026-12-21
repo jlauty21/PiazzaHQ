@@ -129,13 +129,24 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
       }
     }
 
+    // a theme made as a recipe: send the recipe along so the wall draws it without a second request (a deleted one is just no theme)
+    let themeOfDisplay = display.theme || '', themeRecipe = null;
+    const rid = /^recipe:(\d+)$/.exec(themeOfDisplay);
+    if (rid) {
+      try {
+        const r = db.prepare(`SELECT id, name, recipe FROM theme_recipes WHERE id = ?`).get(Number(rid[1]));
+        if (r) themeRecipe = { id: r.id, name: r.name, recipe: JSON.parse(r.recipe) }; else themeOfDisplay = '';
+      } catch { themeOfDisplay = ''; }
+    }
+
     res.json({
       id: display.id,
       name: display.name,
       slug: display.slug,
       force_orientation,
       rotation,
-      theme: display.theme || '',
+      theme: themeOfDisplay,
+      themeRecipe,
       fontFamily: display.font_family || '',
       screensaverTag,
       screensaverPhotoId,

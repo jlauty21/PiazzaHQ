@@ -2,14 +2,17 @@
 // Templates: the list of ready-made themed starting points, and applying one (creates a NEW display with both layouts).
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/templates.test.js.
-module.exports = function registerTemplatesApi({ app, db, broadcastUpdate, slugify, getTemplateSummaries, getTemplate, materializeWidgets }) {
+module.exports = function registerTemplatesApi({ getSetting, app, db, broadcastUpdate, slugify, getTemplateSummaries, getTemplate, materializeWidgets }) {
   // Ready-made themed starting points. Applying one creates a NEW display (the
   // user's existing displays are never modified), seeds both orientation layouts
   // from the template, and stamps the theme so the display renders the matching
   // generated background + calendar decorations.
 
   app.get('/api/templates', (req, res) => {
-    res.json(getTemplateSummaries());
+    // the Custom theme shows the name of the saved theme currently loaded into it ("Dune 3"), not just "Custom"
+    let loaded = '';
+    try { const id = getSetting && getSetting('custom_theme_loaded_id'); if (id) { const r = db.prepare('SELECT name FROM custom_themes WHERE id = ?').get(Number(id)); if (r) loaded = r.name; } } catch { /* the plain name is fine */ }
+    res.json(getTemplateSummaries().map((t) => (t.id === 'custom' && loaded ? { ...t, name: loaded } : t)));
   });
 
   app.post('/api/templates/apply', (req, res) => {
@@ -55,8 +58,12 @@ module.exports = function registerTemplatesApi({ app, db, broadcastUpdate, slugi
     const display = db.prepare(`SELECT * FROM displays WHERE id = ?`).get(req.params.id);
     if (!display) return res.status(404).json({ error: 'Display not found' });
     const theme = String((req.body && req.body.theme) || '').trim();
-    const tpl = theme ? getTemplate(theme) : null;
-    if (theme && (!tpl || NO_SCENE.has(theme))) return res.status(400).json({ error: 'Unknown theme' });
+    // a theme made as a recipe (by hand, from a photo, by an assistant, from the library) is `recipe:<id>`; picking a draft one makes it a normal one
+    const recipeId = /^recipe:(\d+)$/.exec(theme);
+    if (recipeId && !db.prepare(`SELECT 1 FROM theme_recipes WHERE id = ?`).get(Number(recipeId[1]))) return res.status(404).json({ error: 'That theme is gone.' });
+    if (recipeId) db.prepare(`UPDATE theme_recipes SET status = 'ready' WHERE id = ?`).run(Number(recipeId[1]));
+    const tpl = theme && !recipeId ? getTemplate(theme) : null;
+    if (theme && !recipeId && (!tpl || NO_SCENE.has(theme))) return res.status(400).json({ error: 'Unknown theme' });
     const matchCalendar = !!(req.body && req.body.matchCalendar);
     const decor = tpl && tpl.calDecor && tpl.calDecor !== 'none' ? tpl.calDecor : '';
     let changed = 0;

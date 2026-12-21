@@ -11,6 +11,31 @@
 // Covered by test/unit/agent-tools.test.js and test/api/agent-api.test.js.
 
 const LEVELS = ['read', 'write', 'control'];
+// What a key may touch. The person picks these when making a key (Settings, AI agents), on top of the level: a key made without 'calendar' cannot read or add events at all.
+// get_status (today's date, the names of screens and layouts) is open to every key, because it is how an assistant learns what names it can use.
+const AREAS = [
+  { id: 'calendar', label: 'Calendar', hint: 'Read events and add new ones' },
+  { id: 'shopping', label: 'Shopping lists', hint: 'Read the lists, add and tick off items' },
+  { id: 'messages', label: 'Message board', hint: 'Read and post notes' },
+  { id: 'recipes', label: 'Recipes', hint: 'Read the recipe box and add recipes' },
+  { id: 'meals', label: 'Meal plan', hint: 'Read and plan meals' },
+  { id: 'chores', label: 'Chores', hint: 'Read each child\'s chores' },
+  { id: 'weather', label: 'Weather', hint: 'Read the forecast for the house' },
+  { id: 'wall', label: 'The wall screens', hint: 'Show a message, camera or photo, switch the layout a screen shows' },
+  { id: 'looks', label: 'Themes and layouts', hint: 'Design new themes and layouts as drafts, and apply them' },
+];
+const AREA_IDS = AREAS.map((a) => a.id);
+// which area (or areas, all needed) each tool belongs to; a tool missing here is refused by the unit test
+const AREA_OF = {
+  get_status: [],
+  get_agenda: ['calendar'], list_events: ['calendar'], add_event: ['calendar'],
+  get_shopping_list: ['shopping'], add_shopping_items: ['shopping'], set_shopping_item_done: ['shopping'],
+  get_messages: ['messages'], post_message: ['messages'],
+  list_recipes: ['recipes'], get_recipe: ['recipes'], add_recipe: ['recipes'], add_recipe_to_shopping: ['recipes', 'shopping'],
+  get_meal_plan: ['meals'], plan_meal: ['meals'],
+  get_chores: ['chores'], get_weather: ['weather'],
+  show_on_wall: ['wall'], show_camera_or_photo: ['wall'], switch_screen_layout: ['wall'],
+};
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const COURSES = ['breakfast', 'lunch', 'dinner', 'dessert', 'snack', 'side', 'drink'];
@@ -46,6 +71,26 @@ function checkArgs(schema, input) {
     } else if (p.type === 'boolean') {
       if (v === 'true') v = true; else if (v === 'false') v = false;
       if (typeof v !== 'boolean') throw new ToolError(`"${k}" must be true or false.`);
+    } else if (p.type === 'object') {
+      // a nested thing: with properties it is checked like any arguments; with none it is a small bag of plain settings (text, numbers, true/false only)
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ToolError(`"${k}" must be an object.`);
+      if (p.properties && Object.keys(p.properties).length) v = checkArgs(p, v);
+      else {
+        const bag = {};
+        const entries = Object.entries(v);
+        if (entries.length > 20) throw new ToolError(`"${k}" has too many entries (20 at most).`);
+        for (const [bk, bv] of entries) {
+          if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(bk)) throw new ToolError(`"${k}" has a setting name that is not allowed.`);
+          if (typeof bv === 'string') bag[bk] = bv.slice(0, 300); else if (typeof bv === 'number' || typeof bv === 'boolean') bag[bk] = bv;
+          else throw new ToolError(`In "${k}", "${bk}" must be text, a number or true/false.`);
+        }
+        v = bag;
+      }
+    } else if (p.type === 'array' && p.items && p.items.type === 'object') {
+      if (!Array.isArray(v)) throw new ToolError(`"${k}" must be a list.`);
+      if (p.maxItems && v.length > p.maxItems) throw new ToolError(`"${k}" has too many entries (${p.maxItems} at most).`);
+      v = v.map((el, i) => { try { return checkArgs(p.items, el); } catch (e) { throw new ToolError(`In "${k}", entry ${i + 1}: ${e.message}`); } });
+      if (!v.length && (schema.required || []).includes(k)) throw new ToolError(`"${k}" needs at least one entry.`);
     } else if (p.type === 'array') {
       if (!Array.isArray(v)) throw new ToolError(`"${k}" must be a list.`);
       if (p.maxItems && v.length > p.maxItems) throw new ToolError(`"${k}" has too many entries (${p.maxItems} at most).`);
@@ -348,8 +393,23 @@ function findList(lists, ref) {
   return hit;
 }
 
-const rank = (level) => LEVELS.indexOf(level);
-const allowed = (keyLevel, tool) => rank(keyLevel) >= rank(tool.level);
-const byName = new Map(TOOLS.map((t) => [t.name, t]));
+// themes and layouts: the tools that decide how the wall looks (src/agent-looks.js)
+TOOLS.push(...require('./agent-looks.js')({ ToolError, obj, str, clean }));
 
-module.exports = { TOOLS, LEVELS, ToolError, checkArgs, allowed, byName, clean, DATE_RE, TIME_RE };
+const rank = (level) => LEVELS.indexOf(level);
+for (const t of TOOLS) if (!t.areas) t.areas = AREA_OF[t.name] || [];
+const byName = new Map(TOOLS.map((t) => [t.name, t]));
+// Can this key run this tool? `key` is { level, areas } (areas null = every area, which is how keys made before scopes existed behave) or just a level string.
+const levelOk = (key, tool) => rank(typeof key === 'string' ? key : key.level) >= rank(tool.level);
+const areaOk = (key, tool) => typeof key === 'string' || !Array.isArray(key.areas) || tool.areas.every((a) => key.areas.includes(a));
+const allowed = (key, tool) => levelOk(key, tool) && areaOk(key, tool);
+// The areas a tool needs that this key lacks, as labels, for the refusal message
+const missingAreas = (key, tool) => tool.areas.filter((a) => !(typeof key === 'string' || !Array.isArray(key.areas) || key.areas.includes(a))).map((a) => (AREAS.find((x) => x.id === a) || { label: a }).label);
+// Tidy whatever a client sent as "areas" into a list of known ids (null when nothing valid was given)
+function cleanAreas(v) {
+  if (!Array.isArray(v)) return null;
+  const out = AREA_IDS.filter((id) => v.includes(id));
+  return out.length ? out : null;
+}
+
+module.exports = { TOOLS, LEVELS, AREAS, AREA_IDS, ToolError, checkArgs, allowed, levelOk, areaOk, missingAreas, cleanAreas, byName, clean, DATE_RE, TIME_RE };

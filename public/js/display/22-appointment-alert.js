@@ -3,7 +3,7 @@
 //   appt_alert_sound  chime (default) | bell | beep | none
 // Only screens that show a calendar-type widget do it. Each appointment alerts once per screen (remembered for the day), a screen that loads just after the moment still shows it
 // for up to a minute, and a tap closes it. An appointment with no start time (all day) never alerts.
-const APPT_TYPES = ['minical', 'upcoming', 'today', 'agenda', 'calendar'];
+const APPT_TYPES = ['minical', 'upcoming', 'today', 'agenda', 'daycard', 'calendar'];
 const APPT_SHOW_MS = 60 * 1000;
 // Which appointments are due now: not yet alerted, with a start time, whose alert moment (start minus the lead) has come and whose start was less than a minute ago.
 function apptAlertDue(events, now, leadMin, doneKeys) {

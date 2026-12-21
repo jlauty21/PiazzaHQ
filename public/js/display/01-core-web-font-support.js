@@ -283,8 +283,11 @@ function applyTheme() {
   const fx = document.getElementById('theme-fx');
   if (fx) fx.innerHTML = '';
 
+  try { ensureRecipeLoaded(); } catch {}
+  const recipe = recipeThemeOf();
+  try { applyRecipeLook(recipe); } catch {}
   if (!theme) { body.removeAttribute('data-theme'); try { applyTextColor(); applyFontFamily(); } catch {} return; }
-  body.setAttribute('data-theme', theme);
+  body.setAttribute('data-theme', recipe ? 'recipe' : theme);
   try { applyTextColor(); applyFontFamily(); } catch {} // re-evaluate light/dark text for the new theme
   // Themes that rely on a specific web font load it here so it's ready before render
   // (e.g. the Chalkboard's handwritten Caveat font used across the whole display).
@@ -470,6 +473,8 @@ function applyTheme() {
         `--x0:${x0}vw;--y0:${y}vh;--x1:${x1}vw;--y1:${(y + rnd(-2,2)).toFixed(1)}vh;--face:0deg;`
         + `font-size:${size}px;animation:fx-flypath ${dur}s linear ${delay}s infinite;`);
     });
+  } else if (recipe) {
+    applyRecipeFx({ make, el, rnd, rndSize }, recipe);
   } else if (theme === 'custom') {
     applyTheme_if523({ make, el, rnd, rndSize });
   } else if (theme === 'flightdeck') {
@@ -700,7 +705,8 @@ const LIGHT_THEMES = new Set(['minimalfam', 'chalkboard', 'corkboard', 'spring',
 // this needs to change whenever the assigned profile changes, the same
 // moment theme does, not on some separate device-wide settings timeline.
 function applyFontFamily() {
-  const name = ((typeof displayConfig !== 'undefined' && displayConfig.fontFamily) || '').trim();
+  let name = ((typeof displayConfig !== 'undefined' && displayConfig.fontFamily) || '').trim();
+  if (!name) { const r = recipeThemeOf(); if (r && r.font) name = r.font; }   // the display's own font choice wins; otherwise the recipe's
   if (!name || !FONT_STACKS[name]) { document.documentElement.style.removeProperty('--global-font-family'); return; }
   ensureWebFont(name);
   document.documentElement.style.setProperty('--global-font-family', cssFontStack(name));
@@ -713,7 +719,7 @@ function applyTextShadow() {
   if (level !== 'soft' && level !== 'strong') { root.removeAttribute('data-text-shadow'); return; }
   const theme = (typeof displayConfig !== 'undefined' && displayConfig.theme || '').trim() || (document.body.getAttribute('data-theme') || '');
   root.setAttribute('data-text-shadow', level);
-  root.style.setProperty('--text-shadow-rgb', LIGHT_THEMES.has(theme) ? '255,255,255' : '0,0,0');
+  root.style.setProperty('--text-shadow-rgb', (LIGHT_THEMES.has(theme) || recipeIsLight()) ? '255,255,255' : '0,0,0');
 }
 function applyTextColor() {
   try { applyTextShadow(); } catch (e) {}
@@ -722,6 +728,8 @@ function applyTextColor() {
   // which differ on a display showing an assigned profile.
   const theme = (typeof displayConfig !== 'undefined' && displayConfig.theme || '').trim()
              || (document.body.getAttribute('data-theme') || '');
+  const rec = recipeThemeOf();
+  if (rec) { document.documentElement.style.setProperty('--text', rec.palette.text); return; }   // a recipe picks its own text color so it is always readable on its own background
   if (LIGHT_THEMES.has(theme)) {
     document.documentElement.style.removeProperty('--text');
     return;
@@ -832,6 +840,7 @@ function renderLayout() {
     if (reused && w.type === 'webpage') { const f = el.querySelector('.wp-frame'); if (f) f.style.cssText = webPageFrameStyle(w); }
     if (!el) el = document.createElement('div');
     el.className = 'widget widget-' + w.type + (w.photoFullscreenBg ? ' fullscreen-bg' : '');
+    cardStyleElement(el, w);   // a Cards layout: the card look and tint (js/display/23-cards.js)
     el.dataset.widgetId = w.id || '';
     if (w.type === 'radar') el.dataset.radarFingerprint = radarFingerprint(w);
     if (w.type === 'webpage') el.dataset.wpFingerprint = webPageFingerprint(w);
@@ -1150,6 +1159,7 @@ function fitCalendarCells() {
 function renderWidget(w) {
   switch(w.type) {
     case 'smarthomeDashboard': return renderSmartHomeDashboard(w);
+    case 'daycard':  return renderDayCard(w);
     case 'clock':    return renderClock(w);
     case 'date':     return renderDate(w);
     case 'datetime': return renderDateTime(w);

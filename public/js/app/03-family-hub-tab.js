@@ -2058,34 +2058,13 @@ async function renderLayoutProfilesSubTab() {
     <div id="profiles-list-wrap">${buildProfilesListHtml(displays, visibleDisplays, inactiveCount)}</div>
     <div class="settings-card" style="margin-top:12px">
       <div class="settings-row">
-        <label>Add a profile ${infoBtn("A new profile starts with the default layout — customize it here, then assign it to a screen in the Devices tab.")}</label>
-        <div style="display:flex;gap:8px">
-          <input class="form-input" id="display-new-name" placeholder="e.g. Family Hub, Minimal, Photo Frame" style="flex:1">
-          <button id="display-add-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap">Add</button>
-        </div>
+        <label>New layout ${infoBtn("A step-by-step guide: pick a name, a theme (or make your own), Cards or Freeform, and the widgets to show. You can change everything afterwards in the Editor.")}</label>
+        <button type="button" id="profile-new-btn" style="background:var(--accent);border:none;border-radius:10px;padding:10px 18px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;align-self:flex-start">➕ New layout…</button>
       </div>
     </div>
   `;
 
   wireProfilesList(displays);
-  $('display-add-btn').addEventListener('click', async () => {
-    const name = $('display-new-name').value.trim();
-    if (!name) { showToast('Enter a name for the display'); return; }
-    if (displays.some(d => String(d.name || '').trim().toLowerCase() === name.toLowerCase())) { alert("You can't have a name the same as another layout. Pick a different name."); return; }
-    const result = await apiFetch('/api/displays', {
-      method: 'POST', body: JSON.stringify({ name }),
-    });
-    if (result.error) { showToast('❌ ' + result.error); return; }
-    showToast(`Profile "${name}" added ✓`);
-    renderLayoutProfilesSubTab();
-  });
-}
-
-async function renderLayoutTemplatesSubTab() {
-  $('layout-subtab-content').innerHTML = `
-    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">Applying one creates a <b>new profile</b> so your existing layouts are untouched.</p>
-    <div id="template-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px"><div style="color:var(--muted);font-size:13px;padding:8px">Loading…</div></div>`;
-  loadTemplateGallery();
 }
 
 async function renderLayoutSavedSubTab() {
@@ -2150,8 +2129,9 @@ async function openThemePicker(display, onDone) {
   const grid = $('tp-grid');
   grid.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:8px">Loading…</div>`;
   $('theme-picker-overlay').classList.add('open');
-  let list = [];
+  let list = [], mine = [];
   try { list = await apiFetch('/api/templates'); } catch { list = []; }
+  try { mine = await apiFetch('/api/theme-recipes'); } catch { mine = []; }
   if (!list.length) { grid.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:8px">Couldn't load themes.</div>`; return; }
   const cur = display.theme || '';
   const tile = (id, name, swatch, emoji) => `
@@ -2159,7 +2139,11 @@ async function openThemePicker(display, onDone) {
       <div style="height:52px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div>
       <div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div>
     </div>`;
-  grid.innerHTML = tile('', 'No theme', '#0a0e1a', '🚫') + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
+  // themes made by hand, from a photo, by an assistant or from the library come first: they are the ones this household made
+  const mineHtml = (Array.isArray(mine) && mine.length)
+    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map(t => tile('recipe:' + t.id, t.name + (t.status === 'draft' ? ' ✨ new' : ''), ThemeRecipe.swatchCss(t.recipe), t.status === 'draft' ? '✨' : '🎨')).join('') + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">Ready-made</div>`
+    : '';
+  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', '🚫') + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
     .map(t => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '🎨')).join('');
 }
 (function wireThemePicker() {
@@ -2168,6 +2152,11 @@ async function openThemePicker(display, onDone) {
   const close = () => overlay.classList.remove('open');
   $('tp-close-btn').addEventListener('click', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  $('tp-studio-btn').addEventListener('click', () => {
+    if (!_themePickerCtx) return;
+    const { display, onDone } = _themePickerCtx;
+    openThemeStudio({ display, onDone, refresh: () => openThemePicker(display, onDone) });
+  });
   $('tp-grid').addEventListener('click', async (e) => {
     const card = e.target.closest('.tp-card');
     if (!card || !_themePickerCtx) return;
@@ -2187,92 +2176,6 @@ async function openThemePicker(display, onDone) {
     if (onDone) onDone(r);
   });
 })();
-
-async function loadTemplateGallery() {
-  const gallery = $('template-gallery');
-  if (!gallery) return;
-  let templates;
-  try {
-    templates = await apiFetch('/api/templates');
-  } catch {
-    gallery.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Couldn't load templates.</div>`;
-    return;
-  }
-  if (!Array.isArray(templates) || !templates.length) {
-    gallery.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">No templates available.</div>`;
-    return;
-  }
-
-  // Group templates by category, in a sensible fixed order (unknown cats appended).
-  const CAT_ORDER = ['Holidays', 'Seasons', 'Celebrations', 'General'];
-  const byCat = {};
-  templates.forEach(t => { const c = t.category || 'General'; (byCat[c] = byCat[c] || []).push(t); });
-  const cats = [...CAT_ORDER.filter(c => byCat[c]), ...Object.keys(byCat).filter(c => !CAT_ORDER.includes(c))];
-
-  const cardHtml = (t) => `
-    <div class="template-card" data-id="${t.id}" data-name="${t.name.replace(/"/g,'&quot;')}"
-         style="border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card)">
-      <div style="height:74px;background:${TEMPLATE_SWATCH[t.id] || '#222'};display:flex;align-items:center;justify-content:center;font-size:30px">
-        ${TEMPLATE_EMOJI[t.id] || '🎨'}
-      </div>
-      <div style="padding:8px 10px">
-        <div style="font-size:13px;font-weight:600;color:var(--text)">${t.name}</div>
-        <div style="font-size:11px;color:var(--muted);line-height:1.3;margin-top:3px">${t.blurb}</div>
-      </div>
-    </div>`;
-
-  // Each category is an expandable accordion section: tap the header to reveal its
-  // templates; opening one collapses the others. All collapsed by default.
-  gallery.style.display = 'block';
-  gallery.innerHTML = cats.map((cat) => `
-    <div class="tmpl-cat" data-cat="${cat}">
-      <button class="tmpl-cat-head" type="button">
-        <span class="tmpl-cat-name">${cat}</span>
-        <span class="tmpl-cat-count">${byCat[cat].length}</span>
-        <span class="tmpl-cat-caret">▸</span>
-      </button>
-      <div class="tmpl-cat-body" style="display:none">
-        <div class="tmpl-cat-grid">${byCat[cat].map(cardHtml).join('')}</div>
-      </div>
-    </div>
-  `).join('');
-
-  // Accordion behavior.
-  gallery.querySelectorAll('.tmpl-cat-head').forEach(head => {
-    head.addEventListener('click', () => {
-      const sec = head.closest('.tmpl-cat');
-      const isOpen = sec.classList.contains('open');
-      gallery.querySelectorAll('.tmpl-cat').forEach(s => {
-        s.classList.remove('open');
-        s.querySelector('.tmpl-cat-body').style.display = 'none';
-        s.querySelector('.tmpl-cat-caret').textContent = '▸';
-      });
-      if (!isOpen) {
-        sec.classList.add('open');
-        sec.querySelector('.tmpl-cat-body').style.display = '';
-        sec.querySelector('.tmpl-cat-caret').textContent = '▾';
-      }
-    });
-  });
-
-  gallery.querySelectorAll('.template-card').forEach(card => {
-    card.addEventListener('click', async () => {
-      const id = card.dataset.id;
-      const defaultName = card.dataset.name;
-      const name = prompt(`Create a new display from the "${defaultName}" template.\n\nName it:`, defaultName);
-      if (name === null) return; // cancelled
-      const finalName = name.trim() || defaultName;
-      card.style.opacity = '0.5';
-      const result = await apiFetch('/api/templates/apply', {
-        method: 'POST', body: JSON.stringify({ templateId: id, name: finalName }),
-      });
-      if (result.error) { showToast('❌ ' + result.error); card.style.opacity = '1'; return; }
-      cachedDisplays = null;
-      showToast(`"${finalName}" created ✓`);
-      renderLayoutTemplatesSubTab();
-    });
-  });
-}
 
 async function loadSavedLayouts() {
   const list = $('saved-layout-list');

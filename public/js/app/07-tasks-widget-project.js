@@ -551,6 +551,7 @@ function renderFineTune(w) {
 }
 
 function startDrag(e, w, el, mode, corner) {
+  if (w.card && layoutIsCards() && cardEligible(w)) return cardTileDrag(e, w, el, mode);      // cards are tiles: see 18-cards-layout.js
   const canvas = $('editor-canvas');
   const rect = canvas.getBoundingClientRect();
   const startX = e.clientX, startY = e.clientY;
@@ -629,6 +630,7 @@ function startDrag(e, w, el, mode, corner) {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     if (movedSnapshotTaken) {
+      if (w.card) { cardSettleApp(w); el.style.left = w.x + '%'; el.style.top = w.y + '%'; el.style.width = w.w + '%'; el.style.height = w.h + '%'; }   // a card lands on whole grid cells
       if (typeof appRotSyncGeometry === 'function') appRotSyncGeometry(w); // the other widgets in a rotation follow
       renderLayerList(); autoSaveLayout();
       // Keep the fine-tune zoom view in sync if it's currently showing this widget.

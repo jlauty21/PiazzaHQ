@@ -828,7 +828,10 @@ function renderSettings_Build_contentMarkup(_c) {
       </div>
     </div>
 
-    <div class="section-header">AI Agents</div>
+    <div class="section-header">AI</div>
+    <div class="ai-sub-title" style="font-size:14px;font-weight:700;margin:2px 2px 8px">AI helper</div>
+    <div class="settings-card" id="s-ai-card"></div>
+    <div class="ai-sub-title" style="font-size:14px;font-weight:700;margin:18px 2px 8px">AI agents</div>
     <div class="settings-card" id="s-agent-card"></div>
 
     <div class="section-header">Stocks</div>

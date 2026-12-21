@@ -80,6 +80,7 @@ function ampmCaseOverrideRowHtml(selectId, currentValue) {
 const WIDGET_DEFS = [
   { type:'clock',    label:'Clock',    icon:'🕐' },
   { type:'date',     label:'Date',     icon:'📅' },
+  { type:'daycard', label:'Day Card', icon:'🗓️' },
   { type:'datetime', label:'Date & Time', icon:'🕰️' },
   { type:'reminders', label:'Reminders', icon:'🗑️' },
   { type:'weather',  label:'Weather',  icon:'☀️' },
@@ -133,7 +134,7 @@ const WIDGET_DEFS = [
 // Widget palette grouped into expandable categories. Tapping a category reveals the
 // specific widgets inside it. Each entry references WIDGET_DEFS by type.
 const WIDGET_CATEGORIES = [
-  { id:'time',     label:'Time',     icon:'🕐', types:['clock','date','datetime','countdown','timer'] },
+  { id:'time',     label:'Time',     icon:'🕐', types:['clock','date','datetime','daycard','countdown','timer'] },
   { id:'calendar', label:'Calendar', icon:'🗓️', types:['minical','upcoming','today','agenda'] },
   { id:'weather',  label:'Weather',  icon:'☀️', types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
   { id:'tasks',    label:'Tasks',    icon:'✅', types:['tasks','tasksCombined','todo'] },
@@ -322,13 +323,13 @@ function nextId() { return 'w' + (idCounter++); }
 function snap(v) { return snapEnabled ? Math.round(v / GRID) * GRID : Math.round(v * 10) / 10; }
 function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
 
-let layoutSubTab = 'editor'; // 'editor' | 'profiles' | 'templates' | 'saved' | 'tablet'
+let layoutSubTab = 'editor'; // 'editor' | 'profiles' | 'saved' | 'tablet'
 async function renderLayoutTab() {
+  if (layoutSubTab === 'templates') layoutSubTab = 'editor';      // the Templates tab is gone: its themes are in the New layout wizard and the theme picker
   $('content').innerHTML = `
     <div class="subtab-bar">
       <button class="subtab-btn${layoutSubTab==='editor'?' active':''}" data-subtab="editor">Editor</button>
       <button class="subtab-btn${layoutSubTab==='profiles'?' active':''}" data-subtab="profiles">Profiles</button>
-      <button class="subtab-btn${layoutSubTab==='templates'?' active':''}" data-subtab="templates">Templates</button>
       <button class="subtab-btn${layoutSubTab==='saved'?' active':''}" data-subtab="saved">Saved Layouts</button>
       <button class="subtab-btn${layoutSubTab==='tablet'?' active':''}" data-subtab="tablet">Tablet</button>
     </div>
@@ -348,7 +349,6 @@ async function renderLayoutTab() {
   });
   if (layoutSubTab === 'editor') await renderLayoutEditorSubTab();
   else if (layoutSubTab === 'profiles') await renderLayoutProfilesSubTab();
-  else if (layoutSubTab === 'templates') await renderLayoutTemplatesSubTab();
   else if (layoutSubTab === 'saved') await renderLayoutSavedSubTab();
   else if (layoutSubTab === 'tablet') await renderLayoutTabletSubTab();      // 15-tablet-editor.js
 }
@@ -391,6 +391,8 @@ async function renderLayoutEditorSubTab() {
   const r = await apiFetch(`/api/layouts/${layoutOrientation}${currentDisplaySlug ? '?display=' + encodeURIComponent(currentDisplaySlug) : ''}`);
   layoutWidgets = r.widgets ? r.widgets.map(w => ({...w})) : [];
   selectedId = null;
+  if (typeof cardsStashLoad === 'function') await cardsStashLoad();
+  if (typeof cardsTidyLoaded === 'function') cardsTidyLoaded();      // an older Cards layout (loose cards, some on top of each other) becomes a clean tile layout
   layoutHistory = []; // fresh editing session — nothing to undo yet
   _autoSaveEnabled = false;      // suppress auto-save during the initial render
   drawEditor(displays, visibleDisplays, inactiveCount);
@@ -507,9 +509,12 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
 
     <div class="layout-actions layout-actions-compact layout-actions-sticky">
       <button class="btn btn-primary" id="layout-save-btn">Save Layout</button>
+      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-new-btn">➕ New layout…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-save-preset-btn">Save as Preset…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-copy-from-btn">Copy From…</button>
+      <button class="btn" style="background:var(--card);border:1px solid var(--border);display:none" id="layout-apply-btn">📺 Apply to device…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-theme-btn">Theme…</button>
+      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-ai-btn">✨ Design with AI…</button>
       <button class="btn" style="background:var(--card);border:1px solid var(--border);color:var(--muted)" id="layout-reset-btn">Reset</button>
     </div>
 
@@ -517,6 +522,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
       <button class="layout-orient-btn${isLandscape?' active':''}" id="lo-land">⬜ Landscape</button>
       <button class="layout-orient-btn${!isLandscape?' active':''}" id="lo-port">🔲 Portrait</button>
       <button class="snap-toggle${snapEnabled?' on':''}" id="snap-btn">${snapEnabled?'Snap ✓':'Snap ○'}</button>
+      <button class="snap-toggle" id="cards-btn" title="Cards: every widget is a card that snaps to a fixed grid, with equal gaps between them">Cards ○</button>
       <button class="snap-toggle" id="layout-undo-btn" title="Undo last change" disabled>↶ Undo</button>
       <button class="snap-toggle" id="live-preview-btn" title="See the real, live-rendered display at true proportions instead of the editing boxes — open in a new tab to actually edit it">✏️ Live Edit</button>
     </div>
@@ -554,7 +560,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
       </div>
     </div>
 
-    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;text-align:center">Tap to select · Tap again to reach a widget underneath · Drag to move · Drag corner to resize</div>
+    <div id="layout-hint" style="font-size:11px;color:var(--muted);margin-bottom:10px;text-align:center">${layoutIsCards() ? 'Tap a card to select it · Drag it to another square, the others step aside · Drag its corner to resize' : 'Tap to select · Tap again to reach a widget underneath · Drag to move · Drag corner to resize'}</div>
 
     <div id="widget-settings-panel"></div>
 
@@ -627,6 +633,8 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
     await renderLayoutEditorSubTab();
   });
 
+  wireCardsToggle();   // 18-cards-layout.js
+
   // Snap toggle
   $('snap-btn').addEventListener('click', () => {
     snapEnabled = !snapEnabled;
@@ -683,6 +691,9 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
     const newWidget = { id: nextId(), type: def.type, x: 10, y: 10, w: 30, h: 20 };
     if (def.type === 'minical') {
       newWidget.w = 60; newWidget.h = 50; newWidget.calView = 'month';
+    }
+    if (def.type === 'daycard') {
+      newWidget.w = 96; newWidget.h = 22;
     }
     if (def.type === 'datetime') {
       newWidget.w = 34; newWidget.h = 30; newWidget.dtStyle = 'classic'; newWidget.dtFontPx = 70;
@@ -818,6 +829,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
       const def = WIDGET_DEFS.find(d => d.type === item.dataset.type);
       const newWidget = newWidgetOfType(def);
       snapshotLayout();
+      cardPlaceNew(newWidget);   // in a Cards layout: a card in the first free place
       layoutWidgets.push(newWidget);
       // A new Whiteboard starts as "match the theme" (transparent, with a border); the board is kept on the server, so say so there. Existing boards keep their background.
       if (def.type === 'whiteboard' && typeof wbBoardIdApp === 'function') apiFetch('/api/boards/' + encodeURIComponent(wbBoardIdApp(newWidget)), { method: 'PUT', body: JSON.stringify({ background: 'clear' }) }).catch(() => {});
@@ -877,6 +889,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
   });
 
   $('layout-copy-from-btn').addEventListener('click', openCopyWidgetsModal);
+  wireApplyToDevice();
 
   // Theme…: change this layout's look. Save what is on screen first, because ticking "match the calendar
   // decorations" rewrites calendar widgets on the server and the editor is then reloaded from there.
@@ -886,6 +899,8 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
     await persistLayoutNow();
     openThemePicker(disp, () => renderLayoutEditorSubTab());
   });
+  // Design with AI…: describe a new layout, or restyle the cards here (needs the household's own AI key, see Settings)
+  $('layout-ai-btn').addEventListener('click', async () => { await persistLayoutNow(); openAiDesign(); });
 }
 
 // ── Copy from Another Layout ──────────────────────────────────────────────
@@ -922,6 +937,45 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
 // orientation than what's being edited now, the percentages just carry
 // over as-is and may not land anywhere sensible — cw-orientation-warning
 // below says so up front rather than silently producing a surprising result.
+// Apply to device: with more than one screen, a picker to show the layout being edited on one of them (the same assignment as the Devices tab).
+async function wireApplyToDevice() {
+  const btn = $('layout-apply-btn');
+  if (!btn) return;
+  let screens = [];
+  try { screens = await apiFetch('/api/screens'); } catch { screens = []; }
+  if (!Array.isArray(screens) || screens.length < 2 || !$('layout-apply-btn')) return;
+  btn.style.display = '';
+  btn.addEventListener('click', () => {
+    const layout = _editorAllDisplays.find((d) => d.slug === currentDisplaySlug) || _editorAllDisplays[0];
+    const slug = (layout && layout.slug) || '';
+    const shown = (s) => s.assigned_display_slug || (_editorAllDisplays[0] && _editorAllDisplays[0].slug) || '';
+    $('apply-device-intro').textContent = 'Show "' + (layout ? layout.name : '') + '" on which device?';
+    $('apply-device-list').innerHTML = screens.map((s) => {
+      const on = shown(s) === slug;
+      const dot = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${s.online ? '#34c759' : '#8b93a7'};margin-right:8px"></span>`;
+      const now = s.assigned_display_name || (on ? (layout && layout.name) : '') || '';
+      return `<button type="button" class="apply-device-row" data-id="${escapeHtml(s.device_id)}" ${on ? 'disabled' : ''} style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:${on ? 'default' : 'pointer'};opacity:${on ? 0.6 : 1}">
+        <span>${dot}${escapeHtml(s.name || 'Unnamed display')}<span style="display:block;font-size:12px;color:var(--muted);margin-left:17px">${on ? 'Already showing this layout' : (now ? 'Now showing ' + escapeHtml(now) : '')}${s.online ? '' : (on || now ? ' · ' : '') + 'offline'}</span></span>
+        <span style="font-size:12px;color:var(--accent)">${on ? '✓' : 'Apply'}</span></button>`;
+    }).join('');
+    $('apply-device-overlay').classList.add('open');
+    $('apply-device-list').querySelectorAll('.apply-device-row:not([disabled])').forEach((row) => row.addEventListener('click', async () => {
+      row.disabled = true;
+      try { await persistLayoutNow(); } catch {}          // what is on the canvas goes out first, so the device shows it as it is now
+      const r = await apiFetch('/api/screens/' + encodeURIComponent(row.dataset.id) + '/assign', { method: 'POST', body: JSON.stringify({ display: slug }) });
+      if (r && r.error) { showToast('❌ ' + r.error); row.disabled = false; return; }
+      $('apply-device-overlay').classList.remove('open');
+      showToast(r.delivered ? 'Applied. The device is showing it now.' : 'Saved. It will show when the device is online.');
+    }));
+  });
+}
+(function wireApplyDeviceModal() {
+  const o = $('apply-device-overlay');
+  if (!o) return;
+  $('apply-device-close').addEventListener('click', () => o.classList.remove('open'));
+  o.addEventListener('click', (e) => { if (e.target === o) o.classList.remove('open'); });
+})();
+
 function openCopyWidgetsModal() {
   const sel = $('cw-source-display');
   sel.innerHTML = _editorAllDisplays.map(d => `<option value="${d.slug}"${d.slug === currentDisplaySlug ? ' selected' : ''}>${escapeHtml(d.name)}</option>`).join('');

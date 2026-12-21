@@ -246,6 +246,15 @@
       overflow: hidden;
     }
     .editor-widget:active { cursor: grabbing; }
+    /* a card in a Cards layout: rounded like it will be on the wall */
+    .editor-widget.is-card { border-radius: 14px; }
+    /* Cards layout = a board of tiles: the grid's empty slots behind, a dashed slot where a dragged card will land, and the other cards sliding out of the way */
+    .canvas-wrap.cards-board .card-slots { position: absolute; inset: 0; pointer-events: none; }
+    .canvas-wrap.cards-board .card-slot { position: absolute; border: 1px dashed rgba(127,127,127,0.30); border-radius: 8px; box-sizing: border-box; }
+    .canvas-wrap.cards-board .editor-widget.is-card:not(.dragging) { transition: left .16s ease, top .16s ease, width .16s ease, height .16s ease; }
+    .canvas-wrap.cards-board .editor-widget.dragging { z-index: 60; opacity: .92; box-shadow: 0 10px 28px rgba(0,0,0,0.45); cursor: grabbing; }
+    .card-ghost { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 14px; background: rgba(74,144,217,0.14); }
+    .card-ghost.bad { border-color: #e85454; background: rgba(232,84,84,0.14); }
     .editor-widget.selected {
       border-color: var(--accent); background: rgba(74,144,217,0.25); z-index: 10;
     }

@@ -1,0 +1,128 @@
+/* ── Cards layout ──
+   A widget with `card` set (a layout in the "Cards" style) is drawn as a card: a rounded surface that sits on the fixed card grid (js/shared/card-grid.js).
+   The value of `card` is the card's look: light (default), dark or glass; `cardTint` adds one of six soft colors to the surface.
+   The card sets --text / --text2 for everything inside it, so every existing widget reads correctly on the surface without being touched. A widget's own
+   Text Color setting is an inline style and still wins. */
+.widget.card {
+  --card-r: calc(24px * var(--ui-scale,1));
+  --card-pad: calc(18px * var(--ui-scale,1));
+  --card-gap: calc(12px * var(--ui-scale,1));
+  --card-bg: #fbfaf7;
+  --card-ink: #20242c;
+  --card-ink2: #6d7482;
+  --card-line: rgba(32,36,44,0.10);
+  --card-sub: #f1efe9;                 /* a quieter panel inside the card */
+  --card-sub-ink: var(--card-ink);
+  --card-shadow: 0 1px 2px rgba(10,14,24,0.08), 0 14px 32px rgba(10,14,24,0.20);
+  --text: var(--card-ink);
+  --text2: var(--card-ink2);
+  --muted: var(--card-ink2);
+  --card-sun: #fff0bd; --card-sky: #d9e8ff; --card-rose: #fde0ea; --card-lilac: #e7defb; --card-mint: #d6f1e1; --card-peach: #fde1d1;
+  border-radius: var(--card-r);
+  padding: var(--card-pad);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  justify-content: flex-start;
+}
+.widget.card.card-dark {
+  --card-bg: rgba(24,29,42,0.94);
+  --card-ink: #f1f4fa; --card-ink2: #a0a9bc;
+  --card-line: rgba(255,255,255,0.12);
+  --card-sub: rgba(255,255,255,0.08);
+  --card-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 14px 32px rgba(0,0,0,0.38);
+  --card-sun: #4b3f17; --card-sky: #1f3556; --card-rose: #4a2234; --card-lilac: #342b57; --card-mint: #1d4232; --card-peach: #4b2f21;
+}
+.widget.card.card-glass {
+  --card-bg: rgba(255,255,255,0.14);
+  --card-ink: var(--text-glass, #ffffff); --card-ink2: rgba(255,255,255,0.72);
+  --card-line: rgba(255,255,255,0.22);
+  --card-sub: rgba(255,255,255,0.14);
+  --card-shadow: inset 0 0 0 1px rgba(255,255,255,0.22), 0 10px 28px rgba(0,0,0,0.18);
+  --card-sun: rgba(255,214,102,0.30); --card-sky: rgba(110,165,255,0.30); --card-rose: rgba(255,130,175,0.30); --card-lilac: rgba(170,140,255,0.30); --card-mint: rgba(90,215,150,0.28); --card-peach: rgba(255,160,110,0.30);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+.widget.card[data-tint="sun"]   { background: var(--card-sun); }
+.widget.card[data-tint="sky"]   { background: var(--card-sky); }
+.widget.card[data-tint="rose"]  { background: var(--card-rose); }
+.widget.card[data-tint="lilac"] { background: var(--card-lilac); }
+.widget.card[data-tint="mint"]  { background: var(--card-mint); }
+.widget.card[data-tint="peach"] { background: var(--card-peach); }
+/* a photo or a camera is the card: no padding, the picture fills it and the card's own corners clip it */
+.widget.card.widget-photo, .widget.card.widget-camera, .widget.card.widget-radar, .widget.card.widget-webpage { padding: 0; }
+.widget.card .w-photo { border-radius: 0; }
+/* the camera and radar draw edge to edge; their titles keep the card's own inset */
+.widget.card .cam-title, .widget.card .radar-title, .widget.card .radar-time { padding-left: var(--card-pad); padding-right: var(--card-pad); padding-top: calc(var(--card-pad) * 0.6); }
+/* the old translucent tile is for freeform widgets; a card is its own surface */
+.widget.card.has-tile::before { display: none; }
+.widget.card.has-tile { padding: var(--card-pad); border-radius: var(--card-r); }
+html[data-text-shadow] #canvas .widget.card { text-shadow: none; }
+
+/* a small label with an icon, the card's heading ("Day", "Home", ...) */
+.card-chip {
+  display: inline-flex; align-items: center; gap: 0.4em; align-self: flex-start;
+  font-size: 0.85em; font-weight: 600; letter-spacing: 0.01em; line-height: 1;
+  color: var(--card-ink2); background: var(--card-sub); border-radius: 999px; padding: 0.45em 0.8em;
+}
+
+/* ── Day card: the date and time on the left, today's events on the right ── */
+.widget-daycard { container-type: size; }
+.w-daycard {
+  font-size: var(--dc-base, clamp(12px, 2.1cqw, 44px));   /* grows with the card; the Text Size setting pins it */
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--card-gap);
+  width: 100%; height: 100%; min-height: 0; text-align: left;
+}
+.w-daycard .dc-left { container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 0.2em 0.1em 0.1em 0.2em; }
+.w-daycard .dc-date { font-size: 1.1em; color: var(--card-ink); font-weight: 500; margin-top: 0.7em; }
+.w-daycard .w-clock { display: block; flex: 0 0 auto; margin-top: auto; --clock-font: clamp(24px, min(27cqw, 44cqh), 460px); }
+.w-daycard .w-clock .time { font-size: var(--clock-font); letter-spacing: -0.04em; font-weight: 500; line-height: 0.95; color: var(--card-ink); white-space: nowrap; }
+.w-daycard .w-clock .time .ampm { font-size: 0.34em; letter-spacing: 0; margin-left: 0.18em; font-weight: 500; color: var(--card-ink); }
+.w-daycard .dc-today { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--dc-sub, #ffeeb4); border-radius: calc(var(--card-r) * 0.75); padding: 0.9em 1em; overflow: hidden; }
+.widget.card-dark .w-daycard .dc-today { --dc-sub: #4b3f17; }
+.widget.card-glass .w-daycard .dc-today { --dc-sub: rgba(255,214,102,0.28); }
+.w-daycard .dc-head { display: flex; align-items: center; gap: 0.5em; font-weight: 600; font-size: 1em; color: var(--card-ink); margin-bottom: 0.55em; }
+.w-daycard .dc-head::before { content: ''; width: 0.7em; height: 0.7em; border-radius: 50%; border: 0.18em solid #e0a100; box-sizing: border-box; flex: none; }
+.w-daycard .dc-list { display: flex; flex-direction: column; gap: 0.5em; min-height: 0; overflow: hidden; }
+.w-daycard .dc-ev { display: grid; grid-template-columns: 0.75em minmax(0, 1fr); column-gap: 0.55em; align-items: start; }
+.w-daycard .dc-dot { width: 0.7em; height: 0.7em; border-radius: 50%; margin-top: 0.35em; background: var(--dc-c, #6c8ae4); box-shadow: 0 0 0 0.16em color-mix(in srgb, var(--dc-c, #6c8ae4) 25%, transparent); }
+.w-daycard .dc-title { font-size: 0.95em; font-weight: 500; line-height: 1.25; color: var(--card-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-daycard .dc-time { font-size: 0.72em; color: var(--card-ink2); line-height: 1.3; }
+.w-daycard .dc-ev.past { opacity: 0.5; }
+.w-daycard .dc-ev.now .dc-title { font-weight: 700; }
+.w-daycard .dc-now { display: flex; align-items: center; gap: 0.4em; margin: -0.1em 0; }
+.w-daycard .dc-now::before { content: ''; flex: 1; height: 0.12em; background: #e5484d; border-radius: 1em; order: 0; }
+.w-daycard .dc-now span { order: 1; background: #e5484d; color: #fff; font-size: 0.66em; font-weight: 700; border-radius: 999px; padding: 0.2em 0.6em; line-height: 1.2; }
+.w-daycard .dc-empty { color: var(--card-ink2); font-size: 0.9em; margin: auto 0; text-align: center; }
+/* a tall, narrow Day card stacks the two halves */
+@container (max-aspect-ratio: 5/6) {
+  .w-daycard { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .w-daycard .w-clock { --clock-font: clamp(24px, min(27cqw, 26cqh), 400px); margin-top: 0.4em; }
+}
+
+/* ── Weather card: the current weather big and centered, a wide short card puts the icon beside the temperature ── */
+.widget-weatherCurrent.card { container-type: size; }
+.widget-weatherCurrent.card .w-weather { height: 100%; align-items: center; justify-content: center; text-align: center; gap: 0.3em; }
+.widget-weatherCurrent.card .cur { flex-direction: column; gap: 0.1em; }
+.widget-weatherCurrent.card .cur .icon { width: min(30cqw, 34cqh); height: min(30cqw, 34cqh); }
+.widget-weatherCurrent.card .cur .temp { font-size: min(22cqw, 28cqh); font-weight: 500; letter-spacing: -0.04em; }
+.widget-weatherCurrent.card .cur .desc { font-size: min(7cqw, 9cqh); color: var(--card-ink); }
+.widget-weatherCurrent.card .cur .wx-hilo { font-size: min(6.5cqw, 8cqh); color: var(--card-ink2); }
+.widget-weatherCurrent.card .wx-location { font-size: min(6.5cqw, 8cqh); color: var(--card-ink2); width: auto; }
+@container (min-aspect-ratio: 3/2) {
+  .widget-weatherCurrent.card .cur { flex-direction: row; gap: 0.5em; text-align: left; }
+  .widget-weatherCurrent.card .cur .icon { width: min(24cqh, 22cqw); height: min(24cqh, 22cqw); }
+  .widget-weatherCurrent.card .cur .temp { font-size: min(34cqh, 18cqw); }
+  .widget-weatherCurrent.card .cur .desc { font-size: min(11cqh, 6cqw); }
+  .widget-weatherCurrent.card .cur .wx-hilo { font-size: min(9cqh, 5cqw); }
+  .widget-weatherCurrent.card .wx-location { font-size: min(9cqh, 5cqw); }
+}
+/* the smaller blocks in the other weather widgets take the card's quiet panel color instead of a white wash */
+.widget.card .w-weather .fd { background: var(--card-sub); border-color: transparent; }
+
+/* ── Mini calendar card: soft rounded day tiles, today picked out in the card's sun color. A theme's own tile colors stay out of a card. ── */
+#canvas .widget-minical.card .mc-month { font-size: 1.5em; font-weight: 700; color: var(--card-ink); }
+#canvas .widget-minical.card .mc-year, #canvas .widget-minical.card .mc-nav-btn { color: var(--card-ink2); }
+#canvas .widget-minical.card .mc-names span { color: var(--card-ink2); font-weight: 600; }
+#canvas .widget-minical.card .mc-cell { background: var(--card-sub); border: none; border-radius: 0.7em; box-shadow: none; }
+#canvas .widget-minical.card .mc-cell.today { background: var(--card-sun); box-shadow: inset 0 0 0 0.16em rgba(224,161,0,0.55); }
+#canvas .widget-minical.card .mc-daynum { color: var(--card-ink); }
+#canvas .widget-minical.card .mc-ev-text { color: var(--card-ink); opacity: 0.85; }

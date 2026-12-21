@@ -1257,6 +1257,7 @@ async function fetchDisplayConfig() {
         force_orientation: _newForce,
         rotation: _newRotation,
         theme: cfg.theme || '',
+        themeRecipe: cfg.themeRecipe || null,     // a theme made as a recipe comes with its data (src/theme-recipes.js)
         fontFamily: cfg.fontFamily || '',
         screensaverTag: cfg.screensaverTag || '',
         screensaverPhotoId: cfg.screensaverPhotoId || null,

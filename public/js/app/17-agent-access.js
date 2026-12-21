@@ -4,6 +4,8 @@ const AG_LEVELS = [['read', 'Read only'], ['write', 'Read and add'], ['control',
 const agBtn = 'background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px 14px;font-size:13px;cursor:pointer;white-space:nowrap';
 const agBtnMain = 'background:var(--accent);border:none;border-radius:9px;color:#fff;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap';
 const agCode = 'background:var(--bg,#0f1420);border:1px solid var(--border);border-radius:8px;padding:10px 72px 10px 12px;margin:8px 0;white-space:pre-wrap;word-break:break-all;font-family:monospace;font-size:12px;color:var(--text)';
+let _agAreas = [];         // [{ id, label, hint }] from the server: the parts of the house a key can be limited to
+let _agEdit = null;          // id of the key whose access is being changed
 let _agNew = null;          // { name, key } for the key just made: shown once, then gone
 
 const agWhen = (s) => {
@@ -16,6 +18,19 @@ const agWhen = (s) => {
 function agCodeBlock(text) {
   return `<div style="position:relative"><div class="ag-code" style="${agCode}">${escapeHtml(text)}</div>
     <button type="button" class="ag-copy" data-text="${escapeHtml(text)}" style="${agBtn};position:absolute;top:14px;right:8px;padding:4px 10px;font-size:12px">Copy</button></div>`;
+}
+
+// the "what may it use" tick boxes; `picked` is a list of area ids
+function agAreaBoxes(idPrefix, picked) {
+  return `<div class="ag-areas" style="display:flex;flex-wrap:wrap;gap:6px 14px">${_agAreas.map((a) => `
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer" title="${escapeHtml(a.hint)}">
+      <input type="checkbox" class="${idPrefix}" value="${escapeHtml(a.id)}"${picked.includes(a.id) ? ' checked' : ''}> ${escapeHtml(a.label)}</label>`).join('')}</div>`;
+}
+const agPicked = (cls, root) => [...(root || document).querySelectorAll('.' + cls + ':checked')].map((x) => x.value);
+function agScopeText(k) {
+  const all = _agAreas.length && k.areas.length >= _agAreas.length;
+  if (all) return 'Everything';
+  return _agAreas.filter((a) => k.areas.includes(a.id)).map((a) => a.label).join(', ');
 }
 
 function agHelp(key) {
@@ -44,14 +59,21 @@ function agHelp(key) {
 
 function agMarkup(d) {
   const keys = d.keys || [], log = d.log || [];
+  _agAreas = d.areas || _agAreas;
   const lvl = (v) => (AG_LEVELS.find((l) => l[0] === v) || AG_LEVELS[0])[1];
   const rows = keys.length ? keys.map((k) => `
       <div class="ag-key" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="flex:1 1 200px;min-width:0">
           <div style="font-size:14px;font-weight:600">${escapeHtml(k.name)}</div>
-          <div style="font-size:12px;color:var(--muted)"><span>${escapeHtml(lvl(k.level))}</span> · ${k.last_used_at ? `<span>Last used</span> ${escapeHtml(agWhen(k.last_used_at))}` : '<span>Never used</span>'} · <code>${escapeHtml(k.key_hint)}</code></div>
+          <div style="font-size:12px;color:var(--muted)"><span>${escapeHtml(lvl(k.level))}</span> · <span>May use:</span> ${escapeHtml(agScopeText(k))} · ${k.last_used_at ? `<span>Last used</span> ${escapeHtml(agWhen(k.last_used_at))}` : '<span>Never used</span>'} · <code>${escapeHtml(k.key_hint)}</code></div>
         </div>
+        <button type="button" class="ag-change" data-id="${k.id}" style="${agBtn}">Change access</button>
         <button type="button" class="ag-revoke" data-id="${k.id}" data-name="${escapeHtml(k.name)}" style="background:transparent;border:1px solid var(--danger,#e85454);color:var(--danger,#e85454);border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer">Revoke</button>
+        ${_agEdit === k.id ? `<div class="ag-edit" style="flex:1 1 100%;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="font-size:13px">Access</label><select class="form-input ag-edit-level" style="max-width:280px">${AG_LEVELS.map(([v, l]) => `<option value="${v}"${v === k.level ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+          ${agAreaBoxes('ag-edit-area', k.areas)}
+          <div style="display:flex;gap:8px"><button type="button" class="ag-edit-save" data-id="${k.id}" style="${agBtnMain}">Save</button><button type="button" class="ag-edit-cancel" style="${agBtn}">Cancel</button></div>
+        </div>` : ''}
       </div>`).join('') : '<div style="font-size:13px;color:var(--muted)">No keys yet. Make one for each assistant you want to connect.</div>';
   const fresh = _agNew ? `
     <div id="ag-fresh" style="background:var(--bg);border:1px solid var(--accent);border-radius:10px;padding:12px;margin:0 0 12px">
@@ -68,8 +90,7 @@ function agMarkup(d) {
         <span style="color:var(--muted);flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(l.note)}</span>
       </div>`).join('') : '<div style="font-size:13px;color:var(--muted)">Nothing yet.</div>';
   return `
-    <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Let an AI assistant such as Claude or ChatGPT read from and add to Piazza HQ: the calendar, shopping list, recipes, meal plan, chores and message board, and show a message on the wall. Make a key for each assistant and give it only the access it needs.</p>
-    <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px">An assistant can never delete anything, change settings, or see your PIN, passwords or account keys. Anything it adds shows up on the wall like anything else.</p>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 14px">Let an assistant you already use, such as Claude or ChatGPT, read from and add to Piazza HQ: the calendar, shopping list, recipes, meal plan, chores and message board, and show a message on the wall. Make a key for each assistant and give it only the access it needs. An assistant can never delete anything, change settings, or see your PIN, passwords or account keys.</p>
     ${fresh}
     <div class="settings-row"><label>Keys</label><div id="ag-keys" style="display:flex;flex-direction:column;gap:8px">${rows}</div></div>
     <div class="settings-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
@@ -77,6 +98,8 @@ function agMarkup(d) {
       <div style="flex:1 1 200px"><label>Access</label><select class="form-input" id="ag-level">${AG_LEVELS.map(([v, l]) => `<option value="${v}"${v === 'write' ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
       <button type="button" id="ag-make" style="${agBtnMain}">Make key</button>
     </div>
+    <div class="settings-row"><label>What it may use</label>
+      ${agAreaBoxes('ag-new-area', _agAreas.map((a) => a.id))}</div>
     <div id="ag-msg" style="font-size:12px;color:var(--muted);min-height:16px"></div>
     ${agHelp(_agNew && _agNew.key)}
     <details style="border-top:1px solid var(--border);margin-top:0"><summary style="cursor:pointer;font-size:13px;font-weight:600;padding:8px 0">Recent activity</summary>${logRows}</details>`;
@@ -120,11 +143,24 @@ function agSettingsWire() {
       if (r && r.ok) { _agNew = null; showToast('Key revoked'); } else showToast('Could not revoke. Try again.');
       return agDraw();
     }
+    if (t.classList.contains('ag-change')) { _agEdit = Number(t.dataset.id) === _agEdit ? null : Number(t.dataset.id); return agDraw(); }
+    if (t.classList.contains('ag-edit-cancel')) { _agEdit = null; return agDraw(); }
+    if (t.classList.contains('ag-edit-save')) {
+      const box = t.closest('.ag-edit');
+      const areas = agPicked('ag-edit-area', box);
+      if (!areas.length) { showToast('Pick at least one thing this key may use.'); return; }
+      t.disabled = true;
+      const r = await apiFetch('/api/agent-keys/' + encodeURIComponent(t.dataset.id), { method: 'PUT', body: JSON.stringify({ level: box.querySelector('.ag-edit-level').value, areas }) });
+      if (r && r.ok) { _agEdit = null; showToast('Access changed'); } else { t.disabled = false; showToast((r && r.error) || 'Could not change the access. Try again.'); return; }
+      return agDraw();
+    }
     if (t.id === 'ag-make') {
       const name = $('ag-name').value.trim();
       if (!name) { $('ag-msg').textContent = 'Give the key a name, such as Claude or ChatGPT.'; $('ag-name').focus(); return; }
+      const areas = agPicked('ag-new-area', card);
+      if (!areas.length) { $('ag-msg').textContent = 'Pick at least one thing this key may use.'; return; }
       t.disabled = true;
-      const r = await apiFetch('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name, level: $('ag-level').value }) });
+      const r = await apiFetch('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name, level: $('ag-level').value, areas }) });
       if (r && r.key) { _agNew = { name: r.name, key: r.key }; showToast('Key made'); await agDraw(); const f = $('ag-fresh'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); }
       else { t.disabled = false; $('ag-msg').textContent = (r && r.error) || 'Could not make a key. Try again.'; }
     }
