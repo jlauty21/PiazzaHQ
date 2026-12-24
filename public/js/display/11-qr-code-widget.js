@@ -263,16 +263,16 @@ function renderTimer(widget) {
   const isPaused = !isRunning && typeof w.timerRemainingSec === 'number' && w.timerRemainingSec > 0;
   const isDone = isRunning && remaining <= 0;
   let statusLabel = 'Ready';
-  if (isDone) statusLabel = '⏰ Time\'s Up!';
+  if (isDone) statusLabel = 'Time\'s Up!';
   else if (isRunning) statusLabel = 'Running';
-  else if (isPaused) statusLabel = 'Paused ⏸';
+  else if (isPaused) statusLabel = 'Paused';
   const btn = (a, label, d) => `<button type="button" class="timer-btn" data-tm="${a}"${d ? ' data-d="' + d + '"' : ''}>${label}</button>`;
   let ctl = '';
   if (w.timerButtons !== false) {
     if (isDone) ctl = btn('reset', '■ Stop');
-    else if (isRunning) ctl = btn('adjust', '+1 min', 1) + btn('pause', '⏸ Pause') + btn('reset', '■');
-    else if (isPaused) ctl = btn('start', '▶ Resume') + btn('reset', '■');
-    else ctl = '<div class="timer-adj">' + btn('adjust', '−5', -5) + btn('adjust', '−1', -1) + btn('adjust', '+1', 1) + btn('adjust', '+5', 5) + '</div>' + btn('start', '▶ Start');
+    else if (isRunning) ctl = btn('adjust', '+1 min', 1) + btn('pause', phqIco('pause') + ' Pause') + btn('reset', '■');
+    else if (isPaused) ctl = btn('start', phqIco('play') + ' Resume') + btn('reset', '■');
+    else ctl = '<div class="timer-adj">' + btn('adjust', '−5', -5) + btn('adjust', '−1', -1) + btn('adjust', '+1', 1) + btn('adjust', '+5', 5) + '</div>' + btn('start', phqIco('play') + ' Start');
   }
   return `<div class="w-timer${isDone ? ' timer-done' : ''}" style="--timer-font:calc(${fontPx}px * var(--ui-scale,1))">
     ${w.timerTitle ? `<div class="timer-title">${escapeHtmlD(w.timerTitle)}</div>` : ''}
@@ -363,7 +363,7 @@ function renderDailyQuote(widget) {
 
 // ── Sports Scores widget (replaced by Game Hub): a layout that still has one shows this message until the widget is deleted ──
 function renderSportsReplaced() {
-  return '<div class="w-sports"><div class="sp-replaced"><span class="sp-replaced-icon">🏈</span><span class="sp-replaced-text">This widget was replaced by Game Hub. Delete it and add a Game Hub widget.</span></div></div>';
+  return '<div class="w-sports"><div class="sp-replaced"><span class="sp-replaced-icon">' + phqIco('trophy') + '</span><span class="sp-replaced-text">This widget was replaced by Game Hub. Delete it and add a Game Hub widget.</span></div></div>';
 }
 
 // ── METAR/TAF widget ──────────────────────────────────────────────────────────

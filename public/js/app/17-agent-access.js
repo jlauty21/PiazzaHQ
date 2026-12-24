@@ -138,7 +138,7 @@ function agSettingsWire() {
     if (!t) return;
     if (t.classList.contains('ag-copy')) return agCopyText(t.dataset.text || '');
     if (t.classList.contains('ag-revoke')) {
-      if (!confirm('This stops that assistant at once. It cannot use Piazza HQ again until you make it a new key. Continue?')) return;
+      if (!await appConfirm('This stops that assistant at once. It cannot use Piazza HQ again until you make it a new key. Continue?')) return;
       const r = await apiFetch('/api/agent-keys/' + encodeURIComponent(t.dataset.id), { method: 'DELETE' });
       if (r && r.ok) { _agNew = null; showToast('Key revoked'); } else showToast('Could not revoke. Try again.');
       return agDraw();

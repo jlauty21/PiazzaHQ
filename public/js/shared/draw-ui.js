@@ -101,6 +101,7 @@
   .dw-bar::-webkit-scrollbar { display: none; }
   .dw-bar.hidden { opacity: 0; pointer-events: none; }
   .dw-bar button, .dw-bar label.btn { flex: 0 0 auto; min-width: 42px; height: 42px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,0.12); color: inherit; font-size: 18px; line-height: 1; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font-family: inherit; }
+  .dw-bar .ico { width: 1.25em; height: 1.25em; }
   .dw-bar button.on { border-color: #8cc0ff; background: rgba(74,144,217,0.5); }
   .dw-bar button:disabled { opacity: 0.35; }
   .dw-bar .sw { width: 34px; min-width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); padding: 0; }
@@ -832,17 +833,17 @@
       if (S.pane === 'clear') {
         bar.innerHTML = `<span class="ask">${esc(t('Clear the whole board?'))}</span><button type="button" data-act="clear-yes" class="on">${esc(t('Clear'))}</button><button type="button" data-act="clear-no">${esc(t('Cancel'))}</button>`;
       } else if (S.pane === 'color') {
-        bar.innerHTML = act('pane-close', '←', t('Back')) + colors() + '<span class="sep"></span>' + `<button type="button" data-act="eyedrop" class="${S.eyedrop ? 'on' : ''}" title="${esc(t('Pick a color from the board'))}" aria-label="${esc(t('Pick a color from the board'))}">💧</button>`;
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back')) + colors() + '<span class="sep"></span>' + `<button type="button" data-act="eyedrop" class="${S.eyedrop ? 'on' : ''}" title="${esc(t('Pick a color from the board'))}" aria-label="${esc(t('Pick a color from the board'))}">${phqIco('dropper')}</button>`;
       } else if (S.pane === 'shapes') {
-        bar.innerHTML = act('pane-close', '←', t('Back')) + tool('line', '╱', t('Line')) + tool('rect', '▭', t('Rectangle')) + tool('ellipse', '◯', t('Ellipse'))
-          + '<span class="sep"></span>' + `<button type="button" data-act="fillshape" class="${S.fillShape ? 'on' : ''}" title="${esc(t('Filled'))}" aria-label="${esc(t('Filled'))}">◼</button>`;
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back')) + tool('line', phqIco('line'), t('Line')) + tool('rect', phqIco('boxoff'), t('Rectangle')) + tool('ellipse', phqIco('oval'), t('Ellipse'))
+          + '<span class="sep"></span>' + `<button type="button" data-act="fillshape" class="${S.fillShape ? 'on' : ''}" title="${esc(t('Filled'))}" aria-label="${esc(t('Filled'))}">${phqIco('filled')}</button>`;
       } else if (S.pane === 'bg') {
         const cur = S.background, hex = bgHex(cur), solid = bgSolid(cur);
         const pre = (id, label, style) => `<button type="button" class="sw bgp ${cur === id ? 'on' : ''}" data-bg="${esc(id)}" style="${style}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
         const ruled = 'background-color:#ffffff;background-image:linear-gradient(rgba(0,0,0,0.3) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.3) 1px,transparent 1px);background-size:8px 8px';
         const lines = 'background-color:#fffef6;background-image:linear-gradient(transparent 6px,rgba(60,110,200,0.6) 7px);background-size:100% 8px';
         const checker = 'background-color:#ffffff;background-image:linear-gradient(45deg,#b8b8b8 25%,transparent 25%,transparent 75%,#b8b8b8 75%),linear-gradient(45deg,#b8b8b8 25%,transparent 25%,transparent 75%,#b8b8b8 75%);background-size:10px 10px;background-position:0 0,5px 5px';
-        bar.innerHTML = act('pane-close', '←', t('Back'))
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
           + pre('white', t('White'), 'background:#ffffff') + pre('chalkboard', t('Chalkboard'), 'background:#22332c') + pre('paper', t('Paper'), 'background:#f6f0df')
           + pre('grid', t('Grid'), ruled) + pre('lined', t('Lined'), lines) + pre('clear', t('Transparent'), checker)
           + '<span class="sep"></span>'
@@ -852,42 +853,42 @@
           + `<span class="ask">${esc(t('See-through'))}</span>`
           + `<input type="range" class="bgalpha" min="0" max="90" step="5" value="${Math.round((1 - solid) * 100)}" ${hex ? '' : 'disabled'} aria-label="${esc(t('See-through'))}" title="${esc(t('See-through'))}">`;
       } else if (S.pane === 'more') {
-        bar.innerHTML = act('pane-close', '←', t('Back'))
-          + act('bg', '🎨', t('Background')) + act('photo', '🖼️', t('Picture'))
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+          + act('bg', phqIco('palette'), t('Background')) + act('photo', phqIco('photo'), t('Picture'))
           + '<span class="sep"></span>'
-          + act('replay', '▶️', t('Replay'), !S.strokes.length) + act('print', '🖨️', t('Print'), !S.strokes.length)
-          + (opts.noKeep ? '' : act('keep', '💾', t('Keep this drawing'), !S.strokes.length && !S.ink));
+          + act('replay', phqIco('play'), t('Replay'), !S.strokes.length) + act('print', phqIco('print'), t('Print'), !S.strokes.length)
+          + (opts.noKeep ? '' : act('keep', phqIco('save'), t('Keep this drawing'), !S.strokes.length && !S.ink));
       } else if (S.pane === 'stamps') {
-        bar.innerHTML = act('pane-close', '←', t('Back'))
-          + `<label class="btn" title="${esc(t('Make a stamp from a picture'))}">📷<input type="file" accept="image/*" data-stampfile="1"></label>`
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+          + `<label class="btn" title="${esc(t('Make a stamp from a picture'))}">${phqIco('camera')}<input type="file" accept="image/*" data-stampfile="1"></label>`
           + (S.customStamps || []).map((x) => `<button type="button" class="stamp ${S.stamp === 'img:' + x.filename ? 'on' : ''}" data-stamp="img:${esc(x.filename)}" aria-label="${esc(t('Stamp'))}"><img class="stampimg" src="/uploads/${encodeURIComponent(x.filename)}" alt=""></button>`).join('')
           + (S.customStamps && S.customStamps.length ? '<span class="sep"></span>' : '')
           + STAMP_GROUPS.map((g) => g.map((s) => `<button type="button" class="stamp ${S.stamp === s ? 'on' : ''}" data-stamp="${esc(s)}" aria-label="${esc(t('Stamp'))}">${s}</button>`).join('')).join('<span class="sep"></span>');
       } else if (S.pane === 'photo') {
-        bar.innerHTML = act('pane-close', '←', t('Back'))
-          + `<label class="btn" title="${esc(t('Take or choose a picture'))}">📷<input type="file" accept="image/*" data-file="1"></label>`
-          + act('photo-none', '🚫', t('No picture'), S.background !== 'photo')
-          + act('photo-fit', S.fit === 'fit' ? '▣' : '◫', S.fit === 'fit' ? t('Fill the board') : t('Show the whole picture'), S.background !== 'photo')
+        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+          + `<label class="btn" title="${esc(t('Take or choose a picture'))}">${phqIco('camera')}<input type="file" accept="image/*" data-file="1"></label>`
+          + act('photo-none', phqIco('ban'), t('No picture'), S.background !== 'photo')
+          + act('photo-fit', S.fit === 'fit' ? phqIco('screen') : phqIco('photo'), S.fit === 'fit' ? t('Fill the board') : t('Show the whole picture'), S.background !== 'photo')
           + '<span class="sep"></span>'
           + (thumbs || []).map((p) => `<button type="button" class="thumb ${S.photo === p.filename && S.background === 'photo' ? 'on' : ''}" data-photo="${esc(p.filename)}" aria-label="${esc(t('Picture'))}"><img src="/uploads/${encodeURIComponent(p.filename)}" alt=""></button>`).join('');
       } else if (S.pane === 'replay') {
         const canRec = !!(window.MediaRecorder && typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype.captureStream);
         const speed = (v) => `<button type="button" data-speed="${v}" class="${S.replaySpeed === v ? 'on' : ''}" aria-label="${esc(t('Speed'))} ${v}×">${v}×</button>`;
-        bar.innerHTML = act('replay-stop', '⏹', t('Stop')) + (canRec && !recorder ? act('replay-video', '🎬', t('Save as video')) : '') + '<span class="sep"></span>' + speed(0.5) + speed(1) + speed(2) + `<span class="ask">${esc(recorder ? t('Recording…') : t('Replay'))}</span>`;
+        bar.innerHTML = act('replay-stop', phqIco('stop'), t('Stop')) + (canRec && !recorder ? act('replay-video', phqIco('film'), t('Save as video')) : '') + '<span class="sep"></span>' + speed(0.5) + speed(1) + speed(2) + `<span class="ask">${esc(recorder ? t('Recording…') : t('Replay'))}</span>`;
       } else {
-        const shapeIco = { line: '╱', rect: '▭', ellipse: '◯' }[S.shape] || '▭';
-        bar.innerHTML = tool('pen', '✏️', t('Pen')) + tool('marker', '🖍️', t('Marker')) + tool('eraser', '🧽', t('Eraser')) + tool('fill', '🪣', t('Fill'))
+        const shapeIco = phqIco({ line: 'line', rect: 'boxoff', ellipse: 'oval' }[S.shape] || 'boxoff');
+        bar.innerHTML = tool('pen', phqIco('pencil'), t('Pen')) + tool('marker', phqIco('marker'), t('Marker')) + tool('eraser', phqIco('eraser'), t('Eraser')) + tool('fill', phqIco('bucket'), t('Fill'))
           + '<span class="sep"></span>'
           + `<button type="button" data-act="shapes" class="${SHAPES.includes(S.tool) ? 'on' : ''}" title="${esc(t('Shapes'))}" aria-label="${esc(t('Shapes'))}">${shapeIco}</button>`
           + `<button type="button" data-tool="stamp" class="${S.tool === 'stamp' ? 'on' : ''}" title="${esc(t('Stamp'))}" aria-label="${esc(t('Stamp'))}">${/^img:/.test(S.stamp) ? `<img class="stampimg" src="${stampUrl(S.stamp)}" alt="">` : S.stamp}</button>`
-          + tool('text', 'Aa', t('Text')) + tool('select', '👆', t('Select'))
-          + (S.sel !== null && selectable(S.strokes[S.sel]) && S.strokes[S.sel].t === 'text' ? `<button type="button" data-act="text-edit" title="${esc(t('Edit the words'))}" aria-label="${esc(t('Edit the words'))}">✏️</button>` : '')
-          + (S.sel !== null && selectable(S.strokes[S.sel]) ? `<button type="button" data-act="sel-del" title="${esc(t('Delete'))}" aria-label="${esc(t('Delete'))}">❌</button>` : '')
+          + tool('text', 'Aa', t('Text')) + tool('select', phqIco('pointer'), t('Select'))
+          + (S.sel !== null && selectable(S.strokes[S.sel]) && S.strokes[S.sel].t === 'text' ? `<button type="button" data-act="text-edit" title="${esc(t('Edit the words'))}" aria-label="${esc(t('Edit the words'))}">${phqIco('pencil')}</button>` : '')
+          + (S.sel !== null && selectable(S.strokes[S.sel]) ? `<button type="button" data-act="sel-del" title="${esc(t('Delete'))}" aria-label="${esc(t('Delete'))}">${phqIco('trash')}</button>` : '')
           + '<span class="sep"></span>'
           + `<button type="button" class="sw cur" data-act="colors" style="background:${S.color}" title="${esc(t('Color'))}" aria-label="${esc(t('Color'))}"></button>`
           + `<span class="szwrap"><span class="szbox"><i class="szdot" style="${dotStyle()}"></i></span><input type="range" class="size" min="0" max="100" step="1" value="${posOf(S.size)}" aria-label="${esc(t('Width'))}" title="${esc(t('Width'))}"></span>`
           + '<span class="sep"></span>'
-          + act('clear', '🗑️', t('Clear'), !S.strokes.length && !S.ink)
+          + act('clear', phqIco('trash'), t('Clear'), !S.strokes.length && !S.ink)
           + act('more', '⋯', t('More'));
       }
     }
@@ -1036,10 +1037,10 @@
       S.replaying = true; S.pane = 'replay'; S.drawing = null;
       mctx.clearRect(0, 0, W, H); lctx.clearRect(0, 0, W, H);
       if (S.inkImg) mctx.drawImage(S.inkImg, 0, 0, W, H);
-      let recC = null, rg = null, chunks = [], mime = '';
+      let recC = null, rg = null, chunks = [], mime = '', filming = true;
       const baseImg = S.background === 'photo' ? S.photoImg : null;
       if (record && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream) {
-        mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        mime = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
         try {
           recC = document.createElement('canvas'); recC.width = W; recC.height = H; rg = recC.getContext('2d');
           recorder = new MediaRecorder(recC.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : {});
@@ -1047,16 +1048,20 @@
           recorder.onstop = () => {
             const type = (recorder && recorder.mimeType) || mime || 'video/webm';
             if (chunks.length) { download(new Blob(chunks, { type }), 'drawing-replay.' + (/mp4/.test(type) ? 'mp4' : 'webm')); flash(t('Saved')); }
+            else flash(t('Could not save — try again.'));
           };
+          filming = false; recorder.onstart = () => { filming = true; };
           recorder.start(200);
-        } catch (e) { recorder = null; recC = null; }
+        } catch (e) { recorder = null; recC = null; filming = true; }
       }
       const compose = () => { if (!rg) return; paintBase(rg, S.background, baseImg, W, H, 1, S.fit); rg.drawImage(main, 0, 0); rg.drawImage(live, 0, 0); };
       syncBar(); showBar();
-      let pos = 0, lastNow = performance.now();
+      let pos = 0, lastNow = performance.now(); const t0 = lastNow;
       let done = 0, endAt = 0;
       const frame = (now) => {
         if (!S.replaying || S.destroyed) return;
+        // The recorder can take seconds to get going on a slow computer: the drawing waits for it (the empty board is shown), or the film would miss its beginning or be empty.
+        if (!filming && now - t0 < 8000) { lastNow = now; compose(); replayRaf = requestAnimationFrame(frame); return; }
         pos += Math.max(0, now - lastNow) * S.replaySpeed; lastNow = now;
         const units = Math.min(total, pos / dur * total);
         while (done < list.length && cum[done] <= units) { drawStroke(mctx, list[done], W, H); done++; lctx.clearRect(0, 0, W, H); }

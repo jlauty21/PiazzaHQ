@@ -49,7 +49,7 @@ function renderCountdown(widget) {
   const dayMs = 86400000;
   let body;
   if (today) {
-    body = `<div class="cd-today">🎉 Today!</div>`;
+    body = `<div class="cd-today">${phqIco('party')} Today!</div>`;
   } else if (diffMs > 0) {
     const days = Math.ceil(diffMs / dayMs);
     body = `<div class="cd-num">${days}</div><div class="cd-unit">day${days === 1 ? '' : 's'} to go</div>`;
@@ -385,7 +385,7 @@ function renderAirQuality(widget) {
 }
 
 // ── Travel Time widget ───────────────────────────────────────────────────────
-const TRAVEL_MODE_ICON = { driving: '🚗', walking: '🚶', bicycling: '🚴' };
+const TRAVEL_MODE_ICON = { driving: phqIco('car'), walking: phqIco('walk'), bicycling: phqIco('bike') };
 // The distance in kilometers for a household on Celsius (Settings -> Weather -> Units), in miles otherwise; the number follows the household's decimal mark.
 function travelDistanceText(miles) {
   const metric = ((state.settings || {}).weather_unit === 'celsius');
@@ -438,12 +438,12 @@ function haDomainOf(entityId) { return (entityId || '').split('.')[0]; }
 // tile always gets the room emoji — it represents a whole space, not any
 // one entity's domain.
 const HA_DOMAIN_ICONS = {
-  light: '💡', switch: '🔌', fan: '🌀', input_boolean: '🔘',
-  climate: '🌡️', scene: '🎬', script: '▶️',
-  lock: '🔒', cover: '🪟', media_player: '📺', sensor: '📊', binary_sensor: '📊',
-  vacuum: '🤖', lawn_mower: '🚜', person: '🧑', device_tracker: '📍', weather: '⛅',
+  light: phqIco('bulb'), switch: phqIco('plug'), fan: phqIco('wind'), input_boolean: phqIco('dots'),
+  climate: phqIco('temp'), scene: phqIco('film'), script: phqIco('play'),
+  lock: phqIco('lock'), cover: phqIco('blind'), media_player: phqIco('screen'), sensor: phqIco('stats'), binary_sensor: phqIco('stats'),
+  vacuum: phqIco('robot'), lawn_mower: phqIco('robot'), person: phqIco('person'), device_tracker: phqIco('pin'), weather: phqIco('partly'),
 };
-function haDomainIcon(domain) { return HA_DOMAIN_ICONS[domain] || '🏠'; }
+function haDomainIcon(domain) { return HA_DOMAIN_ICONS[domain] || phqIco('home'); }
 
 // Shared control markup for a single HA entity — factored out of
 // renderEntityStatus (Tier 2) so Tier 4's multi-entity dashboard can reuse the
@@ -568,7 +568,7 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
   if (HA_TRIGGER_DOMAINS.has(domain)) {
     return `<div class="ha-label">${escapeHtmlD(label)}</div>
       <button type="button" class="ha-trigger-btn" data-entity-id="${escapeHtmlD(entityId)}"
-        data-interactive="1"${wAttrs}>▶ ${domain === 'scene' ? 'Set Scene' : 'Run'}</button>`;
+        data-interactive="1"${wAttrs}>${phqIco('play')} ${domain === 'scene' ? 'Set Scene' : 'Run'}</button>`;
   }
 
   if (domain === 'cover') {
@@ -587,7 +587,7 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
     const st = data.state === 'unlocked' ? 'Unlocked' : locked ? 'Locked' : (data.state || '—');
     return `<div class="ha-label">${escapeHtmlD(label)}</div>
       <button type="button" class="ha-action-btn ha-lock-btn" data-entity-id="${escapeHtmlD(entityId)}"
-        data-ha-action="${locked ? 'unlock' : 'lock'}" data-interactive="1"${wAttrs}>${locked ? '🔓 Unlock' : '🔒 Lock'}</button>
+        data-ha-action="${locked ? 'unlock' : 'lock'}" data-interactive="1"${wAttrs}>${locked ? phqIco('unlock') + ' Unlock' : phqIco('lock') + ' Lock'}</button>
       <div class="ha-toggle-state">${escapeHtmlD(st)}</div>`;
   }
 
@@ -603,9 +603,9 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
     return `<div class="ha-label">${escapeHtmlD(label)}</div>
       ${data.mediaTitle ? `<div class="ha-media-title">${escapeHtmlD(data.mediaTitle)}</div>` : ''}
       <div class="ha-media-row">
-        ${b('media_previous_track', '⏮', 'Previous track')}
-        ${b('media_play_pause', playing ? '⏸' : '▶', playing ? 'Pause' : 'Play')}
-        ${b('media_next_track', '⏭', 'Next track')}
+        ${b('media_previous_track', phqIco('prev'), 'Previous track')}
+        ${b('media_play_pause', playing ? phqIco('pause') : phqIco('play'), playing ? 'Pause' : 'Play')}
+        ${b('media_next_track', phqIco('next'), 'Next track')}
       </div>
       ${volPct != null ? `<input type="range" class="ha-bright-slider" min="0" max="100" value="${volPct}"
         data-entity-id="${escapeHtmlD(entityId)}" data-ha-action="volume_set" data-ha-param="volume_pct"
@@ -623,7 +623,7 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
       data-ha-action="${act}" data-interactive="1"${wAttrs} aria-label="${aria} ${escapeHtmlD(label)}">${glyph}</button>`;
     const busy = st === 'cleaning' || st === 'mowing' || st === 'returning';
     return `<div class="ha-label">${escapeHtmlD(label)}</div>
-      <div class="ha-cover-row">${busy ? b(mower ? 'lawn_pause' : 'vacuum_pause', '⏸', 'Pause') : b(mower ? 'lawn_start' : 'vacuum_start', '▶', 'Start')}${b(mower ? 'lawn_dock' : 'vacuum_return', '🏠', 'Send home')}</div>
+      <div class="ha-cover-row">${busy ? b(mower ? 'lawn_pause' : 'vacuum_pause', phqIco('pause'), 'Pause') : b(mower ? 'lawn_start' : 'vacuum_start', phqIco('play'), 'Start')}${b(mower ? 'lawn_dock' : 'vacuum_return', phqIco('home'), 'Send home')}</div>
       <div class="ha-toggle-state">${escapeHtmlD(stText)}${typeof data.battery === 'number' ? ' · ' + Math.round(data.battery) + '%' : ''}</div>`;
   }
 
@@ -646,12 +646,12 @@ function renderHaEntityControl(entityId, data, label, showUnit, wAttrs, sparklin
     const names = { 'clear-night': 'Clear night', partlycloudy: 'Partly cloudy', lightning: 'Thunderstorm', 'lightning-rainy': 'Thunderstorm', pouring: 'Heavy rain', rainy: 'Rain', snowy: 'Snow', 'snowy-rainy': 'Sleet', 'windy-variant': 'Windy' };
     const name = names[cond] || (cond ? cond.charAt(0).toUpperCase() + cond.slice(1).replace(/[-_]/g, ' ') : '—');
     const bits = [];
-    if (typeof data.targetHumidity === 'number') bits.push('💧 ' + Math.round(data.targetHumidity) + '%');
-    if (typeof data.windSpeed === 'number') bits.push('💨 ' + Math.round(data.windSpeed) + (data.windUnit ? ' ' + data.windUnit : ''));
+    if (typeof data.targetHumidity === 'number') bits.push(phqIco('drop') + ' ' + Math.round(data.targetHumidity) + '%');
+    if (typeof data.windSpeed === 'number') bits.push(phqIco('wind') + ' ' + Math.round(data.windSpeed) + (data.windUnit ? ' ' + escapeHtmlD(data.windUnit) : ''));
     return `<div class="ha-label">${escapeHtmlD(label)}</div>
       <div class="ha-weather"><span class="ha-weather-icon" aria-hidden="true">${icons[cond] || '🌡️'}</span>
         <span class="ha-weather-temp">${typeof data.targetTemp === 'number' ? Math.round(data.targetTemp) + escapeHtmlD(data.tempUnit || '°') : ''}</span></div>
-      <div class="ha-toggle-state">${escapeHtmlD(name)}${bits.length ? ' · ' + bits.map(escapeHtmlD).join(' · ') : ''}</div>`;
+      <div class="ha-toggle-state">${escapeHtmlD(name)}${bits.length ? ' · ' + bits.join(' · ') : ''}</div>`;
   }
 
   // Tier 1 fallback: anything else stays read-only, exactly as before —
@@ -851,7 +851,7 @@ function renderDashItem(view, desc) {
         <div class="ha-toggle-state">${escapeHtmlD(countText)}</div>
       </div>`;
     }
-    return renderDashToggleTile(view, name, isOn, countText, groupAttr, '🎚️');
+    return renderDashToggleTile(view, name, isOn, countText, groupAttr, phqIco('group'));
   }
   if (desc.isArea) {
     const memberIds = resolveAreaMemberIds([desc.areaId]);
@@ -869,7 +869,7 @@ function renderDashItem(view, desc) {
         <div class="ha-toggle-state">${escapeHtmlD(countText)}</div>
       </div>`;
     }
-    return renderDashToggleTile(view, desc.name, isOn, countText, groupAttr, '🏠');
+    return renderDashToggleTile(view, desc.name, isOn, countText, groupAttr, phqIco('home'));
   }
 
   const data = haEntities[desc.id];
@@ -1232,7 +1232,7 @@ async function pollHaAlerts() {
   applyAlertBannerConfig();
   bar.innerHTML = items.map(n => `
     <div class="ha-alert-row" data-notif-key="${escapeHtmlD(n.key)}">
-      <span class="ha-alert-msg">${n.kind === 'automation' ? '🏠 ' + escapeHtmlD((n.title && n.title !== 'Home' ? n.title + ': ' : '') + (n.body || '')) : '⚠ ' + escapeHtmlD(n.body || n.title || 'Alert')}</span>
+      <span class="ha-alert-msg">${n.kind === 'automation' ? phqIco('home') + ' ' + escapeHtmlD((n.title && n.title !== 'Home' ? n.title + ': ' : '') + (n.body || '')) : phqIco('warn') + ' ' + escapeHtmlD(n.body || n.title || 'Alert')}</span>
       <button type="button" class="ha-alert-x" data-interactive="1" aria-label="Dismiss">✕</button>
     </div>`).join('');
   bar.querySelectorAll('.ha-alert-x').forEach(btn => {
@@ -1310,12 +1310,12 @@ function maybeShowDemoTour() {
       '<h2>You’re in the live demo</h2>' +
       '<p>A real, private copy of Piazza HQ. Have a poke around — it wipes itself in a few minutes.</p>' +
       '<ul>' +
-        '<li><span class="dt-ic">✏️</span><span><b>Tap the pencil</b> (bottom-right) to rearrange the layout.</span></li>' +
-        '<li><span class="dt-ic">📅</span><span><b>Long-press a day</b> on the calendar to add an event.</span></li>' +
-        '<li><span class="dt-ic">👆</span><span><b>Tap a widget</b> — check off a chore, tick a to-do, open an event.</span></li>' +
-        '<li><span class="dt-ic">📱</span><span><b>Scan the code</b> (top-right) to drive this screen from your phone.</span></li>' +
-        '<li><span class="dt-ic">🖱️</span><span><b>On a computer?</b> This is built for a touch screen so the cursor is hidden — press <b>Space</b> (or just move your mouse) to use it.</span></li>' +
-        '<li><span class="dt-ic">⏱️</span><span>Everything <b>resets automatically</b> for the next visitor.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('pencil') + '</span><span><b>Tap the pencil</b> (bottom-right) to rearrange the layout.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('cal') + '</span><span><b>Long-press a day</b> on the calendar to add an event.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('touch') + '</span><span><b>Tap a widget</b> — check off a chore, tick a to-do, open an event.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('phone') + '</span><span><b>Scan the code</b> (top-right) to drive this screen from your phone.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('mouse') + '</span><span><b>On a computer?</b> This is built for a touch screen so the cursor is hidden — press <b>Space</b> (or just move your mouse) to use it.</span></li>' +
+        '<li><span class="dt-ic">' + phqIco('timer') + '</span><span>Everything <b>resets automatically</b> for the next visitor.</span></li>' +
       '</ul>' +
       '<button class="dt-go" type="button">Start exploring</button>' +
     '</div>';

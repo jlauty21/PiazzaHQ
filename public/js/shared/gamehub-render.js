@@ -250,7 +250,7 @@ function ghViewPickem(w, now, p, failed) {
     const [L, R] = ghLR(g);
     return '<div class="gh-row pk">' + ghRowTeam(L, g) + '<span class="gh-pks">' + by(L.id) + '</span><span class="gh-rsep">' + (g.state === 'pre' ? (g.homeFirst ? 'v' : '@') : '–') + (g.locked ? '' : (g.picked || []).map(dot).join('')) + '</span><span class="gh-pks">' + by(R.id) + '</span>' + ghRowTeam(R, g) + '</div>';
   }).join('');
-  const lb = board.length ? '<div class="gh-board">' + board.slice(0, 8).map((b, i) => '<div class="gh-brow"><span class="gh-bpos">' + (i + 1) + '</span>' + dot(b.profile_id) + '<span class="gh-bname">' + ghEsc(b.name) + '</span><b>' + b.correct + '</b><small>–' + b.wrong + '</small>' + (w.ghPickBoard === 'season' && b.weeksWon ? '<small> 🏆' + b.weeksWon + '</small>' : '') + '</div>').join('') + '</div>' : '';
+  const lb = board.length ? '<div class="gh-board">' + board.slice(0, 8).map((b, i) => '<div class="gh-brow"><span class="gh-bpos">' + (i + 1) + '</span>' + dot(b.profile_id) + '<span class="gh-bname">' + ghEsc(b.name) + '</span><b>' + b.correct + '</b><small>–' + b.wrong + '</small>' + (w.ghPickBoard === 'season' && b.weeksWon ? '<small> ' + phqIco('trophy') + '' + b.weeksWon + '</small>' : '') + '</div>').join('') + '</div>' : '';
   return '<div class="gh-title"><span>' + (w.ghPickBoard === 'season' ? 'Pick’em · season' : 'Pick’em · this week') + '</span></div>' + lb + (rows ? '<div class="gh-list">' + rows + '</div>' : '<div class="no-data gh-none"><span>No games to pick</span></div>');
 }
 

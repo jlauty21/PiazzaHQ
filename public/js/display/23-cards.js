@@ -10,8 +10,10 @@ function cardLook(w) {
 const CARD_TINTS = ['sun', 'sky', 'rose', 'lilac', 'mint', 'peach'];
 // Put the card classes and tint on a widget's element (and take them off a widget that is not one: an element can be reused).
 function cardStyleElement(el, w) {
-  const look = cardLook(w);
-  if (look) el.classList.add('card', 'card-' + look); else el.classList.remove('card', 'card-light', 'card-dark', 'card-glass');
+  const look = cardLookNow(w), set = cardSet(w);                       // light can be dark right now (27-cards-rich.js)
+  el.classList.remove('card', 'card-light', 'card-dark', 'card-glass');
+  if (look) el.classList.add('card', 'card-' + look);
+  if (set) el.dataset.set = set; else delete el.dataset.set;
   if (look && CARD_TINTS.includes(w.cardTint)) el.dataset.tint = w.cardTint; else delete el.dataset.tint;
 }
 
@@ -56,6 +58,64 @@ function cardLiveFix(w) {
   return moved;
 }
 
+// ── Text that fills the card ──
+// A list on a card grows to use the room it has: the largest step at which nothing is cut off that was not cut off before. A widget with a Text Size of its own keeps
+// it. The heading stays the size of every other card's (css: --card-title is divided by --fit).
+const CARD_FIT = { chorechart: ['.w-chorechart', 'choreFontPx'], chorelb: ['.w-chorelb', 'lbFontPx'], todo: ['.w-todo', 'todoFontPx'], shoppinglist: ['.w-shopping', 'shoppingFontPx'],
+  tasks: ['.w-tasks', 'tcFontPx'], messageboard: ['.w-messageboard', 'mbFontPx'], mealplan: ['.w-mealplan', 'mpFontPx'], reminders: ['.w-reminders', 'remFontPx'],
+  agenda: ['.w-agenda', 'agFontPx'], today: ['.w-today', 'tdFontPx'], upcoming: ['.w-upcoming', 'upFontPx'], daycard: ['.dc-today', 'dcFontPx'], onthisday: ['.w-onthisday', 'otdFontPx'], news: ['.w-news', 'newsFontPx'], stocks: ['.w-stocks', 'stockFontPx'] };
+const CARD_FIT_STEPS = [1.9, 1.75, 1.6, 1.45, 1.3, 1.15];
+const CARD_FIT_BIG = [3.2, 2.8, 2.5, 2.2, ...CARD_FIT_STEPS];              // a single note may fill its card (the new look)
+// What is cut off or needs scrolling inside a card: which boxes are too narrow, how many too low, and whether one of those is the list itself.
+function cardOverflow(card, root) {
+  const narrow = new Set();
+  let low = 0, list = false;
+  const tall = card.clientHeight * 0.4;
+  for (const el of [card, root, ...root.querySelectorAll('*')]) {
+    const h = el.clientHeight;
+    if (!h) continue;
+    if (el.scrollHeight > h + 2) { low++; if (h >= tall) list = true; }
+    if (el.scrollWidth > el.clientWidth + 1) narrow.add(el);
+  }
+  return { low, narrow, list };
+}
+function cardFit(el) {
+  const w = state && Array.isArray(state.layout) && state.layout.find((x) => String(x.id) === String(el.dataset.widgetId));
+  const cfg = w && CARD_FIT[w.type], root = cfg && el.querySelector(cfg[0]);
+  if (!root) return;
+  if (!cardLook(w) || w[cfg[1]] || root.querySelector('.no-data, .dc-empty, .mb-empty, .lb-empty, .rem-empty-text')) { if (root.style.zoom) { root.style.zoom = ''; root.style.removeProperty('--fit'); } return; }
+  const key = [el.clientWidth, el.clientHeight, root.innerHTML.length, root.textContent].join('|');
+  if (root._fitKey === key) return;
+  root._fitKey = key;
+  const set = (z) => { root.style.zoom = z === 1 ? '' : z; if (z === 1) root.style.removeProperty('--fit'); else root.style.setProperty('--fit', z); };
+  set(1);
+  const tom = root.querySelector('.dc-tom');                              // the Day card: tomorrow only when today leaves room for it
+  if (tom) tom.style.display = '';
+  let base = cardOverflow(el, root);
+  if (tom && (base.list || base.low)) { tom.style.display = 'none'; base = cardOverflow(el, root); }
+  if (base.list) return;                                                    // full already
+  for (const z of (el.dataset.set && w.type === 'messageboard' && root.querySelectorAll('.mb-card').length === 1 ? CARD_FIT_BIG : CARD_FIT_STEPS)) { set(z); const o = cardOverflow(el, root); if (!o.list && o.low <= base.low && [...o.narrow].every((x) => base.narrow.has(x))) return; }
+  set(1);
+}
+// Drawn again, filled later or resized: fit it before the browser paints.
+const _cardFitResize = typeof ResizeObserver === 'function' ? new ResizeObserver((list) => list.forEach((e) => cardFit(e.target))) : null;
+const _cardFitSeen = new WeakSet();
+function cardFitSee(el) { if (_cardFitResize && !_cardFitSeen.has(el)) { _cardFitSeen.add(el); _cardFitResize.observe(el); } cardFit(el); }
+function cardFitStart() {
+  const canvas = document.getElementById('canvas');
+  if (!canvas || typeof MutationObserver !== 'function') return;
+  new MutationObserver((list) => {
+    const hit = new Set();
+    for (const m of list) {
+      const own = m.target.nodeType === 1 ? m.target.closest('.widget.card') : m.target.parentElement && m.target.parentElement.closest('.widget.card');
+      if (own) hit.add(own); else m.addedNodes.forEach((x) => { if (x.nodeType === 1) (x.matches('.widget.card') ? [x] : x.querySelectorAll('.widget.card')).forEach((c) => hit.add(c)); });
+    }
+    hit.forEach((el) => { try { cardFitSee(el); cardRich(el); } catch (e) { console.error('card fit', e); } });
+  }).observe(canvas, { childList: true, characterData: true, subtree: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => canvas.querySelectorAll('.widget.card').forEach((el) => { const c = CARD_FIT[el.className.replace(/^.*widget-(\w+).*$/, '$1')]; const r = c && el.querySelector(c[0]); if (r) r._fitKey = ''; cardFitSee(el); }));
+}
+cardFitStart();
+
 // ── Day card ──
 // Today's events in time order (all-day first), each marked past / now / coming, with a red "now" line and the time where the moment falls between them.
 function dayCardRows(events, nowMs, w) {
@@ -96,15 +156,17 @@ function renderDayCard(widget) {
   const time = use24 ? `${pad(h)}:${pad(m)}` : `${h % 12 || 12}:${pad(m)}<span class="ampm">${h >= 12 ? 'pm' : 'am'}</span>`;
   const { rows, count } = dayCardRows(filterEventsForWidget(state.events, w), now.getTime(), w);
   const base = w.dcFontPx ? ` style="--dc-base:calc(${Number(w.dcFontPx)}px * var(--ui-scale,1))"` : '';
-  const title = escapeHtmlD(w.dcTitle || 'Day');
+  const title = escapeHtmlD(w.dcTitle || 'Day'), rich = !!cardSet(w);
   return `<div class="w-daycard"${base}>
     <div class="dc-left">
-      <div><span class="card-chip">${escapeHtmlD(w.dcIcon || '🗓️')} ${title}</span><div class="dc-date">${escapeHtmlD(dateStr)}</div></div>
+      <div><span class="card-chip">${w.dcIcon ? escapeHtmlD(w.dcIcon) : phqIco('cal')} ${title}</span>${rich ? `<div class="dc-date"><b>${escapeHtmlD(now.toLocaleDateString(lang, { weekday: 'long' }))}</b><span>${escapeHtmlD(now.toLocaleDateString(lang, { month: 'long', day: 'numeric' }))}</span></div>` : `<div class="dc-date">${escapeHtmlD(dateStr)}</div>`}</div>
+      ${rich ? dayCardWeather(w) : ''}
       <div class="w-clock"${dataAttr}><div class="time">${time}</div></div>
     </div>
     <div class="dc-today">
       <div class="dc-head">Today</div>
       <div class="dc-list">${count ? rows.join('') : '<div class="dc-empty">Nothing scheduled</div>'}</div>
+      ${rich ? dayCardTomorrow(w) : ''}
     </div>
   </div>`;
 }

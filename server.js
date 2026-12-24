@@ -2106,13 +2106,13 @@ const defaultLandscape = JSON.stringify([
   { id:'w1', type:'clock',    x:2,  y:2,  w:30, h:9  },
   { id:'w2', type:'date',     x:2,  y:11, w:30, h:5  },
   { id:'w3', type:'weather',  x:66, y:2,  w:32, h:14 },
-  { id:'w4', type:'minical',  x:2,  y:18, w:96, h:80, calView:'month' },
+  { id:'w4', type:'minical',  x:2,  y:18, w:96, h:80, calView:'month', calFontPx:16 },
 ]);
 const defaultPortrait = JSON.stringify([
   { id:'w1', type:'clock',    x:2,  y:1,  w:55, h:8  },
   { id:'w2', type:'weather',  x:59, y:1,  w:39, h:8  },
   { id:'w3', type:'date',     x:2,  y:10, w:96, h:4  },
-  { id:'w4', type:'minical',  x:2,  y:15, w:96, h:83, calView:'month' },
+  { id:'w4', type:'minical',  x:2,  y:15, w:96, h:83, calView:'month', calFontPx:14 },
 ]);
 
 function seedDefaultLayoutsForDisplay(displayId) {
@@ -4014,7 +4014,7 @@ async function raStatus() {
   if (on) {
     if (!el.ok) state = 'blocked';
     else if (RA.downloading) state = 'downloading';
-    else if (RA.child && RA.connections > 0) state = 'connected';
+    else if (RA.child && !RA.stopRequested && RA.connections > 0) state = 'connected';
     else if (RA.child || RA.starting || RA.bringUp) state = 'connecting';
     else if (RA.lastError) state = 'error';
     else state = 'connecting';
@@ -4318,6 +4318,7 @@ function choreToday() { return localDateStr(); }
 
 // ── Kids ──────────────────────────────────────────────────
 // This code lives in src/kids.js. It runs here, at the same place in the file as before.
+require('./src/undo.js')({ app, db, path, fs, crypto, UPLOAD_DIR, broadcastUpdate, eventRestored: (id) => eventRestored(id) });      // before the routes that delete
 require('./src/kids.js')({ app, db, broadcastUpdate });
 
 // ── Built-in To-Do Lists (fully local, no external account needed) ───────────
@@ -4386,7 +4387,7 @@ require('./src/reminders.js')({ path, fs, app, demoCleanText, db, UPLOAD_DIR, up
 
 // ── Calendar events API ──────────────────────────────────────
 // This code lives in src/events-api.js. It runs here, at the same place in the file as before.
-const { coerceOwnerProfileId, listEvents } = require('./src/events-api.js')({ app, demoCleanText, db, broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
+const { coerceOwnerProfileId, listEvents, eventRestored } = require('./src/events-api.js')({ app, demoCleanText, db, broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
 
 // ── Hidden events (show/hide individual events on the displays) ───────────────
 // This code lives in src/hidden-events.js. It runs here, at the same place in the file as before.

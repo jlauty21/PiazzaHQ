@@ -419,10 +419,10 @@ function openRotationPanel(id) {
     html += '<p class="was-hint">Show this widget and other widgets one at a time in the same space, changing every few seconds. Pick a widget to rotate with: this one moves into its space and size.</p>'
       + '<div class="was-row"><label>Rotate with</label><select class="form-input" id="rot-with">' + options('Choose a widget…') + '</select></div>';
   } else {
-    const rows = list.map((m, i) => '<div class="rot-member" data-id="' + escapeHtmlD(String(m.id)) + '"><span class="rot-member-name">' + (i + 1) + '. ' + escapeHtmlD(rotWidgetName(m)) + (m === w ? ' <em>(this one)</em>' : '') + '</span>'
-      + '<button type="button" class="rot-up" aria-label="Earlier"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" class="rot-down" aria-label="Later"' + (i === list.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('');
+    const rows = list.map((m, i) => '<div class="rot-member" data-i="' + i + '" data-id="' + escapeHtmlD(String(m.id)) + '"><span class="rot-member-name">' + (i + 1) + '. ' + escapeHtmlD(rotWidgetName(m)) + (m === w ? ' <em>(this one)</em>' : '') + '</span>'
+      + holdGripHtml() + '</div>').join('');
     const fx = list[0].rotFx === 'slide' || list[0].rotFx === 'none' ? list[0].rotFx : 'fade';
-    html += '<div class="was-section-label">In this rotation</div>' + rows
+    html += '<div class="was-section-label">In this rotation</div><div class="rot-list" data-hold="rot">' + rows + '</div>'
       + '<div class="was-row"><label>Seconds each</label><input class="form-input" id="rot-every" type="number" min="' + ROT_MIN_SECONDS + '" max="' + ROT_MAX_SECONDS + '" value="' + (Number(list[0].rotEvery) || ROT_DEFAULT_SECONDS) + '"></div>'
       + '<div class="was-row"><label>Effect</label><select class="form-input" id="rot-fx"><option value="fade"' + (fx === 'fade' ? ' selected' : '') + '>Fade</option><option value="slide"' + (fx === 'slide' ? ' selected' : '') + '>Slide</option><option value="none"' + (fx === 'none' ? ' selected' : '') + '>None</option></select></div>'
       + '<div class="was-toggle-row"><label>Skip ones with nothing to show</label><input type="checkbox" id="rot-skip"' + (list[0].rotSkipEmpty === false ? '' : ' checked') + '></div>'
@@ -473,11 +473,6 @@ function openRotationPanel(id) {
   }));
   if (own) own.addEventListener('change', () => { const v = parseInt(own.value, 10); if (v >= ROT_MIN_SECONDS) w.rotSeconds = Math.min(ROT_MAX_SECONDS, v); else delete w.rotSeconds; rotCommit(w.id); });
   if (out) out.addEventListener('click', () => { rotLeave(w); rotCommit(w.id); });
-  body.querySelectorAll('.rot-member').forEach((row) => {
-    const m = byId(row.dataset.id), l = rotGroups().get(w.rotGroup);
-    const move = (d) => { if (!l) return; const i = l.indexOf(m), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; rotRenumber(l); rotCommit(w.id); };
-    const up = row.querySelector('.rot-up'), down = row.querySelector('.rot-down');
-    if (up) up.addEventListener('click', () => move(-1));
-    if (down) down.addEventListener('click', () => move(1));
-  });
+  const order = body.querySelector('.rot-list');
+  if (order) wireHoldDrag(order, { items: () => [...order.children], drop: () => { rotRenumber(holdOrder(order.children, (rotGroups().get(w.rotGroup) || []).slice())); rotCommit(w.id); } });
 }

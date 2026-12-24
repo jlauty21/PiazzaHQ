@@ -103,15 +103,15 @@ function loadScreens_renderScreenCard(_c, s) {
     const isBehind = s.is_remote && s.online && s.screen_version && window._hostVersion && s.screen_version !== window._hostVersion;
     return `
       <div class="swipe-wrap screen-swipe" data-id="${s.device_id}" data-name="${(s.name||'this screen').replace(/"/g,'&quot;')}">
-        <div class="swipe-bg swipe-bg-delonly"><span class="swipe-bg-del">Forget 🗑️</span></div>
+        <div class="swipe-bg swipe-bg-delonly"><span class="swipe-bg-del">Forget</span></div>
         <div class="event-card swipe-card" style="flex-direction:column;align-items:stretch;gap:10px">
         <div style="display:flex;align-items:center;gap:6px">
           <div style="flex:1;min-width:0">
             <div class="event-card-title" style="${nameStyle}">${dot}${displayName}${remoteBadge}</div>
-            <div class="event-card-sub">${s.online ? 'Online' : 'Offline'}${s.assigned_display_name ? ' · showing ' + s.assigned_display_name : ''}${
+            <div class="event-card-sub"><span data-sh-status="${s.device_id}">${s.online ? 'Online' : 'Offline'}</span>${s.assigned_display_name ? ' · showing ' + s.assigned_display_name : ''}${
               s.screen_version
                 ? ` · v${s.screen_version}` + (isBehind
-                    ? ` <span style="color:#ffb020;font-weight:700">⚠ host is v${window._hostVersion}</span>`
+                    ? ` <span style="color:#ffb020;font-weight:700">${phqIco('warn')} host is v${window._hostVersion}</span>`
                     : '')
                 : (s.is_remote ? ' · version unknown (update to see this)' : '')
             }</div>
@@ -119,21 +119,21 @@ function loadScreens_renderScreenCard(_c, s) {
               [s.remote_addr, s.last_seen ? 'last seen ' + new Date(s.last_seen).toLocaleString() : ''].filter(Boolean).join(' · ')
             }</div>` : ''}
           </div>
-          ${isBehind ? `<button class="icon-btn screen-push-btn" data-id="${s.device_id}" data-name="${(s.name||'').replace(/"/g,'&quot;')}" title="Push update to this screen">⬆️</button>` : ''}
-          <button class="icon-btn screen-rename-btn" data-id="${s.device_id}" data-name="${(s.name||'').replace(/"/g,'&quot;')}" title="Rename">✏️</button>
-          <button class="icon-btn del screen-del-btn" data-id="${s.device_id}" title="Forget this screen">🗑️</button>
+          ${isBehind ? `<button class="icon-btn screen-push-btn" data-id="${s.device_id}" data-name="${(s.name||'').replace(/"/g,'&quot;')}" title="Push update to this screen">${phqIco('up')}</button>` : ''}
+          <button class="icon-btn screen-rename-btn" data-id="${s.device_id}" data-name="${(s.name||'').replace(/"/g,'&quot;')}" title="Rename">${phqIco('pencil')}</button>
+          <button class="icon-btn del screen-del-btn" data-id="${s.device_id}" title="Forget this screen">${phqIco('trash')}</button>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <label style="font-size:12px;color:var(--muted)">Show profile</label>
+          <label style="font-size:12px;color:var(--muted)">Layout</label>
           <select class="form-input screen-assign" data-id="${s.device_id}" style="flex:1;min-width:140px">
-            <option value="">Default display</option>
+            <option value="">Default layout</option>
             ${displayOptions(s.assigned_display_slug)}
           </select>
-          <button class="icon-btn screen-editlayout-btn" data-slug="${s.assigned_display_slug || ''}" title="Edit this screen's layout">🎛️</button>
+          <button class="icon-btn screen-editlayout-btn" data-slug="${s.assigned_display_slug || ''}" title="Edit this screen's layout">${phqIco('sliders')}</button>
         </div>
         <div class="acc-section" data-sh-acc="${s.device_id}" style="display:none">
           <button class="acc-head" type="button" aria-expanded="false">
-            <span class="acc-ic">🩺</span>
+            <span class="acc-ic">${phqIco('health')}</span>
             <span class="acc-text"><span class="acc-label">Health</span><span class="acc-sub" data-sh-sub></span></span>
             <span class="acc-caret">▸</span>
           </button>
@@ -141,7 +141,7 @@ function loadScreens_renderScreenCard(_c, s) {
         </div>
         <div class="acc-section${openScreenAccordions.has(s.device_id) ? ' open' : ''}" data-acc="tvsettings-${s.device_id}">
           <button class="acc-head" data-acc-toggle="tvsettings-${s.device_id}">
-            <span class="acc-ic">⚙️</span>
+            <span class="acc-ic">${phqIco('gear')}</span>
             <span class="acc-text"><span class="acc-label">Screen Settings</span><span class="acc-sub">${[
               s.screen_orientation ? 'custom orientation' : '',
               s.ambient_mode ? 'Photo frame' : saverOn(s) ? 'Photo screensaver' : '',
@@ -153,7 +153,7 @@ function loadScreens_renderScreenCard(_c, s) {
 
         <div class="acc-section${openScreenSubAccordions.has(s.device_id+':display')?' open':''}" data-acc="screensub-${s.device_id}-display">
           <button class="acc-head" data-acc-toggle="screensub-${s.device_id}-display">
-            <span class="acc-ic">🖥️</span>
+            <span class="acc-ic">${phqIco('screen')}</span>
             <span class="acc-text"><span class="acc-label">Display</span></span>
             <span class="acc-caret">${openScreenSubAccordions.has(s.device_id+':display')?'▾':'▸'}</span>
           </button>
@@ -162,7 +162,7 @@ function loadScreens_renderScreenCard(_c, s) {
           <div style="flex:1;min-width:130px">
             <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Orientation</label>
             <select class="form-input screen-orientation" data-id="${s.device_id}">
-              <option value=""          ${!s.screen_orientation?'selected':''}>Use profile's</option>
+              <option value=""          ${!s.screen_orientation?'selected':''}>Same as the layout</option>
               <option value="auto"      ${s.screen_orientation==='auto'?'selected':''}>Auto (detect)</option>
               <option value="landscape" ${s.screen_orientation==='landscape'?'selected':''}>Landscape</option>
               <option value="portrait"  ${s.screen_orientation==='portrait'?'selected':''}>Portrait</option>
@@ -171,7 +171,7 @@ function loadScreens_renderScreenCard(_c, s) {
           <div style="flex:1;min-width:130px">
             <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Rotate view</label>
             <select class="form-input screen-rotation" data-id="${s.device_id}">
-              <option value="-1"  ${(s.screen_rotation===undefined||s.screen_rotation===null||s.screen_rotation<0)?'selected':''}>Use profile's</option>
+              <option value="-1"  ${(s.screen_rotation===undefined||s.screen_rotation===null||s.screen_rotation<0)?'selected':''}>Same as the layout</option>
               <option value="0"   ${s.screen_rotation===0?'selected':''}>0° (normal)</option>
               <option value="90"  ${s.screen_rotation===90?'selected':''}>90° clockwise</option>
               <option value="180" ${s.screen_rotation===180?'selected':''}>180°</option>
@@ -250,7 +250,7 @@ function loadScreens_renderScreenCard(_c, s) {
 
         <div class="acc-section${openScreenSubAccordions.has(s.device_id+':ambient')?' open':''}" data-acc="screensub-${s.device_id}-ambient">
           <button class="acc-head" data-acc-toggle="screensub-${s.device_id}-ambient">
-            <span class="acc-ic">🖼️</span>
+            <span class="acc-ic">${phqIco('photo')}</span>
             <span class="acc-text"><span class="acc-label">Photo Screensaver</span></span>
             <span class="acc-caret">${openScreenSubAccordions.has(s.device_id+':ambient')?'▾':'▸'}</span>
           </button>
@@ -340,7 +340,7 @@ function loadScreens_renderScreenCard(_c, s) {
             <input type="checkbox" class="screen-ambient-blurbg" data-id="${s.device_id}" ${s.ambient_blur_bg!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
           </div>
           <div style="flex:1 1 100%">
-            <button type="button" class="saver-preview" data-id="${s.device_id}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer">▶ Preview now</button>
+            <button type="button" class="saver-preview" data-id="${s.device_id}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer">${phqIco('play')} Preview now</button>
           </div>
           </div>
         </div>
@@ -350,7 +350,7 @@ function loadScreens_renderScreenCard(_c, s) {
 
         <div class="acc-section${openScreenSubAccordions.has(s.device_id+':tv')?' open':''}" data-acc="screensub-${s.device_id}-tv">
           <button class="acc-head" data-acc-toggle="screensub-${s.device_id}-tv">
-            <span class="acc-ic">📺</span>
+            <span class="acc-ic">${phqIco('screen')}</span>
             <span class="acc-text"><span class="acc-label">TV Control</span></span>
             <span class="acc-caret">${openScreenSubAccordions.has(s.device_id+':tv')?'▾':'▸'}</span>
           </button>
@@ -372,7 +372,7 @@ function loadScreens_renderScreenCard(_c, s) {
             </div>
           </div>
           <div class="tv-samsung-pair-row" data-id="${s.device_id}" style="display:${s.tv_control_type==='samsung'?'flex':'none'};align-items:center;gap:8px;margin-bottom:8px">
-            <button class="btn-mini tv-pair-btn" data-id="${s.device_id}">🔗 Pair with TV</button>
+            <button class="btn-mini tv-pair-btn" data-id="${s.device_id}">${phqIco('link')} Pair with TV</button>
             <span class="tv-pair-status" data-id="${s.device_id}" style="font-size:12px;color:${s.tv_paired?'#4ade80':'var(--muted)'}">${s.tv_paired ? 'Paired ✓' : 'Not paired yet'}</span>
           </div>
           <div class="tv-test-row" data-id="${s.device_id}" style="display:${s.tv_control_type?'flex':'none'};gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
@@ -391,7 +391,7 @@ function loadScreens_renderScreenCard(_c, s) {
                     <option value="on"  ${slot.action==='on'?'selected':''}>Power on</option>
                     <option value="off" ${slot.action==='off'?'selected':''}>Power off</option>
                   </select>
-                  <button type="button" class="icon-btn del tv-slot-del" data-slot-id="${slot.id}" title="Remove this time">🗑️</button>
+                  <button type="button" class="icon-btn del tv-slot-del" data-slot-id="${slot.id}" title="Remove this time">${phqIco('trash')}</button>
                 </div>
               `).join('') || '<p style="font-size:12px;color:var(--muted);margin:0">No scheduled times yet.</p>'}
             </div>
@@ -408,7 +408,7 @@ function loadScreens_renderScreenCard(_c, s) {
 
         <div class="acc-section${openScreenSubAccordions.has(s.device_id+':fls')?' open':''}" data-acc="screensub-${s.device_id}-fls">
           <button class="acc-head" data-acc-toggle="screensub-${s.device_id}-fls">
-            <span class="acc-ic">🔀</span>
+            <span class="acc-ic">${phqIco('swap')}</span>
             <span class="acc-text"><span class="acc-label">Screen Switcher</span></span>
             <span class="acc-caret">${openScreenSubAccordions.has(s.device_id+':fls')?'▾':'▸'}</span>
           </button>
@@ -516,7 +516,7 @@ function loadScreens_if572Etc(_c) {
   if (unnamed && !loadScreens._prompted.has(unnamed.device_id)) {
     loadScreens._prompted.add(unnamed.device_id);
     setTimeout(async () => {
-      const name = prompt('A new display connected. Name it (e.g. "Living Room TV"):', '');
+      const name = await appPrompt('A new display connected. Name it (e.g. "Living Room TV"):', '');
       if (name && name.trim()) {
         await apiFetch(`/api/screens/${unnamed.device_id}`, { method:'PUT', body: JSON.stringify({ name: name.trim() }) });
         loadScreens();
@@ -530,10 +530,11 @@ function loadScreens_if572Etc(_c) {
         method:'POST', body: JSON.stringify({ display: sel.value }),
       });
       if (r && r.error) { showToast('❌ ' + r.error); return; }
-      showToast(r.delivered ? 'Display switched ✓' : 'Saved — will apply when the display is online');
+      showToast(r.delivered ? 'Layout switched ✓' : 'Saved — will apply when the display is online');
       // Keep the button's remembered slug in sync with whatever was just assigned.
       const editBtn = sel.closest('.swipe-wrap.screen-swipe')?.querySelector('.screen-editlayout-btn');
       if (editBtn) editBtn.dataset.slug = sel.value;
+      if (typeof renderScreensLayouts === 'function') renderScreensLayouts();      // where each layout is showing
     });
   });
 
@@ -545,7 +546,7 @@ function loadScreens_if572Etc(_c) {
         // Layout tab's own fallback, so this always lands somewhere useful.
         const all = await getDisplaysList().catch(() => []);
         slug = all[0] ? all[0].slug : null;
-        if (!slug) { showToast('No profiles exist yet — add one below first'); return; }
+        if (!slug) { showToast('No layouts yet. Add one below first.'); return; }
       }
       currentDisplaySlug = slug;
       try { localStorage.setItem('lastEditedDisplay', slug); } catch {}
@@ -806,7 +807,7 @@ function loadScreens_listQuerySelectorAll2(_c) {
       const statusEl = list.querySelector(`.tv-pair-status[data-id="${id}"]`);
       btn.disabled = true;
       const prevText = btn.textContent;
-      btn.textContent = '⏳ Check the TV…';
+      btn.textContent = 'Check the TV…';
       showToast('Look at the TV screen — accept the connection prompt that appears.');
       try {
         const r = await apiFetch(`/api/screens/${id}/tv/pair`, { method: 'POST' });
@@ -1037,7 +1038,7 @@ function loadScreens_block1021(_c) {
       const screen = onlineScreens.find(s => s.device_id === id);
       const assigned = new Map(normTargets(screen && screen.floating_switcher_presets).filter(t => t.type === 'saved').map(t => [t.id, t]));
       if (!Array.isArray(presets) || !presets.length) {
-        listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">No saved layouts yet — save one from the Layout tab first.</div>`;
+        listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">No templates yet. Save one in the layout editor first.</div>`;
         return;
       }
       listEl.innerHTML = presets.map(p => {
@@ -1130,12 +1131,11 @@ function loadScreens_block1021(_c) {
                ${intervalInputsHtml}
                <span style="font-size:11px;color:var(--muted)">per display</span>
              </div>
-             <div class="screen-fls-rotation-targets" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+             <div class="screen-fls-rotation-targets" data-hold="screen-fls-${idx}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
                ${(Array.isArray(rule.targets) ? rule.targets : []).map((t, tIdx) => `
-                 <div class="screen-fls-rotation-target-row" data-tidx="${tIdx}" style="display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px">
+                 <div class="screen-fls-rotation-target-row fls-row" data-tidx="${tIdx}" data-i="${tIdx}" style="display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px">
                    <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(targetLabel(t))}</span>
-                   <button type="button" class="screen-fls-rot-move-up" aria-label="Move up" ${tIdx === 0 ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:14px;padding:2px 6px;flex-shrink:0">↑</button>
-                   <button type="button" class="screen-fls-rot-move-down" aria-label="Move down" ${tIdx === (rule.targets.length - 1) ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:14px;padding:2px 6px;flex-shrink:0">↓</button>
+                   ${holdGripHtml()}
                    <button type="button" class="screen-fls-rot-remove-target" aria-label="Remove" ${rule.targets.length <= 2 ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:16px;padding:2px 6px;flex-shrink:0">✕</button>
                  </div>
                `).join('')}
@@ -1159,7 +1159,7 @@ function loadScreens_block1021(_c) {
             </label>
             <button type="button" class="screen-fls-rule-remove" aria-label="Remove" style="background:none;border:none;color:var(--muted);font-size:18px;padding:4px 8px;flex-shrink:0">✕</button>
           </div>
-          ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">⚠️ Same time and day as another rule below — whichever fires last will win.</div>` : ''}
+          ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">${phqIco('warn')} Same time and day as another rule below — whichever fires last will win.</div>` : ''}
           <div style="display:flex;gap:6px;margin-bottom:8px">
             <button type="button" class="screen-fls-rule-mode-btn${mode === 'time' ? ' active' : ''}" data-mode="time"
               style="flex:1;padding:7px 0;border-radius:6px;border:1px solid var(--border);font-size:11px;font-weight:600;
@@ -1258,22 +1258,10 @@ function loadScreens_block1021(_c) {
           if (screen.floating_switcher_schedule[idx].targets.length < 2) return;
           saveFlsSchedule(screenId);
         });
+        const order = rowEl.querySelector('.screen-fls-rotation-targets'), orderRows = () => [...order.querySelectorAll('.screen-fls-rotation-target-row')];
+        if (order) wireHoldDrag(order, { items: orderRows, drop: () => { holdOrder(orderRows(), screen.floating_switcher_schedule[idx].targets); renderFlsSchedule(screenId); saveFlsSchedule(screenId); } });
         rowEl.querySelectorAll('.screen-fls-rotation-target-row').forEach(trEl => {
           const tIdx = Number(trEl.dataset.tidx);
-          const upBtn = trEl.querySelector('.screen-fls-rot-move-up');
-          if (upBtn) upBtn.addEventListener('click', () => {
-            const targets = screen.floating_switcher_schedule[idx].targets;
-            [targets[tIdx - 1], targets[tIdx]] = [targets[tIdx], targets[tIdx - 1]];
-            renderFlsSchedule(screenId);
-            saveFlsSchedule(screenId);
-          });
-          const downBtn = trEl.querySelector('.screen-fls-rot-move-down');
-          if (downBtn) downBtn.addEventListener('click', () => {
-            const targets = screen.floating_switcher_schedule[idx].targets;
-            [targets[tIdx + 1], targets[tIdx]] = [targets[tIdx], targets[tIdx + 1]];
-            renderFlsSchedule(screenId);
-            saveFlsSchedule(screenId);
-          });
           trEl.querySelector('.screen-fls-rot-remove-target').addEventListener('click', () => {
             // Mirrors the disabled state on this same button above —
             // rotation has a hard minimum of 2 targets, so removing down to

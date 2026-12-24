@@ -10,9 +10,9 @@
 // tab's own container (via _mrBodyId) instead of the modal's, so there's
 // only ever one implementation of the actual CRUD logic to keep correct.
 async function renderRemindersFamilyTab() {
-  const content = $('content');
+  const content = familyBody();
   content.innerHTML = `
-    <div style="padding:14px">
+    <div style="padding:4px 0 14px">
       <div id="family-reminders-body"></div>
     </div>
   `;
@@ -51,7 +51,7 @@ function mbSavedProfileChoice() {
   try { return localStorage.getItem(MESSAGEBOARD_PROFILE_KEY) || ''; } catch { return ''; }
 }
 async function renderBoardFamilyTab() {
-  const content = $('content');
+  const content = familyBody();
   let notes = [];
   try { notes = await apiFetch('/api/messages'); } catch {}
   if (!Array.isArray(notes)) notes = [];
@@ -70,7 +70,7 @@ async function renderBoardFamilyTab() {
           </div>
           <div style="font-size:14px;color:var(--text);white-space:pre-wrap;word-break:break-word">${escapeHtml(m.text)}</div>
         </div>
-        <button type="button" class="icon-btn small mb-pin-btn" data-msg-id="${m.id}" title="${m.pinned ? 'Unpin' : 'Pin'}" style="opacity:${m.pinned ? '1' : '0.5'}">📌</button>
+        <button type="button" class="icon-btn small mb-pin-btn" data-msg-id="${m.id}" title="${m.pinned ? 'Unpin' : 'Pin'}" style="opacity:${m.pinned ? '1' : '0.5'}">${phqIco('tack')}</button>
         <button type="button" class="icon-btn del small mb-del-btn" data-msg-id="${m.id}" title="Remove">✕</button>
       </div>`;
   }).join('');
@@ -89,14 +89,14 @@ async function renderBoardFamilyTab() {
       </div>`;
   }
   content.innerHTML = `
-    <div style="padding:14px">
+    <div style="padding:4px 0 14px">
       ${posterRow}
       <div style="display:flex;gap:8px;margin-bottom:14px">
         <textarea class="form-input" id="mb-compose" rows="2" maxlength="280" placeholder="Leave a note for the family…" style="flex:1;resize:none;font-family:inherit"></textarea>
         <button type="button" id="mb-post-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;flex-shrink:0">Post</button>
       </div>
       <div id="mb-notes" style="display:flex;flex-direction:column;gap:6px">
-        ${cards || '<div class="empty-state"><div class="emoji">📝</div><p>No messages yet.</p></div>'}
+        ${cards || '<div class="empty-state"><div class="emoji">' + phqIco('list') + '</div><p>No messages yet.</p></div>'}
       </div>
       <p style="font-size:11px;color:var(--muted);margin-top:14px">Notes show on any wall display with a Message Board widget, and clear for everyone. Pinned notes stay put and skip the auto-clear.</p>
     </div>
@@ -118,7 +118,7 @@ function wireBoardFamilyTab() {
       if (p) { author = p.name || ''; authorProfileId = p.id; color = p.color || undefined; }
       try { localStorage.setItem(MESSAGEBOARD_PROFILE_KEY, String(poster.value)); } catch {}
     } else if (poster && poster.value === '__other__') {
-      let saved = (prompt('Name for this note:') || '').trim();
+      let saved = (await appPrompt('Name for this note:') || '').trim();
       author = saved;
     } else if (activeProfile) {
       author = activeProfile.name || '';
@@ -128,7 +128,7 @@ function wireBoardFamilyTab() {
       let saved = '';
       try { saved = localStorage.getItem(MESSAGEBOARD_NAME_KEY) || ''; } catch {}
       if (!saved) {
-        saved = (prompt('Your name (shown on notes you post):') || '').trim();
+        saved = (await appPrompt('Your name (shown on notes you post):') || '').trim();
         if (saved) { try { localStorage.setItem(MESSAGEBOARD_NAME_KEY, saved); } catch {} }
       }
       author = saved;
@@ -150,8 +150,7 @@ function wireBoardFamilyTab() {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); post(); }
   });
   document.querySelectorAll('.mb-del-btn').forEach(btn => btn.addEventListener('click', async () => {
-    await apiFetch(`/api/messages/${btn.dataset.msgId}`, { method: 'DELETE' });
-    renderBoardFamilyTab();
+    await deleteWithUndo(`/api/messages/${btn.dataset.msgId}`, 'Message deleted', renderBoardFamilyTab, '#mb-post-btn');
   }));
   document.querySelectorAll('.mb-pin-btn').forEach(btn => btn.addEventListener('click', async () => {
     const card = document.querySelector(`[data-msg-id="${btn.dataset.msgId}"]`);
@@ -179,7 +178,7 @@ function mpParseSlots(raw) {
 }
 let _mpEdit = null; // { date, slot } of the open inline editor, or null
 async function renderMealsFamilyTab() {
-  const content = $('content');
+  const content = familyBody();
   const from = mpIso(0), to = mpIso(13);
   let rows = [], settings = {}, recipes = [];
   try { [rows, settings, recipes] = await Promise.all([apiFetch(`/api/meals?from=${from}&to=${to}`), apiFetch('/api/settings'), apiFetch('/api/recipes').catch(() => [])]); } catch {}
@@ -206,7 +205,7 @@ async function renderMealsFamilyTab() {
           <div class="mp-editrow" data-mp-date="${date}" data-mp-slot="${slot}" style="padding:8px 0 4px">
             <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${activeSlots.length > 1 ? MP_SLOT_NAME[slot] + ' · ' : ''}${label}</div>
             <input class="form-input mp-f-title" maxlength="80" placeholder="Tacos, leftovers, Grandma's…" value="${escapeHtml(m ? m.title : '')}">
-            ${recipes.length ? `<select class="form-input mp-f-recipe" style="margin-top:8px"><option value="">No recipe</option>${recipes.map(r => `<option value="${r.id}" data-title="${escapeHtml(r.title)}" ${m && m.recipe_id === r.id ? 'selected' : ''}>🍳 ${escapeHtml(r.title)}</option>`).join('')}</select>` : ''}
+            ${recipes.length ? `<select class="form-input mp-f-recipe" style="margin-top:8px"><option value="">No recipe</option>${recipes.map(r => `<option value="${r.id}" data-title="${escapeHtml(r.title)}" ${m && m.recipe_id === r.id ? 'selected' : ''}>${escapeHtml(r.title)}</option>`).join('')}</select>` : ''}
             <textarea class="form-input mp-f-notes" rows="2" maxlength="300" placeholder="Notes (optional)" style="margin-top:8px;resize:none">${escapeHtml(m ? m.notes : '')}</textarea>
             <div style="display:flex;gap:8px;margin-top:8px">
               <button type="button" class="mp-f-save" style="flex:1;background:var(--accent);border:none;border-radius:10px;padding:9px;color:#fff;font-weight:700;cursor:pointer">Save</button>
@@ -219,7 +218,7 @@ async function renderMealsFamilyTab() {
         <div class="mp-slot-row" data-mp-date="${date}" data-mp-slot="${slot}" style="display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer">
           ${activeSlots.length > 1 ? `<span style="font-size:11px;font-weight:700;color:var(--muted);min-width:64px">${MP_SLOT_NAME[slot]}</span>` : ''}
           <span style="flex:1;font-size:14px;${m ? 'color:var(--text)' : 'color:var(--muted);opacity:0.7'}">${m ? escapeHtml(m.title) : '+ Add'}</span>
-          ${m && m.recipe_id && m.recipe_title ? `<button type="button" class="mp-open-recipe ghost small" data-recipe="${m.recipe_id}" title="Open the recipe">🍳</button><button type="button" class="mp-cook ghost small" data-recipe="${m.recipe_id}" data-title="${escapeHtml(m.recipe_title)}">Cook</button>` : ''}
+          ${m && m.recipe_id && m.recipe_title ? `<button type="button" class="mp-open-recipe ghost small" data-recipe="${m.recipe_id}" title="Open the recipe">${phqIco('pan')}</button><button type="button" class="mp-cook ghost small" data-recipe="${m.recipe_id}" data-title="${escapeHtml(m.recipe_title)}">Cook</button>` : ''}
         </div>`;
     }).join('');
     dayCards.push(`
@@ -230,15 +229,15 @@ async function renderMealsFamilyTab() {
   }
 
   content.innerHTML = `
-    <div style="padding:14px">
+    <div style="padding:4px 0 14px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
         <span style="font-size:12px;color:var(--muted)">Plan</span>
         ${slotToggles}
         <div class="spacer" style="flex:1"></div>
-        <button type="button" id="mp-copy-week" class="ghost small">📋 Copy last week</button>
+        <button type="button" id="mp-copy-week" class="ghost small">${phqIco('copy')} Copy last week</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px">${dayCards.join('')}</div>
-      <p style="font-size:11px;color:var(--muted);margin-top:14px">Also shows as a wall-display widget (Layout → Meal Plan). Tap a meal to plan it.</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:14px">Also shows as a Meal Plan widget on the wall display. Tap a meal to plan it.</p>
     </div>
   `;
   wireMealsFamilyTab(activeSlots);
@@ -462,12 +461,12 @@ function renderLayerList() {
   box.innerHTML = layoutWidgets.map(w => {
     const def = WIDGET_DEFS.find(d => d.type === w.type) || { icon:'?', label:w.type };
     const isSelected = w.id === selectedId;
-    return `<button class="layer-row${isSelected ? ' active' : ''}" data-layer="${w.id}">
+    return `<div class="swipe-wrap" data-layer-wrap="${w.id}"><div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Remove</span></div><button class="layer-row swipe-card${isSelected ? ' active' : ''}" data-layer="${w.id}">
       <span class="layer-ic">${def.icon}</span>
       <span class="layer-name">${def.label}</span>
       <span class="layer-expand" data-layer-expand="${w.id}" title="Make 10% bigger">⤢</span>
       <span class="layer-del" data-layer-del="${w.id}" title="Remove">✕</span>
-    </button>`;
+    </button></div>`;
   }).join('');
   box.querySelectorAll('.layer-row').forEach(row => {
     row.addEventListener('click', (e) => {
@@ -475,16 +474,14 @@ function renderLayerList() {
       selectWidget(row.dataset.layer);
     });
   });
-  box.querySelectorAll('[data-layer-del]').forEach(x => {
-    x.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = x.dataset.layerDel;
-      snapshotLayout();
-      removeLayoutWidget(id);
-      if (selectedId === id) { selectedId = null; drawWidgetSettingsPanel(); }
-      rebuildCanvas(); renderLayerList();
-    });
-  });
+  const remove = (id) => {
+    snapshotLayout();                                             // Undo in the bar above brings it back
+    removeLayoutWidget(id);
+    if (selectedId === id) { selectedId = null; drawWidgetSettingsPanel(); }
+    rebuildCanvas(); renderLayerList();
+  };
+  box.querySelectorAll('[data-layer-wrap]').forEach((wrap) => wireRowSwipe(wrap, { left: () => remove(wrap.dataset.layerWrap) }));   // a finger swipes left; a mouse has the x
+  box.querySelectorAll('[data-layer-del]').forEach(x => x.addEventListener('click', (e) => { e.stopPropagation(); remove(x.dataset.layerDel); }));
   // Always present in the DOM for every row (shown/hidden via CSS keyed off
   // the row's .active class, see .layer-row .layer-expand below) rather than
   // conditionally rendered here based on selection — selectWidget() below
@@ -527,10 +524,13 @@ async function persistLayoutNow() {
   if (typeof appRotNormalize === 'function') appRotNormalize();
   const displayParam = currentDisplaySlug ? '?display=' + encodeURIComponent(currentDisplaySlug) : '';
   const attemptedWidgets = layoutWidgets;
+  saveState('saving');
   const r = await apiFetch(`/api/layouts/${layoutOrientation}${displayParam}`, {
     method: 'PUT', body: JSON.stringify({ widgets: attemptedWidgets })
   });
+  if (r && !r.error) saveState(saveFailed(r) ? 'failed' : 'saved', () => persistLayoutNow());
   if (r && r.error) {
+    $('save-pill').classList.remove('show');
     // Rejected (e.g. the widget limit) — revert to what the server actually has
     // rather than leaving the UI showing a widget that didn't really save, which
     // would otherwise just silently vanish next reload with no explanation.
@@ -596,12 +596,12 @@ function makeEditorWidget(w) {
     if (w.id === selectedId) el.style.zIndex = 999;
   }
   const labelText = (w.type === 'text' && (w.textContent || '').trim())
-    ? `🅰️ ${(w.textContent).trim().slice(0, 24)}${w.textContent.trim().length > 24 ? '…' : ''}`
-    : `${def.icon} ${def.label}`;
+    ? `${(w.textContent).trim().slice(0, 24)}${w.textContent.trim().length > 24 ? '…' : ''}`
+    : def.label;
   el.innerHTML = `
-    <div class="w-label">${labelText.replace(/</g,'&lt;')}</div>
-    ${w.locked ? `<div class="w-lock-badge" title="Position locked — unlock in settings to move or resize">🔒</div>` : ''}
-    ${fsBg ? `<div class="w-lock-badge" title="Full-screen background — turn off in settings to move or resize">🖼️</div>` : ''}
+    <div class="w-label">${def.icon} ${labelText.replace(/</g,'&lt;')}</div>
+    ${w.locked ? `<div class="w-lock-badge" title="Position locked — unlock in settings to move or resize">${phqIco('lock')}</div>` : ''}
+    ${fsBg ? `<div class="w-lock-badge" title="Full-screen background — turn off in settings to move or resize">${phqIco('photo')}</div>` : ''}
     <button class="w-del" data-id="${w.id}">✕</button>
     ${noDragResize ? '' : (w.card && cardEligible(w) ? `<div class="resize-handle rh-se" data-id="${w.id}" data-corner="se" title="Drag to make it bigger or smaller"></div>` : `
     <div class="resize-handle rh-nw" data-id="${w.id}" data-corner="nw"></div>
@@ -731,8 +731,9 @@ function pickWidgetAt(clientX, clientY, fallbackId) {
 
 let cachedTodoistProjects = null; // cache so we don't refetch every time the panel redraws
 
+let _wsDraw = 0;
 async function drawWidgetSettingsPanel() {
-  const _st = {};
+  const _st = {}, mine = ++_wsDraw;
   const panel = $('widget-settings-panel');
   if (!panel) return;
   // Any control change inside the settings panel triggers a debounced auto-save, so
@@ -744,280 +745,53 @@ async function drawWidgetSettingsPanel() {
     panel._autoSaveBound = true;
   }
   const w = layoutWidgets.find(x => x.id === selectedId);
-  if (_calSettingsOpenSectionForWidgetId !== selectedId) {
-    _calSettingsOpenSection = null;
-    _calSettingsOpenSectionForWidgetId = selectedId;
-  }
 
-  if (!w) { panel.innerHTML = ''; return; }
+  if (!w) { panel.innerHTML = ''; livePinUpdate(); return; }
 
   const def = WIDGET_DEFS.find(d => d.type === w.type) || { icon:'?', label: w.type };
   const isCalendarWidget = w.type === 'minical' || w.type === 'upcoming' || w.type === 'today' || w.type === 'agenda' || w.type === 'daycard';
-  _st.wxSettings = null; // populated below when rendering a Weather widget; reused later when wiring its listeners
 
   _st.typeSpecificHtml = '';
-  if (w.type === 'clock') {
+  if (WS_SMALL[w.type]) {
+    _st.typeSpecificHtml = await WS_SMALL[w.type][0](w);
+  } else if (w.type === 'clock') {
     drawWidgetSettingsPanel_Build_clock({ w, _st });
   } else if (w.type === 'date') {
-    const fontPx = w.dateFontPx || 24;
-    const dateSettings = await apiFetch('/api/settings');
-    const globalDateLabel = DATE_FORMAT_LABELS[(dateSettings && dateSettings.date_format) || 'us_long'];
-    _st.typeSpecificHtml = `
-      <div class="settings-row" id="date-font-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="date-font-range" min="10" max="200" step="1" value="${fontPx}">
-          <span class="range-val" id="date-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      ${dateFormatOverrideRowHtml('date-format-select', w.dateFormat, globalDateLabel)}
-      <p style="font-size:11px;color:var(--muted);margin-top:-8px">Sets the format for just this widget. To change the format everywhere (Agenda, Mini Calendar, Tasks due dates, etc.), use Settings → Display → Date Format instead.</p>
-    `;
+    _st.typeSpecificHtml = wsGroup('', wsSlider('date-font-range', 'Text Size', w.dateFontPx || 24, { min: 10, max: 200 })
+      + dateFormatOverrideRowHtml('date-format-select', w.dateFormat)
+      + wsNote('Only for this widget. For every date on the screen: Settings, Display, Date Format.'));
   } else if (w.type === 'datetime') {
-    await drawWidgetSettingsPanel_Build_datetime({ w, _st });
-  } else if (w.type === 'reminders') {
-    const remFontPx = w.remFontPx || 22;
-    const remStyle = w.remStyle || 'banner';
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Style</label>
-        <select class="form-input" id="rem-style-select">
-          <option value="banner" ${remStyle==='banner'?'selected':''}>Banner (soonest reminder)</option>
-          <option value="list" ${remStyle==='list'?'selected':''}>List (all reminders)</option>
-          <option value="hero" ${remStyle==='hero'?'selected':''}>Hero + chips</option>
-          <option value="week" ${remStyle==='week'?'selected':''}>Weekly strip</option>
-        </select>
-      </div>
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="rem-font-range" min="12" max="60" step="1" value="${remFontPx}">
-          <span class="range-val" id="rem-font-val">${remFontPx}px</span>
-        </div>
-      </div>
-      <button class="btn" id="rem-manage-btn" type="button" style="width:100%;background:rgba(74,144,217,0.15);border:1px solid var(--border);color:var(--text);margin-top:4px">🗑️ Manage Reminders</button>
-      <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0">Reminders are shared across every Reminders widget and the calendar — add or edit one here, it updates everywhere.</p>
-    `;
-  } else if (w.type === 'messageboard') {
-    drawWidgetSettingsPanel_Build_messageboard({ w, _st });
-  } else if (w.type === 'mealplan') {
-    await drawWidgetSettingsPanel_Build_mealplan({ w, _st });
-  } else if (w.type === 'kiddrawing') {
-    await drawWidgetSettingsPanel_Build_kiddrawing({ w, _st });
-  } else if (w.type === 'whiteboard') {
-    await drawWidgetSettingsPanel_Build_whiteboard({ w, _st });
-  } else if (w.type === 'recipe') {
-    await drawWidgetSettingsPanel_Build_recipe({ w, _st });
+    drawWidgetSettingsPanel_Build_datetime({ w, _st });
   } else if (w.type === 'flightmap') {
     await drawWidgetSettingsPanel_Build_flightmap({ w, _st });
   } else if (w.type === 'camera') {
     await drawWidgetSettingsPanel_Build_camera({ w, _st });
   } else if (w.type === 'weather' || w.type === 'weatherCurrent' || w.type === 'weatherForecast' || w.type === 'weatherHourly' || w.type === 'weatherComboForecast') {
-    await drawWidgetSettingsPanel_Build_weather({ w, _st });
+    drawWidgetSettingsPanel_Build_weather({ w, _st });
   } else if (w.type === 'minical') {
-    await drawWidgetSettingsPanel_Build_minical({ w, _st });
+    drawWidgetSettingsPanel_Build_minical({ w, _st });
   } else if (w.type === 'upcoming') {
-    await drawWidgetSettingsPanel_Build_upcoming({ w, _st });
+    drawWidgetSettingsPanel_Build_upcoming({ w, _st });
   } else if (w.type === 'today') {
-    await drawWidgetSettingsPanel_Build_today({ w, _st });
+    drawWidgetSettingsPanel_Build_today({ w, _st });
   } else if (w.type === 'agenda') {
-    await drawWidgetSettingsPanel_Build_agenda({ w, _st });
-  } else if (w.type === 'tasks') {
-    const tkScalePct = Math.round(((w.taskFontScale || 1)) * 100);
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Project</label>
-        <select class="form-input" id="tasks-project-select">
-          <option value="">Loading projects…</option>
-        </select>
-      </div>
-      <div class="settings-row">
-        <label>Text Size ${infoBtn("Resizes both the list name and the task rows together.")}</label>
-        <div class="range-row">
-          <input type="range" id="task-font-scale" min="50" max="250" step="5" value="${tkScalePct}">
-          <span class="range-val" id="task-font-scale-val">${tkScalePct}%</span>
-        </div>
-      </div>
-    `;
-  } else if (w.type === 'tasksCombined') {
-    drawWidgetSettingsPanel_Build_tasksCombined({ w, _st });
-  } else if (w.type === 'news') {
-    const fontPx = w.newsFontPx || 13;
-    const maxItems = w.newsMaxItems || 8;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="news-font-range" min="8" max="48" step="1" value="${fontPx}">
-          <span class="range-val" id="news-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <div class="settings-row">
-        <label>Headlines to Show</label>
-        <div class="range-row">
-          <input type="range" id="news-max-range" min="3" max="15" step="1" value="${maxItems}">
-          <span class="range-val" id="news-max-val">${maxItems}</span>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:-4px">Top general headlines, refreshed about every 15 minutes.</p>
-    `;
-  } else if (w.type === 'stocks') {
-    drawWidgetSettingsPanel_Build_stocks({ w, _st });
-  } else if (w.type === 'photo') {
-    drawWidgetSettingsPanel_Build_photo({ w, _st });
-  } else if (w.type === 'todo') {
-    await drawWidgetSettingsPanel_Build_todo({ w, _st });
-  } else if (w.type === 'shoppinglist') {
-    await drawWidgetSettingsPanel_Build_shoppinglist({ w, _st });
-  } else if (w.type === 'chorechart') {
-    await drawWidgetSettingsPanel_Build_chorechart({ w, _st });
-  } else if (w.type === 'chorelb') {
-    await drawWidgetSettingsPanel_Build_chorelb({ w, _st });
+    drawWidgetSettingsPanel_Build_agenda({ w, _st });
   } else if (w.type === 'countdown') {
     drawWidgetSettingsPanel_Build_countdown({ w, _st });
   } else if (w.type === 'radar') {
     drawWidgetSettingsPanel_Build_radar({ w, _st });
-  } else if (w.type === 'moonphase') {
-    const fontPx = w.mpFontPx || 20;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="mp-font-range" min="8" max="80" step="1" value="${fontPx}">
-          <span class="range-val" id="mp-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show illumination %</label>
-        <input type="checkbox" id="mp-show-illum" ${w.mpShowIllum!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show lunar cycle day ${infoBtn("Computed locally from a standard moon-cycle formula — no internet needed, works even if the Pi is offline.")}</label>
-        <input type="checkbox" id="mp-show-age" ${w.mpShowAge?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-    `;
-  } else if (w.type === 'airquality') {
-    const fontPx = w.aqFontPx || 18;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="aq-font-range" min="8" max="72" step="1" value="${fontPx}">
-          <span class="range-val" id="aq-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show UV Index</label>
-        <input type="checkbox" id="aq-show-uv" ${w.aqShowUV!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show Pollen</label>
-        <input type="checkbox" id="aq-show-pollen" ${w.aqShowPollen!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px;cursor:pointer" onclick="showInfoPopup('aq-help')">About this data ⓘ</p>
-    `;
-  } else if (w.type === 'travel') {
-    drawWidgetSettingsPanel_Build_travel({ w, _st });
-  } else if (w.type === 'webpage') {
-    drawWidgetSettingsPanel_Build_webpage({ w, _st });
-  } else if (w.type === 'qrcode') {
-    drawWidgetSettingsPanel_Build_qrcode({ w, _st });
   } else if (w.type === 'timer') {
     drawWidgetSettingsPanel_Build_timer({ w, _st });
   } else if (w.type === 'layoutswitcher') {
     drawWidgetSettingsPanel_Build_layoutswitcher({ w, _st });
-  } else if (w.type === 'onthisday') {
-    const fontPx = w.otdFontPx || 15;
-    const maxItems = w.otdMaxItems || 4;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Max Items</label>
-        <div class="range-row">
-          <input type="range" id="otd-max-range" min="1" max="6" step="1" value="${maxItems}">
-          <span class="range-val" id="otd-max-val">${maxItems}</span>
-        </div>
-      </div>
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="otd-font-range" min="8" max="64" step="1" value="${fontPx}">
-          <span class="range-val" id="otd-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px">Historical events from Wikipedia's "On This Day" — a fresh random pick each day so it doesn't repeat the exact same facts every year.</p>
-    `;
-  } else if (w.type === 'dailyquote') {
-    const fontPx = w.dqFontPx || 20;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="dq-font-range" min="10" max="80" step="1" value="${fontPx}">
-          <span class="range-val" id="dq-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px">A new inspirational quote each day, with attribution.</p>
-    `;
-  } else if (w.type === 'version') {
-    const fontPx = w.verFontPx || 20;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Heading</label>
-        <input class="form-input" id="ver-title" type="text" maxlength="40" placeholder="Piazza HQ" value="${(w.verTitle || '').replace(/"/g, '&quot;')}">
-      </div>
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="ver-font-range" min="10" max="64" step="1" value="${fontPx}">
-          <span class="range-val" id="ver-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show every screen's version</label>
-        <input type="checkbox" id="ver-screens" ${w.verShowScreens ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px">Shows the version this device runs and whether an update is waiting. On a Docker install it says when to update the image. On a mirror screen it also shows how the main host is doing.</p>
-    `;
   } else if (w.type === 'sports') {
     _st.typeSpecificHtml = '<p style="font-size:13px;color:var(--muted);margin:0">This widget was replaced by Game Hub. Delete it, then add a Game Hub widget from the list.</p>';
   } else if (w.type === 'gamehub') {
     drawWidgetSettingsPanel_Build_gamehub({ w, _st });
-  } else if (w.type === 'metar') {
-    const fontPx = w.wxFontPx || 16;
-    _st.typeSpecificHtml = `
-      <div class="settings-row">
-        <label>Airport (ICAO code) ${infoBtn("The 4-letter ICAO code, not the 3-letter airport code (e.g. KJFK, not JFK). <a href=\"https://www.airnav.com/airports/\" target=\"_blank\" style=\"color:var(--accent)\">Look one up</a> if you're not sure.")}</label>
-        <input class="form-input" id="wx-icao" value="${escapeHtml(w.wxIcao||'')}" placeholder="e.g. KJFK" style="text-transform:uppercase" maxlength="4">
-      </div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="margin-bottom:0">Show forecast (TAF)</label>
-        <input type="checkbox" id="wx-show-taf" ${w.wxShowTaf!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
-      </div>
-      <div class="settings-row">
-        <label>Font Size (px)</label>
-        <div class="range-row">
-          <input type="range" id="wx-font-range" min="8" max="64" step="1" value="${fontPx}">
-          <span class="range-val" id="wx-font-val">${fontPx}px</span>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px;cursor:pointer" onclick="showInfoPopup('metar-help')">About this data ⓘ</p>
-    `;
-  } else if (w.type === 'text') {
-    drawWidgetSettingsPanel_Build_text({ w, _st });
-  } else if (w.type === 'decoration') {
-    drawWidgetSettingsPanel_Build_decoration({ w, _st });
   } else if (w.type === 'entitystatus') {
     drawWidgetSettingsPanel_Build_entitystatus({ w, _st });
   } else if (w.type === 'smarthomeDashboard') {
     drawWidgetSettingsPanel_Build_smarthomeDashboard({ w, _st });
-  } else if (w.type === 'actions') {
-    const fontPx = w.actFontPx || 16;
-    _st.typeSpecificHtml = `
-      <div class="settings-row"><label>Tablet</label><select class="form-input" id="act-tablet"><option value="">Loading…</option></select></div>
-      <p style="font-size:11px;color:var(--muted);margin-top:6px">Shows that tablet's Actions tiles as buttons. Edit the tiles under Layout, Tablet. Tiles that ask for the PIN or have a lock in them stay on the tablet.</p>
-      <div class="settings-row"><label>Heading</label><input class="form-input" id="act-title" type="text" maxlength="40" placeholder="(none)" value="${(w.actTitle || '').replace(/"/g, '&quot;')}"></div>
-      <div class="settings-row"><label>Font Size (px)</label><div class="range-row"><input type="range" id="act-font" min="10" max="48" step="1" value="${fontPx}"><span class="range-val" id="act-font-val">${fontPx}px</span></div></div>
-    `;
   } else if (w.type === 'groupcontrol') {
     drawWidgetSettingsPanel_Build_groupcontrol({ w, _st });
   } else if (w.type === 'daycard') {
@@ -1062,7 +836,7 @@ async function drawWidgetSettingsPanel() {
         </div>
       </div>
     </div>
-    ${cardSettingsHtml(w)}
+    ${cardSettingsHtml(w, 'look')}
     ${layoutIsCards() && cardEligible(w) && w.card ? '' : `<div class="settings-row">
       <label>Tile Background ${infoBtn("Adds a translucent tile behind this widget so text stays readable over busy photos. 0% = no tile (fully see-through).")}</label>
       <div class="range-row">
@@ -1100,6 +874,7 @@ async function drawWidgetSettingsPanel() {
     </div>
   `;
 
+  if (mine !== _wsDraw) return;                            // another widget was picked while this one's settings were loading
   drawWidgetSettingsPanel_Wire_panelInnerHTML({ panel, w, def, colorHtml, fontHtml, _st });
   if (typeof wireRotationSection === 'function') wireRotationSection(w);
   if (typeof wireConditionSection === 'function') wireConditionSection(w);
@@ -1229,86 +1004,6 @@ async function drawWidgetSettingsPanel() {
     if ($('date-format-select')) $('date-format-select').addEventListener('change', (e) => { w.dateFormat = e.target.value; });
   } else if (w.type === 'datetime') {
     drawWidgetSettingsPanel_Wire_datetime({ w });
-  } else if (w.type === 'reminders') {
-    $('rem-style-select').addEventListener('change', (e) => { w.remStyle = e.target.value; });
-    $('rem-font-range').addEventListener('input', (e) => {
-      w.remFontPx = parseInt(e.target.value);
-      $('rem-font-val').textContent = w.remFontPx + 'px';
-    });
-    // Safe to re-wire every time this settings panel opens — this button is
-    // part of typeSpecificHtml's own output, freshly created each time. The
-    // Manage Reminders modal ITSELF is wired exactly once elsewhere in this
-    // file (see wireManageRemindersModal()), same reasoning as Copy Widgets'
-    // own modal earlier this session: a persistent overlay's internal
-    // wiring must never live inside a function that reruns on every
-    // settings-panel open, or every rerun stacks another duplicate listener
-    // onto the same never-recreated DOM nodes.
-    if ($('rem-manage-btn')) $('rem-manage-btn').addEventListener('click', openManageRemindersModal);
-  } else if (w.type === 'messageboard') {
-    $('mb-font-range').addEventListener('input', (e) => {
-      w.mbFontPx = parseInt(e.target.value);
-      $('mb-font-val').textContent = w.mbFontPx + 'px';
-    });
-    $('mb-max-range').addEventListener('input', (e) => {
-      w.mbMaxNotes = parseInt(e.target.value);
-      $('mb-max-val').textContent = String(w.mbMaxNotes);
-    });
-    $('mb-show-author').addEventListener('change', (e) => { w.mbShowAuthor = e.target.checked; });
-    $('mb-show-time').addEventListener('change', (e) => { w.mbShowTime = e.target.checked; });
-  } else if (w.type === 'mealplan') {
-    $('mp-days-range').addEventListener('input', (e) => {
-      w.mpDays = parseInt(e.target.value);
-      $('mp-days-val').textContent = String(w.mpDays);
-    });
-    $('mp-font-range').addEventListener('input', (e) => {
-      w.mpFontPx = parseInt(e.target.value);
-      $('mp-font-val').textContent = w.mpFontPx + 'px';
-    });
-    if ($('mp-hide-empty')) $('mp-hide-empty').addEventListener('change', (e) => { w.mpHideEmpty = e.target.checked; });
-    document.querySelectorAll('.mp-slot-cb').forEach(cb => cb.addEventListener('change', async () => {
-      let picked = [...document.querySelectorAll('.mp-slot-cb:checked')].map(x => x.value);
-      if (!picked.length) { cb.checked = true; picked = [cb.value]; }
-      picked = MP_SLOTS.filter(s => picked.includes(s));
-      let s = {};
-      try { s = await apiFetch('/api/settings'); } catch {}
-      const household = mpParseSlots(s && s.mealplan_slots);
-      if (picked.length === household.length && picked.every(x => household.includes(x))) delete w.mpSlots;
-      else w.mpSlots = picked;
-      rebuildCanvas();
-    }));
-  } else if (w.type === 'kiddrawing') {
-    $('kd-caption').addEventListener('change', (e) => { w.kdCaption = e.target.checked; });
-    $('kd-secs').addEventListener('change', (e) => { w.kdSeconds = Math.max(3, Math.min(600, parseInt(e.target.value, 10) || 15)); });
-    $('kd-fit').addEventListener('change', (e) => { w.kdFit = e.target.value; });
-  } else if (w.type === 'whiteboard') {
-    $('wb-board').addEventListener('change', (e) => { w.wbBoard = e.target.value.trim(); });
-    $('wb-toolbar').addEventListener('change', (e) => { w.wbToolbar = e.target.value; });
-    $('wb-border').addEventListener('change', (e) => { if (e.target.value === 'on' || e.target.value === 'off') w.wbBorder = e.target.value; else delete w.wbBorder; });
-    $('wb-bg').addEventListener('change', async (e) => {                                   // the background is kept with the board, so it is saved there at once
-      if (e.target.value === 'custom') return;
-      const r = await apiFetch('/api/boards/' + encodeURIComponent(wbBoardIdApp(w)), { method: 'PUT', body: JSON.stringify({ background: e.target.value }) });
-      if (r && r.error) showToast(r.error);
-    });
-    $('wb-auto').addEventListener('change', (e) => {
-      w.wbAutoClear = e.target.value;
-      $('wb-time-row').style.display = w.wbAutoClear === 'daily' ? '' : 'none';
-      $('wb-hours-row').style.display = w.wbAutoClear === 'hours' ? '' : 'none';
-    });
-    $('wb-time').addEventListener('change', (e) => { w.wbAutoTime = e.target.value || '03:00'; });
-    $('wb-hours').addEventListener('change', (e) => { w.wbAutoHours = Math.max(1, Math.min(720, parseInt(e.target.value, 10) || 12)); });
-    $('wb-ro').addEventListener('change', (e) => { w.wbReadOnly = e.target.checked; });
-    $('wb-cursor').addEventListener('change', (e) => { if (e.target.checked) w.wbCursor = true; else delete w.wbCursor; });
-  } else if (w.type === 'recipe') {
-    $('rcw-mode').addEventListener('change', (e) => {
-      w.rcMode = e.target.value === 'chosen' ? 'chosen' : 'tonight';
-      $('rcw-slot-row').style.display = w.rcMode === 'tonight' ? '' : 'none';
-      $('rcw-recipe-row').style.display = w.rcMode === 'chosen' ? '' : 'none';
-    });
-    $('rcw-slot').addEventListener('change', (e) => { w.rcSlot = e.target.value; });
-    $('rcw-recipe').addEventListener('change', (e) => { w.rcId = Number(e.target.value) || 0; });
-    $('rcw-show').addEventListener('change', (e) => { w.rcShow = e.target.value; });
-    $('rcw-photo').addEventListener('change', (e) => { w.rcShowPhoto = e.target.checked; });
-    $('rcw-font-range').addEventListener('input', (e) => { w.rcFontPx = parseInt(e.target.value); $('rcw-font-val').textContent = w.rcFontPx + 'px'; });
   } else if (w.type === 'flightmap') {
     drawWidgetSettingsPanel_Wire_flightmap({ w });
   } else if (w.type === 'camera') {
@@ -1317,158 +1012,21 @@ async function drawWidgetSettingsPanel() {
     drawWidgetSettingsPanel_Wire_weather({ w });
   }
 
+  if (WS_SMALL[w.type]) WS_SMALL[w.type][1](w);
   if (w.type === 'minical') {
     drawWidgetSettingsPanel_Wire_minical({ w });
   }
 
   if (w.type === 'upcoming') {
-    $('up-layout-select').addEventListener('change', (e) => {
-      w.upLayout = e.target.value;
-    });
-    $('up-font-range').addEventListener('input', (e) => {
-      w.upFontPx = parseInt(e.target.value);
-      $('up-font-val').textContent = w.upFontPx + 'px';
-    });
-    $('up-show-time').addEventListener('change', (e) => { w.upShowTime = e.target.checked; });
-    $('up-show-end').addEventListener('change', (e) => { w.upShowEnd = e.target.checked; });
-    $('up-show-source').addEventListener('change', (e) => { w.upShowSource = e.target.checked; });
-    $('up-show-notes').addEventListener('change', (e) => { w.upShowNotes = e.target.checked; });
-    $('up-date-format-select').addEventListener('change', (e) => { w.upDateFormat = e.target.value; });
-    if ($('up-ampm-case-select')) $('up-ampm-case-select').addEventListener('change', (e) => { w.upAmpmCase = e.target.value; });
+    wsEventListWire({ w }, 'up');
   }
 
   if (w.type === 'today') {
-    $('td-layout-select').addEventListener('change', (e) => {
-      w.tdLayout = e.target.value;
-    });
-    $('td-font-range').addEventListener('input', (e) => {
-      w.tdFontPx = parseInt(e.target.value);
-      $('td-font-val').textContent = w.tdFontPx + 'px';
-    });
-    $('td-show-time').addEventListener('change', (e) => { w.tdShowTime = e.target.checked; });
-    $('td-show-end').addEventListener('change', (e) => { w.tdShowEnd = e.target.checked; });
-    $('td-show-source').addEventListener('change', (e) => { w.tdShowSource = e.target.checked; });
-    $('td-show-notes').addEventListener('change', (e) => { w.tdShowNotes = e.target.checked; });
-    $('td-show-ongoing').addEventListener('change', (e) => { w.tdShowOngoing = e.target.checked; });
-    $('td-date-format-select').addEventListener('change', (e) => { w.tdDateFormat = e.target.value; });
-    if ($('td-ampm-case-select')) $('td-ampm-case-select').addEventListener('change', (e) => { w.tdAmpmCase = e.target.value; });
+    wsEventListWire({ w }, 'td');
   }
 
   if (w.type === 'agenda') {
-    $('ag-layout-select').addEventListener('change', (e) => {
-      w.agLayout = e.target.value;
-    });
-    $('ag-days-range').addEventListener('input', (e) => {
-      w.agDays = parseInt(e.target.value);
-      $('ag-days-val').textContent = w.agDays;
-    });
-    $('ag-font-range').addEventListener('input', (e) => {
-      w.agFontPx = parseInt(e.target.value);
-      $('ag-font-val').textContent = w.agFontPx + 'px';
-    });
-    $('ag-show-time').addEventListener('change', (e) => { w.agShowTime = e.target.checked; });
-    $('ag-show-end').addEventListener('change', (e) => { w.agShowEnd = e.target.checked; });
-    $('ag-show-source').addEventListener('change', (e) => { w.agShowSource = e.target.checked; });
-    $('ag-show-notes').addEventListener('change', (e) => { w.agShowNotes = e.target.checked; });
-    $('ag-show-ongoing').addEventListener('change', (e) => { w.agShowOngoing = e.target.checked; });
-    if ($('ag-show-reminders')) $('ag-show-reminders').addEventListener('change', (e) => { w.agShowReminders = e.target.checked; });
-    $('ag-date-format-select').addEventListener('change', (e) => { w.agDateFormat = e.target.value; });
-    if ($('ag-ampm-case-select')) $('ag-ampm-case-select').addEventListener('change', (e) => { w.agAmpmCase = e.target.value; });
-  }
-
-  if (w.type === 'tasks') {
-    populateTasksProjectDropdown(w);
-    if ($('task-font-scale')) {
-      $('task-font-scale').addEventListener('input', (e) => {
-        w.taskFontScale = parseInt(e.target.value) / 100;
-        $('task-font-scale-val').textContent = e.target.value + '%';
-      });
-    }
-  }
-
-  if (w.type === 'tasksCombined') {
-    populateTasksCombinedProjectList(w);
-    $('tc-align-select').addEventListener('change', (e) => {
-      w.tcAlign = e.target.value;
-    });
-    $('tc-font-range').addEventListener('input', (e) => {
-      w.tcFontPx = parseInt(e.target.value);
-      $('tc-font-val').textContent = w.tcFontPx + 'px';
-    });
-    $('tc-show-due').addEventListener('change', (e) => { w.tcShowDue = e.target.checked; });
-  }
-
-  if (w.type === 'todo') {
-    if ($('td-list-select')) $('td-list-select').addEventListener('change', async (e) => {
-      const sel = e.target, v = sel.value;
-      if (v.indexOf('new:') === 0) {   // a list from Todoist / Google Tasks that is not linked yet: link it, then use it
-        const cut = v.indexOf('|'), source = v.slice(4, cut), rid = v.slice(cut + 1);
-        const o = (window._tdRemote || []).find(x => x.source === source && x.id === rid);
-        sel.disabled = true;
-        const res = await apiFetch('/api/todo-lists', { method: 'POST', body: JSON.stringify({ name: o ? o.name : 'List', source, remote_id: rid }) }).catch((err) => ({ error: err && err.message }));
-        sel.disabled = false;
-        if (!res || res.error) { sel.value = ''; showToast('❌ ' + ((res && res.error) || 'Could not link that list.')); return; }
-        const opt = document.createElement('option'); opt.value = String(res.id); opt.textContent = res.name;
-        sel.insertBefore(opt, sel.options[1] || null);
-        const gone = [...sel.options].find(x => x.value === v); if (gone) gone.remove();
-        sel.value = String(res.id); w.listId = res.id;
-        showToast(`Linked "${res.name}" ✓`);
-        return;
-      }
-      w.listId = v ? parseInt(v) : null;
-    });
-    if ($('td-title')) $('td-title').addEventListener('input', (e) => { w.todoTitle = e.target.value; });
-    if ($('td-font-range')) $('td-font-range').addEventListener('input', (e) => {
-      w.todoFontPx = parseInt(e.target.value);
-      $('td-font-val').textContent = w.todoFontPx + 'px';
-    });
-    if ($('td-showdone')) $('td-showdone').addEventListener('change', (e) => { w.todoShowDone = e.target.checked; });
-  }
-
-  if (w.type === 'shoppinglist') {
-    if ($('sl-list-select')) $('sl-list-select').addEventListener('change', (e) => { w.shoppingListId = parseInt(e.target.value); });
-    if ($('sl-title')) $('sl-title').addEventListener('input', (e) => { w.shoppingTitle = e.target.value; });
-    if ($('sl-font-range')) $('sl-font-range').addEventListener('input', (e) => {
-      w.shoppingFontPx = parseInt(e.target.value);
-      $('sl-font-val').textContent = w.shoppingFontPx + 'px';
-    });
-    if ($('sl-showdone')) $('sl-showdone').addEventListener('change', (e) => { w.shoppingShowDone = e.target.checked; });
-    if ($('sl-autofit')) $('sl-autofit').addEventListener('change', (e) => { w.shoppingAutoFit = e.target.checked; });
-  }
-
-  if (w.type === 'chorechart') {
-    if ($('cc-title')) $('cc-title').addEventListener('input', (e) => { w.choreTitle = e.target.value; });
-    if ($('cc-font-range')) $('cc-font-range').addEventListener('input', (e) => {
-      w.choreFontPx = parseInt(e.target.value);
-      $('cc-font-val').textContent = w.choreFontPx + 'px';
-    });
-    if ($('cc-showdone')) $('cc-showdone').addEventListener('change', (e) => { w.choreShowDone = e.target.checked; });
-    if ($('cc-showstickers')) $('cc-showstickers').addEventListener('change', (e) => { w.choreShowStickers = e.target.checked; });
-    if ($('cc-showbonus')) $('cc-showbonus').addEventListener('change', (e) => { w.choreShowBonus = e.target.checked; });
-    const picks = document.querySelectorAll('.cc-kid-pick');
-    const syncKidSel = () => {
-      const all = [...picks];
-      const checked = all.filter(c => c.checked).map(c => c.value);
-      // If everyone is checked, store null (= all, future-proof for new kids).
-      w.choreKidIds = (checked.length === all.length) ? null : checked;
-    };
-    picks.forEach(c => c.addEventListener('change', syncKidSel));
-  }
-
-  if (w.type === 'chorelb') {
-    if ($('lb-title')) $('lb-title').addEventListener('input', (e) => { w.lbTitle = e.target.value; });
-    if ($('lb-rankby')) $('lb-rankby').addEventListener('change', (e) => { w.lbRankBy = e.target.value; });
-    if ($('lb-font-range')) $('lb-font-range').addEventListener('input', (e) => {
-      w.lbFontPx = parseInt(e.target.value);
-      $('lb-font-val').textContent = w.lbFontPx + 'px';
-    });
-    const lbPicks = document.querySelectorAll('.lb-kid-pick');
-    const syncLbKidSel = () => {
-      const all = [...lbPicks];
-      const checked = all.filter(c => c.checked).map(c => c.value);
-      w.lbKidIds = (checked.length === all.length) ? null : checked;
-    };
-    lbPicks.forEach(c => c.addEventListener('change', syncLbKidSel));
+    wsEventListWire({ w }, 'ag');
   }
 
   if (w.type === 'countdown') {
@@ -1491,69 +1049,8 @@ async function drawWidgetSettingsPanel() {
     drawWidgetSettingsPanel_Wire_radar({ w });
   }
 
-  if (w.type === 'moonphase') {
-    if ($('mp-font-range')) $('mp-font-range').addEventListener('input', (e) => {
-      w.mpFontPx = parseInt(e.target.value);
-      $('mp-font-val').textContent = w.mpFontPx + 'px';
-    });
-    if ($('mp-show-illum')) $('mp-show-illum').addEventListener('change', (e) => { w.mpShowIllum = e.target.checked; });
-    if ($('mp-show-age')) $('mp-show-age').addEventListener('change', (e) => { w.mpShowAge = e.target.checked; });
-  }
 
-  if (w.type === 'airquality') {
-    if ($('aq-font-range')) $('aq-font-range').addEventListener('input', (e) => {
-      w.aqFontPx = parseInt(e.target.value);
-      $('aq-font-val').textContent = w.aqFontPx + 'px';
-    });
-    if ($('aq-show-uv')) $('aq-show-uv').addEventListener('change', (e) => { w.aqShowUV = e.target.checked; });
-    if ($('aq-show-pollen')) $('aq-show-pollen').addEventListener('change', (e) => { w.aqShowPollen = e.target.checked; });
-  }
 
-  if (w.type === 'travel') {
-    if ($('tv-label')) $('tv-label').addEventListener('input', (e) => { w.travelLabel = e.target.value; });
-    if ($('tv-origin')) $('tv-origin').addEventListener('input', (e) => { w.travelOrigin = e.target.value; });
-    if ($('tv-destination')) $('tv-destination').addEventListener('input', (e) => { w.travelDestination = e.target.value; });
-    if ($('tv-mode')) $('tv-mode').addEventListener('change', (e) => { w.travelMode = e.target.value; });
-    if ($('tv-font-range')) $('tv-font-range').addEventListener('input', (e) => {
-      w.travelFontPx = parseInt(e.target.value);
-      $('tv-font-val').textContent = w.travelFontPx + 'px';
-    });
-  }
-
-  if (w.type === 'webpage') {
-    if ($('wp-url')) $('wp-url').addEventListener('input', (e) => {
-      w.wpUrl = e.target.value.trim();
-      const hint = $('wp-url-hint');
-      if (hint) hint.textContent = (w.wpUrl && !wpUrlOk(w.wpUrl)) ? 'That is not a web address. It has to start with http:// or https://' : 'Starts with http:// or https://';
-    });
-    if ($('wp-title')) $('wp-title').addEventListener('input', (e) => { w.wpTitle = e.target.value; });
-    if ($('wp-keep-login')) $('wp-keep-login').addEventListener('change', (e) => { w.wpKeepLogin = e.target.checked; });
-    if ($('wp-refresh')) $('wp-refresh').addEventListener('change', (e) => { w.wpRefreshMin = parseInt(e.target.value, 10) || 0; });
-    [['wp-zoom', 'wpZoom', '%'], ['wp-scroll-y', 'wpScrollY', 'px']].forEach(([id, key, unit]) => {
-      if ($(id)) $(id).addEventListener('input', (e) => { w[key] = parseInt(e.target.value, 10) || 0; $(id + '-val').textContent = w[key] + unit; });
-    });
-  }
-
-  if (w.type === 'qrcode') {
-    if ($('qr-title')) $('qr-title').addEventListener('input', (e) => { w.qrTitle = e.target.value; });
-    if ($('qr-size-range')) $('qr-size-range').addEventListener('input', (e) => {
-      w.qrSizePx = parseInt(e.target.value);
-      $('qr-size-val').textContent = w.qrSizePx + 'px';
-    });
-    if ($('qr-preset')) $('qr-preset').addEventListener('change', (e) => {
-      w.qrPreset = e.target.value;
-      $('qr-text-row').style.display = w.qrPreset === 'text' ? 'block' : 'none';
-      $('qr-wifi-rows').style.display = w.qrPreset === 'wifi' ? 'block' : 'none';
-    });
-    if ($('qr-content')) $('qr-content').addEventListener('input', (e) => { w.qrContent = e.target.value; });
-    if ($('qr-ssid')) $('qr-ssid').addEventListener('input', (e) => { w.qrSSID = e.target.value; });
-    if ($('qr-password')) $('qr-password').addEventListener('input', (e) => { w.qrPassword = e.target.value; });
-    if ($('qr-encryption')) $('qr-encryption').addEventListener('change', (e) => { w.qrEncryption = e.target.value; });
-    if ($('qr-font-range')) $('qr-font-range').addEventListener('input', (e) => {
-      w.qrFontPx = parseInt(e.target.value);
-      $('qr-font-val').textContent = w.qrFontPx + 'px';
-    });
-  }
 
   if (w.type === 'timer') {
     drawWidgetSettingsPanel_Wire_timer({ w });
@@ -1563,65 +1060,15 @@ async function drawWidgetSettingsPanel() {
     drawWidgetSettingsPanel_Wire_layoutswitcher({ w });
   }
 
-  if (w.type === 'onthisday') {
-    if ($('otd-max-range')) $('otd-max-range').addEventListener('input', (e) => {
-      w.otdMaxItems = parseInt(e.target.value);
-      $('otd-max-val').textContent = w.otdMaxItems;
-    });
-    if ($('otd-font-range')) $('otd-font-range').addEventListener('input', (e) => {
-      w.otdFontPx = parseInt(e.target.value);
-      $('otd-font-val').textContent = w.otdFontPx + 'px';
-    });
-  }
 
-  if (w.type === 'version') {
-    $('ver-title').addEventListener('input', (e) => { const v = e.target.value.trim(); if (v) w.verTitle = v; else delete w.verTitle; });
-    $('ver-font-range').addEventListener('input', (e) => { w.verFontPx = parseInt(e.target.value, 10); $('ver-font-val').textContent = w.verFontPx + 'px'; });
-    $('ver-screens').addEventListener('change', (e) => { if (e.target.checked) w.verShowScreens = true; else delete w.verShowScreens; });
-  }
 
-  if (w.type === 'dailyquote') {
-    if ($('dq-font-range')) $('dq-font-range').addEventListener('input', (e) => {
-      w.dqFontPx = parseInt(e.target.value);
-      $('dq-font-val').textContent = w.dqFontPx + 'px';
-    });
-  }
 
   if (w.type === 'gamehub') {
     drawWidgetSettingsPanel_Wire_gamehub({ w });
   }
 
-  if (w.type === 'metar') {
-    if ($('wx-icao')) $('wx-icao').addEventListener('input', (e) => {
-      w.wxIcao = e.target.value.trim().toUpperCase();
-    });
-    if ($('wx-show-taf')) $('wx-show-taf').addEventListener('change', (e) => { w.wxShowTaf = e.target.checked; });
-    if ($('wx-font-range')) $('wx-font-range').addEventListener('input', (e) => {
-      w.wxFontPx = parseInt(e.target.value);
-      $('wx-font-val').textContent = w.wxFontPx + 'px';
-    });
-  }
 
-  if (w.type === 'news') {
-    $('news-font-range').addEventListener('input', (e) => {
-      w.newsFontPx = parseInt(e.target.value);
-      $('news-font-val').textContent = w.newsFontPx + 'px';
-    });
-    $('news-max-range').addEventListener('input', (e) => {
-      w.newsMaxItems = parseInt(e.target.value);
-      $('news-max-val').textContent = w.newsMaxItems;
-    });
-  }
-
-  if (w.type === 'stocks') {
-    drawWidgetSettingsPanel_Wire_stocks({ w });
-  } else if (w.type === 'photo') {
-    drawWidgetSettingsPanel_Wire_photo({ w });
-  } else if (w.type === 'text') {
-    drawWidgetSettingsPanel_Wire_text({ w });
-  } else if (w.type === 'decoration') {
-    drawWidgetSettingsPanel_Wire_decoration({ w });
-  } else if (w.type === 'entitystatus') {
+  if (w.type === 'entitystatus') {
     if ($('ha-entity-picker-btn')) {
       $('ha-entity-picker-btn').addEventListener('click', () => openEntityPicker(w));
     }
@@ -1674,14 +1121,6 @@ async function drawWidgetSettingsPanel() {
     if ($('ha-decimals-input')) $('ha-decimals-input').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); setOrDelete('haDecimals', e.target.value !== '' && n >= 0 && n <= 6 ? n : undefined); });
   } else if (w.type === 'smarthomeDashboard') {
     drawWidgetSettingsPanel_Wire_smarthomeDashboard({ w });
-  } else if (w.type === 'actions') {
-    apiFetch('/api/tablet-actions').catch(() => []).then((list) => {
-      const sel = $('act-tablet'); if (!sel) return;
-      sel.innerHTML = '<option value="">Choose a tablet…</option>' + (Array.isArray(list) ? list : []).map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === w.actTablet ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
-    });
-    $('act-tablet').addEventListener('change', (e) => { if (e.target.value) w.actTablet = e.target.value; else delete w.actTablet; });
-    $('act-title').addEventListener('input', (e) => { const v = e.target.value.trim(); if (v) w.actTitle = v; else delete w.actTitle; });
-    $('act-font').addEventListener('input', (e) => { w.actFontPx = parseInt(e.target.value, 10); $('act-font-val').textContent = w.actFontPx + 'px'; });
   } else if (w.type === 'groupcontrol') {
     drawWidgetSettingsPanel_Wire_groupcontrol({ w });
   } else if (w.type === 'daycard') {
@@ -1702,32 +1141,26 @@ async function drawWidgetSettingsPanel() {
         autoSaveLayout();
       });
     }
-    wireAccordion('flo-accordion-wrap');
-    // Per-Feed Opacity now uses the same shared accordion mechanism as
-    // everything else (Displays/Settings, Mini Calendar's own settings
-    // groups below) instead of a hand-rolled one-off toggle. It's the only
-    // section inside its own container, so wireAccordion()'s "collapse the
-    // others" behavior is a no-op here — there's nothing else to collapse
-    // — but it's the same component either way, not a special case.
-    wireAccordion('fop-accordion-wrap');
   }
 
   $('layer-front-btn').addEventListener('click', () => { bringToFront(w); });
   $('layer-back-btn').addEventListener('click', () => { sendToBack(w); });
   $('layer-up-btn').addEventListener('click', () => { moveLayer(w, 1); });
   $('layer-down-btn').addEventListener('click', () => { moveLayer(w, -1); });
+  livePinUpdate();
 }
 
 
 // ── Recipes (Family Hub sub-tab): the screens are js/shared/recipes-ui.js, the same ones the phone Family Hub page uses ──
 let _recipesUi = null;
 async function renderRecipesFamilyTab() {
-  const content = $('content');
+  const content = familyBody();
   content.innerHTML = '<div id="recipes-root"></div>';
   _recipesUi = RecipesUI.mount($('recipes-root'), {
     api: (path, init) => apiFetch(path, init),
     upload: (path, fd) => apiFetch(path, { method: 'POST', body: fd }),
     toast: (m) => showToast(m),
+    undoToast: showUndoToast,
     afterCook: async (screenId) => {            // the same choice as for presentations: open the full-screen controller as the cooking starts
       if (typeof presWantsController !== 'function' || !presWantsController() || typeof openPresentController !== 'function') return;
       try { const all = await apiFetch('/api/screens'); if (Array.isArray(all)) presScreens = all; } catch { /* use what is loaded */ }
@@ -1739,7 +1172,7 @@ async function renderRecipesFamilyTab() {
 // Pick'em (Game Hub): the screen is js/shared/pickem-ui.js, the same one the phone Family Hub page uses.
 let _pickemUi = null;
 async function renderPickemFamilyTab() {
-  const content = $('content');
+  const content = familyBody();
   content.innerHTML = '<div id="pickem-root"></div>';
   _pickemUi = PickemUI.mount($('pickem-root'), { api: (path, init) => apiFetch(path, init), toast: (m) => showToast(m) });
 }
@@ -1749,8 +1182,8 @@ async function mpCook(recipeId) {
   let all = [];
   try { all = await apiFetch('/api/screens'); } catch {}
   const screens = (Array.isArray(all) ? all : []).filter(s => s.name && s.online && !String(s.device_id).startsWith('preview_'));
-  if (!screens.length) { showToast('No screens are on right now. Connect a display and give it a name in Devices first.'); return; }
-  showSheet(`<div style="padding:18px 18px 22px"><h3 style="margin:0 0 10px">Cook on a screen</h3>${screens.map(s => `<button class="btn mp-cook-pick" data-id="${escapeHtml(s.device_id)}" style="display:block;width:100%;text-align:left;margin:0 0 8px;background:var(--card);border:1px solid var(--border)">🖥️ ${escapeHtml(s.name)}</button>`).join('')}<button class="btn" id="mp-cook-cancel" style="width:100%;margin-top:4px;background:transparent;border:1px solid var(--border)">Cancel</button></div>`);
+  if (!screens.length) { showToast('No screens are on right now. Connect a display and give it a name in Screens first.'); return; }
+  showSheet(`<div style="padding:18px 18px 22px"><h3 style="margin:0 0 10px">Cook on a screen</h3>${screens.map(s => `<button class="btn mp-cook-pick" data-id="${escapeHtml(s.device_id)}" style="display:block;width:100%;text-align:left;margin:0 0 8px;background:var(--card);border:1px solid var(--border)">${phqIco('screen')} ${escapeHtml(s.name)}</button>`).join('')}<button class="btn" id="mp-cook-cancel" style="width:100%;margin-top:4px;background:transparent;border:1px solid var(--border)">Cancel</button></div>`);
   document.getElementById('mp-cook-cancel').addEventListener('click', closeSheet);
   document.querySelectorAll('.mp-cook-pick').forEach(b => b.addEventListener('click', async () => {
     closeSheet();

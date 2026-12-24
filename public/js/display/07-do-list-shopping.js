@@ -48,7 +48,7 @@ async function populateTasksProjectDropdownD(w) {
   const sel = document.getElementById('tasks-project-select');
   if (!sel) return; // panel may have been closed/redrawn already by the time this resolves
   if (!Array.isArray(result)) {
-    sel.innerHTML = `<option value="">⚠️ ${escapeHtmlD(result.error)}</option>`;
+    sel.innerHTML = `<option value="">${escapeHtmlD(result.error)}</option>`;
     return;
   }
   sel.innerHTML = `
@@ -112,7 +112,7 @@ async function populateTasksCombinedProjectListD(w) {
   const container = document.getElementById('tc-project-list');
   if (!container) return; // panel may have been closed/redrawn already
   if (!Array.isArray(result)) {
-    container.innerHTML = `<p class="was-hint">⚠️ ${escapeHtmlD(result.error)}</p>`;
+    container.innerHTML = `<p class="was-hint">${phqIco('warn')} ${escapeHtmlD(result.error)}</p>`;
     return;
   }
   if (!result.length) {
@@ -339,11 +339,11 @@ function renderChoreChartAdvancedSettings(w, kids) {
       <input type="checkbox" id="cc-showdone" ${w.choreShowDone!==false?'checked':''}>
     </div>
     <div class="was-toggle-row">
-      <label>Show ⭐ Sticker Balance ${infoBtn("Shows each kid's sticker balance next to their streak, when they have one. On by default.")}</label>
+      <label>Show Sticker Balance ${infoBtn("Shows each kid's sticker balance next to their streak, when they have one. On by default.")}</label>
       <input type="checkbox" id="cc-showstickers" ${w.choreShowStickers!==false?'checked':''}>
     </div>
     <div class="was-toggle-row">
-      <label>Show ⭐ Bonus chores ${infoBtn("Adds a strip below the chart listing the shared bonus / extra-credit chores that are up for grabs today. Claiming still happens in the app or on the kid page. Off by default.")}</label>
+      <label>Show Bonus chores ${infoBtn("Adds a strip below the chart listing the shared bonus / extra-credit chores that are up for grabs today. Claiming still happens in the app or on the kid page. Off by default.")}</label>
       <input type="checkbox" id="cc-showbonus" ${w.choreShowBonus?'checked':''}>
     </div>
     <p class="was-hint">If this is blank on the display, make sure kids and chores are set up in the app's Chores tab.</p>
@@ -557,7 +557,7 @@ function renderRadarAdvancedSettings(w) {
           <input type="text" id="radar-loc-zip" placeholder="e.g. 90210" style="flex:1" inputmode="numeric">
           <button id="radar-loc-lookup" type="button" class="was-inline-btn">Look up</button>
         </div>
-        <div id="radar-loc-status" class="was-hint">${(w.radarLat && w.radarLon) ? `📍 ${w.radarLat}, ${w.radarLon}` : 'No location set yet.'}</div>
+        <div id="radar-loc-status" class="was-hint">${(w.radarLat && w.radarLon) ? `${w.radarLat}, ${w.radarLon}` : 'No location set yet.'}</div>
       </div>
     </div>
     <div class="was-row">
@@ -632,7 +632,7 @@ function wireRadarAdvancedSettings(w) {
         const r = await (await fetch(`/api/geocode?save=0&zip=${encodeURIComponent(zip)}`)).json();
         if (r && r.lat && r.lon) {
           w.radarLat = String(r.lat); w.radarLon = String(r.lon);
-          status.textContent = `📍 ${r.label || (r.lat + ', ' + r.lon)}`;
+          status.textContent = `${r.label || (r.lat + ', ' + r.lon)}`;
           rerenderSingleWidget(w.id);
           scheduleLayoutSave();
           showDisplayToast('Location set ✓');
@@ -815,9 +815,9 @@ function renderTimerAdvancedSettings(w) {
       ${isRunning||isPaused ? '<p class="was-hint">Reset the timer to change the duration.</p>' : ''}
     </div>
     <div class="was-row" style="display:flex;gap:8px">
-      ${!isRunning && !isPaused ? `<button type="button" id="tm-start" class="was-inline-btn" style="flex:1;height:44px">▶ Start</button>` : ''}
-      ${isRunning ? `<button type="button" id="tm-pause" class="was-inline-btn" style="flex:1;height:44px;background:rgba(255,255,255,0.12)">⏸ Pause</button>` : ''}
-      ${isPaused ? `<button type="button" id="tm-resume" class="was-inline-btn" style="flex:1;height:44px">▶ Resume</button>` : ''}
+      ${!isRunning && !isPaused ? `<button type="button" id="tm-start" class="was-inline-btn" style="flex:1;height:44px">${phqIco('play')} Start</button>` : ''}
+      ${isRunning ? `<button type="button" id="tm-pause" class="was-inline-btn" style="flex:1;height:44px;background:rgba(255,255,255,0.12)">${phqIco('pause')} Pause</button>` : ''}
+      ${isPaused ? `<button type="button" id="tm-resume" class="was-inline-btn" style="flex:1;height:44px">${phqIco('play')} Resume</button>` : ''}
       ${isRunning || isPaused ? `<button type="button" id="tm-reset" class="was-inline-btn" style="flex:1;height:44px;background:rgba(255,255,255,0.12)">↺ Reset</button>` : ''}
     </div>
     <p class="was-hint">Start/Pause/Reset live here in the settings panel — the countdown itself shows live on the widget, updating every second.</p>
@@ -1390,8 +1390,10 @@ function wireDateTimeAdvancedSettings(w) {
   if (showTemp) showTemp.addEventListener('change', (e) => { w.dtShowTemp = e.target.checked; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
   const timeFormatSel = document.getElementById('dt-time-format');
   if (timeFormatSel) timeFormatSel.addEventListener('change', (e) => { w.dtTimeFormat = e.target.value; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
-  onLiveField('dt-ampm-case-select', 'change', (el) => { w.dtAmpmCase = el.value; });
-  onLiveField('dt-date-format-select', 'change', (el) => { w.dtDateFormat = el.value; });
+  [['dt-ampm-case-select', 'dtAmpmCase'], ['dt-date-format-select', 'dtDateFormat']].forEach(([id, field]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => { w[field] = el.value; rerenderSingleWidget(w.id); scheduleLayoutSave(); });
+  });
 }
 
 function renderRemindersAdvancedSettings(w) {
@@ -1415,7 +1417,7 @@ function renderRemindersAdvancedSettings(w) {
       </div>
     </div>
     <div class="was-row">
-      <button id="rem-manage-btn" type="button" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(74,144,217,0.15);color:#fff;font-size:14px;font-weight:600">🗑️ Manage Reminders</button>
+      <button id="rem-manage-btn" type="button" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(74,144,217,0.15);color:#fff;font-size:14px;font-weight:600">Manage Reminders</button>
       <p style="font-size:11.5px;color:rgba(255,255,255,0.5);margin:8px 0 0">Reminders are shared across every Reminders widget and the calendar — add or edit one here, it updates everywhere.</p>
     </div>
   `;

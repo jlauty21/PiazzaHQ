@@ -75,7 +75,7 @@ function tbRedraw() {
   if (grid.dataset.rp) { delete grid.dataset.rp; tbLastGrid = ''; }
   const cols = phone ? tbPhoneCols() : portrait ? Math.max(2, Math.ceil(L.grid.cols / 2)) : L.grid.cols;
   const tiles = tbPlace(page.tiles, portrait, page);
-  const html = tiles.map(tbTileHtml).join('') || '<p style="grid-column:1/-1;color:var(--muted);font-size:18px;align-self:center;text-align:center">No tiles on this page yet. Add some in the app, under Layout, Tablet.</p>';
+  const html = tiles.map(tbTileHtml).join('') || '<p style="grid-column:1/-1;color:var(--muted);font-size:18px;align-self:center;text-align:center">No tiles on this page yet. Add some in the app, under Screens, Tablet and phone pages.</p>';
   grid.style.gridTemplateColumns = `repeat(${phone ? 12 : cols}, minmax(0, 1fr))`;
   if (phone) { grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = 'minmax(58px, auto)'; grid.style.overflowY = 'auto'; grid.style.alignContent = 'start'; }
   else if (portrait) { grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = 'minmax(130px, 1fr)'; grid.style.overflowY = 'auto'; grid.style.alignContent = ''; }

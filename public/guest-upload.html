@@ -15,7 +15,7 @@
   html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
   body { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; padding:max(20px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); }
   main { width:100%; max-width:440px; margin-top:6vh; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:26px 22px; text-align:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:30px 24px; text-align:center; }
   h1 { font-size:26px; line-height:1.2; margin:0 0 8px; text-wrap:balance; }
   p { margin:0 0 18px; color:var(--muted); text-wrap:pretty; }
   button, .btn { display:block; width:100%; border:0; border-radius:14px; padding:17px 18px; font-family:inherit; font-size:18px; font-weight:600; line-height:1.2; text-align:center; background:var(--accent); color:var(--on-accent); cursor:pointer; }
@@ -30,6 +30,7 @@
   ul { list-style:none; margin:12px 0 0; padding:0; text-align:left; font-size:14px; color:var(--muted); }
   li { padding:6px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
   .gap { height:12px; }
+  .pic { width:84px; height:84px; margin:0 auto 16px; border-radius:26px; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:42px; }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .bar > i { transition:none; } }
 </style>
@@ -37,6 +38,7 @@
 <body>
 <main>
   <div class="card" id="card">
+    <div class="pic" aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.300a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600z"/></svg></div>
     <h1 id="title"></h1>
     <p id="lead"></p>
     <div id="ready" hidden>

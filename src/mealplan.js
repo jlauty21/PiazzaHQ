@@ -29,7 +29,7 @@ module.exports = function registerMealPlan({ app, db, isSlave, demoCleanText, br
     // A stable slot order (breakfast -> lunch -> dinner) so the client doesn't
     // have to re-sort.
     res.json(db.prepare(`
-    SELECT m.*, r.title AS recipe_title FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.date BETWEEN ? AND ?
+    SELECT m.*, r.title AS recipe_title, r.photo AS recipe_photo FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.date BETWEEN ? AND ?
     ORDER BY m.date, CASE m.slot WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 ELSE 2 END
   `).all(from, to));
   });
@@ -59,7 +59,7 @@ module.exports = function registerMealPlan({ app, db, isSlave, demoCleanText, br
     ON CONFLICT(date, slot) DO UPDATE SET title = excluded.title, notes = excluded.notes, recipe_id = excluded.recipe_id, updated_at = excluded.updated_at
   `).run(date, slot, title, notes, recipeId);
     broadcastUpdate('meals');
-    res.json(db.prepare(`SELECT m.*, r.title AS recipe_title FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.date = ? AND m.slot = ?`).get(date, slot));
+    res.json(db.prepare(`SELECT m.*, r.title AS recipe_title, r.photo AS recipe_photo FROM meals m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.date = ? AND m.slot = ?`).get(date, slot));
   }
   // /api/meals/:date defaults to the dinner slot (back-compat with the
   // pre-slots widget/app); /api/meals/:date/:slot is explicit.

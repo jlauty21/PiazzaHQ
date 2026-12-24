@@ -219,9 +219,12 @@ $('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('pin-
 
 // ── API ───────────────────────────────────────────────────────────────────────
 async function loadEvents() {
+  if (currentTab === 'calendars' && calendarSubTab === 'events' && $('events-list')) return loadEventsManage();   // keep the search box and the scroll position
+  const tab = currentTab;
   const from = todayStr();
   const to = (() => { const d = new Date(); d.setDate(d.getDate()+90); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
   allEvents = await apiFetch(`/api/events?from=${from}&to=${to}`);
+  if (currentTab === 'settings' && tab !== 'settings') return;      // went to Settings while this was loading: it drew itself and shows no events, and drawing it again would close the section just opened
   renderTab();
 }
 
@@ -259,8 +262,10 @@ function buildColorPicker() {
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
+let editingWasMultiDay = false;
 function openModal(event = null) {
   editingId = event ? event.id : null;
+  editingWasMultiDay = !!(event && event.end_date);
   $('modal-title').textContent = event ? 'Edit Event' : 'New Event';
   $('f-title').value  = event?.title      || '';
   $('f-date').value   = event?.date       || todayStr();
@@ -396,23 +401,18 @@ $('save-btn').addEventListener('click', async () => {
     notes:      $('f-notes').value.trim(),
   };
 
-  if (editingId) {
-    await apiFetch(`/api/events/${editingId}`, { method: 'PUT', body: JSON.stringify(body) });
-    showToast('Event updated');
-  } else {
-    await apiFetch('/api/events', { method: 'POST', body: JSON.stringify(body) });
-    showToast('Event added');
-  }
+  if (editingId && editingWasMultiDay && isMultiDay) { delete body.start_time; delete body.end_time; }   // this form does not show the times of a multi-day event, so leave them alone
+  const r = await apiFetch(editingId ? `/api/events/${editingId}` : '/api/events', { method: editingId ? 'PUT' : 'POST', body: JSON.stringify(body) });
+  if (saveFailed(r)) { showToast('❌ ' + ((r && r.error) || 'Not saved. Check the connection and try again.')); return; }   // the form stays open, so nothing typed is lost
+  showToast(editingId ? 'Event updated' : 'Event added');
+  if (!editingId && $('getting-started-card')) { await toggleChecklistItem('event', true); closeModal(); renderCalendarTab(); return; }
   closeModal();
   loadEvents();
 });
 
 $('delete-btn').addEventListener('click', async () => {
-  if (!confirm('Delete this event?')) return;
-  await apiFetch(`/api/events/${editingId}`, { method: 'DELETE' });
-  showToast('Event deleted');
-  closeModal();
-  loadEvents();
+  const tab = currentTab;
+  if (await deleteWithUndo(`/api/events/${editingId}`, 'Event deleted', () => { closeModal(); if (currentTab === tab) return loadEvents(); })) closeModal();
 });
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -614,6 +614,7 @@ function pullRefreshEnabled() {
 })();
 
 function renderTab() {
+  if (typeof navSync === 'function') navSync();      // 26-navigation.js
   if (currentTab === 'favorites') renderFavoritesTab();
   else if (currentTab === 'calendars') renderCalendarTab();
   else if (currentTab === 'photos') renderPhotos();
@@ -669,21 +670,25 @@ document.addEventListener('visibilitychange', () => {
 // loading. Kept in sync by eye with WMO_DESC's own code list (no shared
 // module system between the two files, same constraint as everything else
 // duplicated across display.html/app.html/kids.html in this project).
-const WMO_EMOJI = {
-  0:'☀️', 1:'🌤️', 2:'⛅', 3:'☁️', 45:'🌫️', 48:'🌫️',
-  51:'🌦️', 53:'🌦️', 55:'🌧️', 61:'🌧️', 63:'🌧️', 65:'🌧️',
-  71:'🌨️', 73:'🌨️', 75:'❄️', 80:'🌦️', 81:'🌧️', 82:'⛈️',
-  95:'⛈️', 96:'⛈️', 99:'⛈️',
-};
+const WMO_EMOJI = {}; for (const [ico, codes] of Object.entries({sun: [0],partly: [1,2],cloud: [3],fog: [45,48],rain: [51,53,55,61,63,65,80,81],snow: [71,73,75],storm: [82,95,96,99]})) for (const c of codes) WMO_EMOJI[c] = phqIco(ico);   // weather codes -> line icons
+// A card's icon is one of the app's own drawings, or something a person picked (an avatar, a list's emoji), which is only ever shown as text.
+const favIconHtml = (i) => phqIsIco(i) ? i : escapeHtml(i);
 
+const favLink = 'background:none;border:none;color:var(--accent);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:8px 8px 0 0;text-align:left';
+// The colored square at the left of a card holds its icon. A card whose icon says something (a kid, a lamp that is on, the weather) has tile(card, data) -> { icon, on }.
+const favKidTile = (card, data) => { const k = ((data.chart && data.chart.kids) || []).find((x) => x.id === card.config.kid_id); return { icon: (k && k.avatar) || '🧒' }; };
+const favHaTile = (icon, off) => (card, data) => { const e = (data.haEntities || []).find((x) => x.entity_id === card.config.entity_id), on = !!e && ['on', 'unlocked', 'open', 'playing'].includes(e.state); return { icon: on ? icon : off || icon, on }; };
+const FAV_COLORS = { 'Quick actions': '#4a90d9', 'At a glance': '#2fa58a', 'Shortcuts': '#8b6fd6', 'Utility': '#7a869c', 'Home Assistant': '#d9963a', 'Lists': '#4caf6e', 'Meals': '#dd7650' };
+const FAV_TINT = { give_sticker: '#e0aa3e', redeem_reward: '#d65c8b', sticker_balances: '#e0aa3e', add_shopping_item: '#4caf6e', shopping_count: '#4caf6e', send_message: '#8b6fd6', quick_messages: '#8b6fd6',
+  presentation: '#d65c8b', photo_frame: '#d65c8b', add_photo: '#d65c8b', weather_today: '#3f9fd8', next_up: '#dd5f5f', quick_event: '#dd5f5f', quick_reminder: '#e0aa3e' };
 const FAVORITE_CARD_DEFS = {
   give_sticker: {
-    label: 'Give a Sticker', icon: '🏅', category: 'Quick actions', needs: ['kids'],
+    label: 'Give a Sticker', icon: phqIco('medal'), category: 'Quick actions', needs: ['kids'],
     render(card, data) {
       const kids = (data.chart && data.chart.kids) || [];
       if (!kids.length) return `<p style="font-size:12px;color:var(--muted);margin:0">Add a kid in the Chores tab first.</p>`;
       return `
-        <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">🏅 Give a Sticker</div>
+        <div class="fav-t" style="margin-bottom:6px">Give a Sticker</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           ${kids.map(k => `
             <button class="fav-give-sticker-btn" data-kid-id="${k.id}" data-kid-name="${escapeHtml(k.name)}"
@@ -691,24 +696,24 @@ const FAVORITE_CARD_DEFS = {
               ${stickerBadgeHtmlApp(k, 18)} ${escapeHtml(k.name)}
             </button>`).join('')}
         </div>
-        <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left">Manage kids &amp; chores ›</button>`;
+        <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="${favLink}">Manage kids &amp; chores ›</button>`;
     },
     wire(card, data) {
       document.querySelectorAll('.fav-give-sticker-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           const r = await apiFetch('/api/stickers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ kid_id: parseInt(btn.dataset.kidId) }) });
-          if (r && r.id) { showToast(`⭐ Sticker given to ${btn.dataset.kidName}!`); renderFavoritesTab(); }
+          if (r && r.id) { showToast(`Sticker given to ${btn.dataset.kidName}!`); renderFavoritesTab(); }
           else showToast('❌ ' + ((r && r.error) || 'Could not save'));
         });
       });
     },
   },
   add_chore: {
-    label: 'Add a Chore', icon: '📋', category: 'Quick actions', needs: ['kids'],
+    label: 'Add a Chore', icon: phqIco('tasks'), category: 'Quick actions', needs: ['kids'],
     render() { return `
-      <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">📋 Add a Chore</div>
+      <div class="fav-t" style="margin-bottom:6px">Add a Chore</div>
       <button class="btn btn-primary fav-add-chore-btn" style="margin-top:0;padding:9px">+ Add Chore</button>
-      <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left">View all chores ›</button>`; },
+      <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="${favLink}">View all chores ›</button>`; },
     wire(card, data) {
       document.querySelector('.fav-add-chore-btn').addEventListener('click', () => {
         _choreState.kids = (data.chart && data.chart.kids) || [];
@@ -717,21 +722,21 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   add_shopping_item: {
-    label: 'Add to Shopping List', icon: '🛒', category: 'Quick actions', needs: [],
+    label: 'Add to Shopping List', icon: phqIco('cart'), category: 'Quick actions', needs: [],
     render() { return `
-      <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">🛒 Add to Shopping List</div>
+      <div class="fav-t" style="margin-bottom:6px">Add to Shopping List</div>
       <div style="display:flex;gap:6px">
         <input class="form-input fav-shop-input" placeholder="e.g. Milk" style="flex:1;padding:8px 10px;font-size:13px">
         <button class="btn btn-primary fav-shop-add-btn" style="width:auto;margin-top:0;padding:0 14px">Add</button>
       </div>
-      <button class="fav-card-link" data-target-tab="family" data-subtab="shopping" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left">View full list ›</button>`; },
+      <button class="fav-card-link" data-target-tab="family" data-subtab="shopping" style="${favLink}">View full list ›</button>`; },
     wire() {
       const input = document.querySelector('.fav-shop-input'), btn = document.querySelector('.fav-shop-add-btn');
       const submit = async () => {
         const text = input.value.trim();
         if (!text) return;
         const r = await apiFetch('/api/shopping-list', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text }) });
-        if (r && r.id) { showToast(`🛒 Added "${text}"`); input.value = ''; }
+        if (r && r.id) { showToast(`Added "${text}"`); input.value = ''; }
         else showToast('❌ ' + ((r && r.error) || 'Could not add'));
       };
       btn.addEventListener('click', submit);
@@ -739,19 +744,19 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   redeem_reward: {
-    label: 'Redeem a Reward', icon: '🎁', category: 'Quick actions', needs: ['kids', 'rewards'],
+    label: 'Redeem a Reward', icon: phqIco('gift'), category: 'Quick actions', needs: ['kids', 'rewards'],
     render(card, data) {
       const kids = (data.chart && data.chart.kids) || [];
       const rewards = (data.rewards || []).filter(r => r.active);
-      if (!kids.length || !rewards.length) return `<div style="font-weight:600;font-size:12.5px;margin-bottom:2px">🎁 Redeem a Reward</div><p style="font-size:12px;color:var(--muted);margin:0">Set up kids and rewards in the Chores tab first.</p>`;
+      if (!kids.length || !rewards.length) return `<div class="fav-t" style="margin-bottom:2px">Redeem a Reward</div><p style="font-size:12px;color:var(--muted);margin:0">Set up kids and rewards in the Chores tab first.</p>`;
       return `
-        <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">🎁 Redeem a Reward</div>
+        <div class="fav-t" style="margin-bottom:6px">Redeem a Reward</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <select class="form-input fav-redeem-kid" style="flex:1;min-width:100px;padding:8px 8px;font-size:13px">${kids.map(k => `<option value="${k.id}">${escapeHtml(k.name)}</option>`).join('')}</select>
-          <select class="form-input fav-redeem-reward" style="flex:1;min-width:130px;padding:8px 8px;font-size:13px">${rewards.map(r => `<option value="${r.id}" data-cost="${r.star_cost}" data-title="${escapeHtml(r.title)}">${r.icon} ${escapeHtml(r.title)} (⭐${r.star_cost})</option>`).join('')}</select>
+          <select class="form-input fav-redeem-reward" style="flex:1;min-width:130px;padding:8px 8px;font-size:13px">${rewards.map(r => `<option value="${r.id}" data-cost="${r.star_cost}" data-title="${escapeHtml(r.title)}">${r.icon} ${escapeHtml(r.title)} (${r.star_cost} stars)</option>`).join('')}</select>
         </div>
         <button class="btn btn-primary fav-redeem-btn" style="margin-top:8px;padding:9px">Redeem</button>
-        <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left">Manage rewards ›</button>`;
+        <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="${favLink}">Manage rewards ›</button>`;
     },
     wire() {
       const btn = document.querySelector('.fav-redeem-btn');
@@ -760,15 +765,15 @@ const FAVORITE_CARD_DEFS = {
         const kidSel = document.querySelector('.fav-redeem-kid');
         const rewardSel = document.querySelector('.fav-redeem-reward');
         const opt = rewardSel.selectedOptions[0];
-        if (!confirm(`Redeem "${opt.dataset.title}" for ${opt.dataset.cost} stars?`)) return;
+        if (!await appConfirm(`Redeem "${opt.dataset.title}" for ${opt.dataset.cost} stars?`)) return;
         const r = await apiFetch(`/api/rewards/${rewardSel.value}/redeem`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ kid_id: parseInt(kidSel.value) }) });
-        if (r && r.ok) showToast('🎉 Redeemed!');
+        if (r && r.ok) showToast('Redeemed!');
         else showToast('❌ ' + ((r && r.error) || 'Could not redeem'));
       });
     },
   },
   chores_progress: {
-    label: "Today's Chores Progress", icon: '📆', category: 'At a glance', needs: ['kids'],
+    label: "Today's Chores Progress", icon: phqIco('calday'), category: 'At a glance', needs: ['kids'],
     render(card, data) {
       const kids = (data.chart && data.chart.kids) || [];
       const all = kids.flatMap(k => k.chores || []);
@@ -777,7 +782,7 @@ const FAVORITE_CARD_DEFS = {
       return `
         <div class="fav-card-link" data-target-tab="family" data-subtab="chores" style="cursor:pointer">
           <div style="display:flex;align-items:center;justify-content:space-between">
-            <span style="font-weight:600;font-size:12.5px">📆 Today's Chores</span>
+            <span class="fav-t">Today's Chores</span>
             <span style="font-size:18px;font-weight:800">${done}/${all.length}</span>
           </div>
           <div style="height:6px;background:var(--bg);border-radius:5px;overflow:hidden;margin-top:5px">
@@ -787,13 +792,13 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   sticker_balances: {
-    label: 'Sticker Balances', icon: '⭐', category: 'At a glance', needs: ['kids'],
+    label: 'Sticker Balances', icon: phqIco('star'), category: 'At a glance', needs: ['kids'],
     render(card, data) {
       const kids = (data.chart && data.chart.kids) || [];
       if (!kids.length) return `<p style="font-size:12px;color:var(--muted);margin:0">No kids set up yet.</p>`;
       return `
         <div class="fav-card-link" data-target-tab="family" data-subtab="chores" style="cursor:pointer">
-          <div style="font-weight:600;font-size:12.5px;margin-bottom:5px">⭐ Sticker Balances</div>
+          <div class="fav-t" style="margin-bottom:5px">Sticker Balances</div>
           <div style="display:flex;flex-wrap:wrap;gap:10px">
             ${kids.map(k => `<div style="display:flex;align-items:center;gap:4px">${stickerBadgeHtmlApp(k, 16)} <span style="font-size:12px;color:${k.color}">${escapeHtml(k.name)}</span> <span style="font-weight:700;font-size:12px">${k.stickerBalance || 0}</span></div>`).join('')}
           </div>
@@ -801,7 +806,8 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   weather_today: {
-    label: 'Weather', icon: '🌤️', category: 'At a glance', needs: ['weather'],
+    label: 'Weather', icon: phqIco('partly'), category: 'At a glance', needs: ['weather'],
+    tile(card, data) { const w = data.weather; return { icon: (w && w.current && WMO_EMOJI[w.current.weather_code]) || phqIco('partly') }; },
     render(card, data) {
       const w = data.weather;
       if (!w || !w.current) return `<div class="fav-card-link" data-target-tab="settings" style="cursor:pointer"><p style="font-size:12px;color:var(--muted);margin:0">Set a location in Settings → Weather. <span style="color:var(--muted)">›</span></p></div>`;
@@ -813,7 +819,6 @@ const FAVORITE_CARD_DEFS = {
       // being pulled into this card the whole time; it just wasn't being
       // shown.
       const temp = Math.round(w.current.temperature_2m);
-      const icon = WMO_EMOJI[w.current.weather_code] ?? '🌡️';
       const daily = w.daily || {};
       const todayHigh = daily.temperature_2m_max ? Math.round(daily.temperature_2m_max[0]) : null;
       const todayLow = daily.temperature_2m_min ? Math.round(daily.temperature_2m_min[0]) : null;
@@ -823,7 +828,7 @@ const FAVORITE_CARD_DEFS = {
         const label = i === 0 ? 'Today' : dayAbbr[d.getDay()];
         const hi = Math.round(daily.temperature_2m_max[i]);
         const lo = Math.round(daily.temperature_2m_min[i]);
-        const ic = WMO_EMOJI[daily.weather_code[i]] ?? '🌡️';
+        const ic = WMO_EMOJI[daily.weather_code[i]] ?? phqIco('temp');
         return `<div style="flex:1;text-align:center;min-width:0">
           <div style="font-size:9.5px;color:var(--muted)">${label}</div>
           <div style="font-size:15px;line-height:1.3">${ic}</div>
@@ -833,35 +838,32 @@ const FAVORITE_CARD_DEFS = {
       return `
         <div class="fav-card-link" data-target-tab="settings" style="cursor:pointer">
           <div style="display:flex;align-items:center;justify-content:space-between">
-            <div style="display:flex;align-items:center;gap:5px">
-              <span style="font-size:20px;line-height:1">${icon}</span>
-              <span style="font-size:19px;font-weight:800">${temp}°</span>
-            </div>
-            ${todayHigh!=null ? `<span style="font-size:11px;color:var(--muted)">H:${todayHigh}° L:${todayLow}°</span>` : '<span style="color:var(--muted)">›</span>'}
+            <span class="fav-t" style="font-size:22px;font-weight:800">${temp}°</span>
+            ${todayHigh!=null ? `<span style="font-size:12.5px;color:var(--muted)">H:${todayHigh}° L:${todayLow}°</span>` : '<span style="color:var(--muted)">›</span>'}
           </div>
           ${dayStrip ? `<div style="display:flex;gap:2px;border-top:1px solid var(--border);margin-top:5px;padding-top:5px">${dayStrip}</div>` : ''}
         </div>`;
     },
   },
   shopping_count: {
-    label: 'Shopping List Count', icon: '🛍️', category: 'At a glance', needs: ['shopping'],
+    label: 'Shopping List Count', icon: phqIco('bag'), category: 'At a glance', needs: ['shopping'],
     render(card, data) {
       const items = (data.shopping || []).filter(i => !i.done);
-      return `<div class="fav-card-link" data-target-tab="family" data-subtab="shopping" style="cursor:pointer"><div style="font-weight:600;font-size:13px;margin-bottom:4px">🛍️ Shopping List <span style="float:right;color:var(--muted);font-weight:400">›</span></div><div style="font-size:28px;font-weight:800">${items.length}</div><div style="font-size:12px;color:var(--muted)">item${items.length===1?'':'s'} to buy</div></div>`;
+      return `<div class="fav-card-link" data-target-tab="family" data-subtab="shopping" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span class="fav-t">Shopping List</span><span style="font-size:16px;font-weight:800">${items.length} <span style="font-size:12.5px;font-weight:400;color:var(--muted)">item${items.length===1?'':'s'} to buy</span></span></div>`;
     },
   },
   screens_status: {
-    label: 'Screens Online', icon: '🖥️', category: 'At a glance', needs: ['screens'],
+    label: 'Screens Online', icon: phqIco('screen'), category: 'At a glance', needs: ['screens'],
     render(card, data) {
       const screens = data.screens || [];
       const online = screens.filter(s => s.online).length;
-      return `<div class="fav-card-link" data-target-tab="displays" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span style="font-weight:600;font-size:12.5px">🖥️ Screens</span><span style="font-size:16px;font-weight:800">${online}/${screens.length} <span style="font-size:11px;font-weight:400;color:var(--muted)">online</span></span></div>`;
+      return `<div class="fav-card-link" data-target-tab="displays" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span class="fav-t">Screens</span><span style="font-size:16px;font-weight:800">${online}/${screens.length} <span style="font-size:12.5px;font-weight:400;color:var(--muted)">online</span></span></div>`;
     },
   },
   // One card per screen: a one-tap switch between that screen's normal layout and a full-screen photo frame (the screen's own "Always" photo mode, set in
   // Devices > the screen > Photo Screensaver). It shows whatever that screen is set to show (photos only, or with the clock) and the photos it is set to use.
   photo_frame: {
-    label: 'Photo Frame', icon: '🖼️', category: 'Quick actions', needs: ['screens'], configField: 'screen',
+    label: 'Photo Frame', icon: phqIco('photo'), category: 'Quick actions', needs: ['screens'], configField: 'screen',
     render(card, data) {
       const scr = (data.screens || []).find(x => x.device_id === card.config.device_id);
       if (!scr) return `<p style="font-size:12px;color:var(--muted);margin:0">That screen no longer exists. Remove this card.</p>`;
@@ -871,8 +873,8 @@ const FAVORITE_CARD_DEFS = {
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <div style="min-width:0">
-            <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🖼️ ${name}</div>
-            <div style="font-size:11px;color:var(--muted)">${note}</div>
+            <div class="fav-t">${name}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${note}</div>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0">
             ${on ? '' : `<button class="btn fav-pf-preview" data-id="${scr.device_id}" style="width:auto;margin-top:0;padding:8px 10px;background:var(--card);border:1px solid var(--border)">Preview</button>`}
@@ -903,16 +905,16 @@ const FAVORITE_CARD_DEFS = {
   },
   // One card per screen: turn that screen's TV on or off (the TV control set up for it in Devices; the app cannot read the TV's state, so both buttons are always there).
   tv_power: {
-    label: 'TV Power', icon: '📺', category: 'Quick actions', needs: ['screens'], configField: 'screen', screenFilter: 'tv',
+    label: 'TV Power', icon: phqIco('screen'), category: 'Quick actions', needs: ['screens'], configField: 'screen', screenFilter: 'tv',
     render(card, data) {
       const scr = (data.screens || []).find(x => x.device_id === card.config.device_id);
       if (!scr) return `<p style="font-size:12px;color:var(--muted);margin:0">That screen no longer exists. Remove this card.</p>`;
-      if (!scr.tv_control_type) return `<div style="font-size:12.5px;font-weight:600">📺 ${escapeHtml(scr.name || 'Unnamed screen')}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">TV control isn't set up for this screen. Set it up in Devices, under TV Control.</p>`;
+      if (!scr.tv_control_type) return `<div class="fav-t">${escapeHtml(scr.name || 'Unnamed screen')}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">TV control isn't set up for this screen. Set it up in Screens, under TV Control.</p>`;
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <div style="min-width:0">
-            <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📺 ${escapeHtml(scr.name || 'Unnamed screen')}</div>
-            <div style="font-size:11px;color:var(--muted)">${scr.online ? 'TV power' : 'Offline · TV power'}</div>
+            <div class="fav-t">${escapeHtml(scr.name || 'Unnamed screen')}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${scr.online ? 'TV power' : 'Offline · TV power'}</div>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0">
             <button class="btn btn-primary fav-tv-btn" data-id="${scr.device_id}" data-action="power-on" style="width:auto;margin-top:0;padding:8px 14px">On</button>
@@ -937,7 +939,7 @@ const FAVORITE_CARD_DEFS = {
   // One card per screen: pick which display profile (layout) that screen shows, from your phone. This only changes which profile the screen is showing;
   // it never edits the profile or its layout.
   switch_layout: {
-    label: 'Switch Layout', icon: '🔀', category: 'Quick actions', needs: ['screens', 'displays'], configField: 'screen',
+    label: 'Switch Layout', icon: phqIco('swap'), category: 'Quick actions', needs: ['screens', 'displays'], configField: 'screen',
     render(card, data) {
       const scr = (data.screens || []).find(x => x.device_id === card.config.device_id);
       if (!scr) return `<p style="font-size:12px;color:var(--muted);margin:0">That screen no longer exists. Remove this card.</p>`;
@@ -946,8 +948,8 @@ const FAVORITE_CARD_DEFS = {
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <div style="min-width:0;flex:1">
-            <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔀 ${escapeHtml(scr.name || 'Unnamed screen')}</div>
-            <div style="font-size:11px;color:var(--muted)">${scr.online ? 'Layout shown' : 'Offline · layout shown'}</div>
+            <div class="fav-t">${escapeHtml(scr.name || 'Unnamed screen')}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${scr.online ? 'Layout shown' : 'Offline · layout shown'}</div>
           </div>
           <select class="form-input fav-layout-select" data-id="${scr.device_id}" style="width:auto;max-width:55%;padding:8px;font-size:13px">
             <option value="" ${cur === '' ? 'selected' : ''}>Default</option>
@@ -970,15 +972,15 @@ const FAVORITE_CARD_DEFS = {
   },
   // Types a short note onto the Message Board widget on the displays.
   send_message: {
-    label: 'Send a Message', icon: '💬', category: 'Quick actions', needs: [],
+    label: 'Send a Message', icon: phqIco('chat'), category: 'Quick actions', needs: [],
     render() {
       return `
-        <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">💬 Send a Message</div>
+        <div class="fav-t" style="margin-bottom:6px">Send a Message</div>
         <div style="display:flex;gap:6px">
           <input class="form-input fav-msg-input" maxlength="280" placeholder="e.g. Dinner is ready" style="flex:1;padding:8px 10px;font-size:13px">
           <button class="btn btn-primary fav-msg-btn" style="width:auto;margin-top:0;padding:8px 14px">Send</button>
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px">Shows on the Message Board widget on your displays.</div>`;
+        <div style="font-size:12.5px;color:var(--muted);margin-top:4px">Shows on the Message Board widget on your displays.</div>`;
     },
     wire(card) {
       const root = document.querySelector(`.fav-card[data-id="${card.id}"]`);
@@ -990,7 +992,7 @@ const FAVORITE_CARD_DEFS = {
         btn.disabled = true;
         const r = await apiFetch('/api/messages', { method: 'POST', body: JSON.stringify({ text }) });
         btn.disabled = false;
-        if (r && r.id) { showToast('💬 Sent'); input.value = ''; }
+        if (r && r.id) { showToast('Sent'); input.value = ''; }
         else showToast('❌ ' + ((r && r.error) || 'Could not send'));
       };
       btn.addEventListener('click', send);
@@ -999,32 +1001,32 @@ const FAVORITE_CARD_DEFS = {
   },
   // One card per screen: start a presentation on that screen and step through it (next, previous, play, pause, stop). The decks are made in Photos > Presentations.
   presentation: {
-    label: 'Presentation', icon: '📽️', category: 'Quick actions', needs: ['screens', 'decks', 'playlists', 'recipes'], configField: 'screen',
+    label: 'Presentation', icon: phqIco('slides'), category: 'Quick actions', needs: ['screens', 'decks', 'playlists', 'recipes'], configField: 'screen',
     render(card, data) {
       const scr = (data.screens || []).find(x => x.device_id === card.config.device_id);
       if (!scr) return `<p style="font-size:12px;color:var(--muted);margin:0">That screen no longer exists. Remove this card.</p>`;
       const st = (data.presStates || {})[scr.device_id] || {};
       const name = escapeHtml(scr.name || 'Unnamed screen');
-      if (st.error) return `<div style="font-size:12.5px;font-weight:600">📽️ ${name}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">Can't reach this screen right now.</p>`;
+      if (st.error) return `<div class="fav-t">${name}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">Can't reach this screen right now.</p>`;
       if (st.active) {
         const auto = st.mode === 'auto';
         return `
-          <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📽️ ${name}</div>
-          <div style="font-size:11px;color:var(--muted);margin-bottom:6px"><span class="notranslate">${escapeHtml(st.name || '')}</span> · <span>page ${st.index + 1} of ${st.page_count}</span>${auto ? ' · <span>running by itself</span>' : ''}${st.source === 'schedule' ? ' · <span>scheduled</span>' : ''}</div>
+          <div class="fav-t">${name}</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px"><span class="notranslate">${escapeHtml(st.name || '')}</span> · <span>page ${st.index + 1} of ${st.page_count}</span>${auto ? ' · <span>running by itself</span>' : ''}${st.source === 'schedule' ? ' · <span>scheduled</span>' : ''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="prev" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">◀</button>
-            <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="${auto ? 'pause' : 'play'}" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">${auto ? '❚❚' : '▶▶'}</button>
-            <button class="btn btn-primary fav-pr-btn" data-id="${scr.device_id}" data-a="next" style="width:auto;margin-top:0;padding:8px 18px">▶</button>
+            <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="prev" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">${phqIco('left')}</button>
+            <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="${auto ? 'pause' : 'play'}" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">${auto ? phqIco('pause') : phqIco('play')}</button>
+            <button class="btn btn-primary fav-pr-btn" data-id="${scr.device_id}" data-a="next" style="width:auto;margin-top:0;padding:8px 18px">${phqIco('right')}</button>
             <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="rotate_left" title="Turn this page a quarter turn to the left" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">⟲</button>
             <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="rotate" title="Turn this page a quarter turn" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border)">⟳</button>
             <button class="btn fav-pr-btn" data-id="${scr.device_id}" data-a="stop" style="width:auto;margin-top:0;padding:8px 14px;background:var(--card);border:1px solid var(--border);color:#c0392b">■</button>
           </div>`;
       }
       const decks = (data.decks || []).filter(d => d.page_count), lists = (data.playlists || []).filter(p => p.page_count), recs = data.recipes || [];
-      if (!decks.length && !lists.length && !recs.length) return `<div style="font-size:12.5px;font-weight:600">📽️ ${name}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">No presentations yet. Add one in Photos, under Presentations.</p>`;
+      if (!decks.length && !lists.length && !recs.length) return `<div class="fav-t">${name}</div><p style="font-size:12px;color:var(--muted);margin:2px 0 0">No presentations yet. Add one in Photos, under Presentations.</p>`;
       return `
-        <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📽️ ${name}</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">${scr.online ? 'Not presenting' : 'Offline · not presenting'}</div>
+        <div class="fav-t">${name}</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${scr.online ? 'Not presenting' : 'Offline · not presenting'}</div>
         <select class="form-input fav-pr-deck" data-id="${scr.device_id}" style="width:100%;padding:10px;font-size:14px;margin-bottom:8px">${decks.length ? `<optgroup label="Presentations">${decks.map(d => `<option value="deck:${d.id}">${escapeHtml(d.name)}</option>`).join('')}</optgroup>` : ''}${lists.length ? `<optgroup label="Playlists">${lists.map(p => `<option value="playlist:${p.id}">${escapeHtml(p.name)}</option>`).join('')}</optgroup>` : ''}${recs.length ? `<optgroup label="Recipes">${recs.map(r => `<option value="recipe:${r.id}">${escapeHtml(r.title)}</option>`).join('')}</optgroup>` : ''}</select>
         <button class="btn btn-primary fav-pr-btn" data-id="${scr.device_id}" data-a="start" style="margin-top:0;padding:10px">Start</button>`;
     },
@@ -1046,16 +1048,15 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   kid_shortcut: {
-    label: "Kid's Stickers", icon: '🧒', category: 'Shortcuts', needs: ['kids'], configField: 'kid',
+    label: "Kid's Stickers", icon: phqIco('person'), category: 'Shortcuts', needs: ['kids'], configField: 'kid', tile: favKidTile,
     render(card, data) {
       const kid = ((data.chart && data.chart.kids) || []).find(k => k.id === card.config.kid_id);
       if (!kid) return `<p style="font-size:12px;color:var(--muted);margin:0">That kid no longer exists — remove this card.</p>`;
       return `
         <button class="fav-kid-shortcut-btn" data-kid-id="${kid.id}" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;gap:8px">
-          <span style="font-size:24px">${kid.avatar||'🙂'}</span>
           <div>
-            <div style="font-weight:600;font-size:13px;color:${kid.color}">${escapeHtml(kid.name)}</div>
-            <div style="font-size:11px;color:var(--muted)">${stickerBadgeHtmlApp(kid, 12)} ${kid.stickerBalance||0} · 🔥${kid.streak||0}</div>
+            <div class="fav-t" style="color:${kid.color}">${escapeHtml(kid.name)}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${stickerBadgeHtmlApp(kid, 12)} ${kid.stickerBalance||0} · ${phqIco('flame')} ${kid.streak||0}</div>
           </div>
         </button>`;
     },
@@ -1069,13 +1070,13 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   family_hub_qr: {
-    label: 'Family Hub QR', icon: '🏠', category: 'Shortcuts', needs: [],
+    label: 'Family Hub QR', icon: phqIco('home'), category: 'Shortcuts', needs: [],
     render() { return `
       <div style="display:flex;align-items:center;gap:10px">
         <div id="fav-hub-qr" style="background:#fff;padding:5px;border-radius:6px;width:60px;height:60px;flex-shrink:0"></div>
         <div>
-          <div style="font-weight:600;font-size:12.5px">🏠 Family Hub</div>
-          <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:4px 0 0;text-align:left">Open Family Hub ›</button>
+          <div class="fav-t">Family Hub</div>
+          <button class="fav-card-link" data-target-tab="family" data-subtab="chores" style="${favLink}">Open Family Hub ›</button>
         </div>
       </div>`; },
     wire() {
@@ -1091,24 +1092,24 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   copy_kids_link: {
-    label: 'Copy /kids Link', icon: '📋', category: 'Utility', needs: [],
-    render() { return `<button class="fav-copy-kids-btn" data-url="${window.location.origin}/kids" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:600;font-size:12.5px">📋 Copy /kids Link</span></button>`; },
+    label: 'Copy /kids Link', icon: phqIco('copy'), category: 'Utility', needs: [],
+    render() { return `<button class="fav-copy-kids-btn" data-url="${window.location.origin}/kids" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="fav-t">Copy /kids Link</span></button>`; },
     wire() { document.querySelector('.fav-copy-kids-btn').addEventListener('click', (e) => copyToClipboard(e.currentTarget.dataset.url)); },
   },
   copy_hub_link: {
-    label: 'Copy /hub Link', icon: '📋', category: 'Utility', needs: [],
-    render() { return `<button class="fav-copy-hub-btn" data-url="${window.location.origin}/hub" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:600;font-size:12.5px">📋 Copy /hub Link</span></button>`; },
+    label: 'Copy /hub Link', icon: phqIco('copy'), category: 'Utility', needs: [],
+    render() { return `<button class="fav-copy-hub-btn" data-url="${window.location.origin}/hub" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="fav-t">Copy /hub Link</span></button>`; },
     wire() { document.querySelector('.fav-copy-hub-btn').addEventListener('click', (e) => copyToClipboard(e.currentTarget.dataset.url)); },
   },
   ha_entity_toggle: {
-    label: 'Light/Switch Toggle', icon: '💡', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_entity',
+    label: 'Light/Switch Toggle', icon: phqIco('bulb'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_entity', tile: favHaTile(phqIco('bulb'), phqIco('plug')),
     render(card, data) {
       const ent = (data.haEntities || []).find(e => e.entity_id === card.config.entity_id);
       if (!ent) return `<p style="font-size:12px;color:var(--muted);margin:0">Entity not found — check Home Assistant, or remove this card.</p>`;
       const on = ent.state === 'on';
       return `
         <button class="fav-ha-toggle-btn" data-entity-id="${ent.entity_id}" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span style="font-size:12.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${on?'💡':'🔌'} ${escapeHtml(ent.friendly_name)}</span>
+          <span class="fav-t">${escapeHtml(ent.friendly_name)}</span>
           <span style="flex-shrink:0;width:34px;height:19px;border-radius:10px;background:${on?'var(--accent)':'var(--border)'};position:relative;transition:background .15s"><span style="position:absolute;top:2px;left:${on?'17px':'2px'};width:15px;height:15px;border-radius:50%;background:#fff;transition:left .15s"></span></span>
         </button>`;
     },
@@ -1126,7 +1127,8 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_group_toggle: {
-    label: 'Room/Group Toggle', icon: '🏠', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_group',
+    label: 'Room/Group Toggle', icon: phqIco('home'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_group',
+    tile(card, data) { const ids = card.config.entity_ids || []; return { icon: phqIco('home'), on: (data.haEntities || []).some((e) => ids.includes(e.entity_id) && e.state === 'on') }; },
     render(card, data) {
       const ids = card.config.entity_ids || [];
       const members = (data.haEntities || []).filter(e => ids.includes(e.entity_id));
@@ -1134,7 +1136,7 @@ const FAVORITE_CARD_DEFS = {
       const anyOn = members.some(e => e.state === 'on');
       return `
         <button class="fav-ha-group-btn" data-ids="${escapeHtml(JSON.stringify(ids))}" style="width:100%;background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span style="font-size:12.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🏠 ${escapeHtml(card.config.name || 'Group')} <span style="color:var(--muted);font-weight:400">(${members.length})</span></span>
+          <span class="fav-t">${escapeHtml(card.config.name || 'Group')} <span style="color:var(--muted);font-weight:400">(${members.length})</span></span>
           <span style="flex-shrink:0;width:34px;height:19px;border-radius:10px;background:${anyOn?'var(--accent)':'var(--border)'};position:relative;transition:background .15s"><span style="position:absolute;top:2px;left:${anyOn?'17px':'2px'};width:15px;height:15px;border-radius:50%;background:#fff;transition:left .15s"></span></span>
         </button>`;
     },
@@ -1160,12 +1162,11 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_scene_trigger: {
-    label: 'Scene/Script Button', icon: '🎬', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_scene',
+    label: 'Scene/Script Button', icon: phqIco('film'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_scene', bare: true,
     render(card, data) {
       const ent = (data.haEntities || []).find(e => e.entity_id === card.config.entity_id);
       if (!ent) return `<p style="font-size:12px;color:var(--muted);margin:0">Scene/script not found — check Home Assistant, or remove this card.</p>`;
-      const isScript = ent.entity_id.startsWith('script.');
-      return `<button class="btn btn-primary fav-ha-trigger-btn" data-entity-id="${ent.entity_id}" style="margin-top:0;padding:10px;width:100%">${isScript?'📜':'🎬'} ${escapeHtml(ent.friendly_name)}</button>`;
+      return `<button class="btn btn-primary fav-ha-trigger-btn" data-entity-id="${ent.entity_id}" style="margin-top:0;padding:10px;width:100%">${escapeHtml(ent.friendly_name)}</button>`;
     },
     wire(card) {
       const root = document.querySelector(`.fav-card[data-id="${card.id}"]`);
@@ -1182,7 +1183,7 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_cover: {
-    label: 'Garage / Blind / Cover', icon: '🪟', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_cover',
+    label: 'Garage / Blind / Cover', icon: phqIco('blind'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_cover', tile: favHaTile(phqIco('blind')),
     render(card, data) {
       const ent = (data.haEntities || []).find(e => e.entity_id === card.config.entity_id);
       if (!ent) return `<p style="font-size:12px;color:var(--muted);margin:0">Cover not found — check Home Assistant, or remove this card.</p>`;
@@ -1190,7 +1191,7 @@ const FAVORITE_CARD_DEFS = {
       const stText = st === 'open' ? 'Open' : st === 'closed' ? 'Closed' : st ? st.charAt(0).toUpperCase()+st.slice(1) : '—';
       const b = (act, glyph, aria) => `<button class="fav-cover-btn" data-act="${act}" data-entity-id="${ent.entity_id}" aria-label="${aria}" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:15px;cursor:pointer">${glyph}</button>`;
       return `
-        <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px">🪟 ${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${stText}</span></div>
+        <div class="fav-t" style="margin-bottom:6px">${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${stText}</span></div>
         <div style="display:flex;gap:6px">${b('open_cover','▲','Open')}${b('stop_cover','■','Stop')}${b('close_cover','▼','Close')}</div>`;
     },
     wire(card) {
@@ -1207,7 +1208,7 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_lock: {
-    label: 'Lock', icon: '🔒', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_lock',
+    label: 'Lock', icon: phqIco('lock'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_lock', tile: favHaTile(phqIco('unlock'), phqIco('lock')),
     render(card, data) {
       const ent = (data.haEntities || []).find(e => e.entity_id === card.config.entity_id);
       if (!ent) return `<p style="font-size:12px;color:var(--muted);margin:0">Lock not found — check Home Assistant, or remove this card.</p>`;
@@ -1215,7 +1216,7 @@ const FAVORITE_CARD_DEFS = {
       const stText = ent.state === 'unlocked' ? 'Unlocked' : locked ? 'Locked' : (ent.state || '—');
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span style="font-size:12.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${locked?'🔒':'🔓'} ${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${stText}</span></span>
+          <span class="fav-t">${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${stText}</span></span>
           <button class="btn btn-primary fav-lock-btn" data-entity-id="${ent.entity_id}" data-act="${locked?'unlock':'lock'}" style="width:auto;margin-top:0;padding:8px 14px;flex-shrink:0">${locked?'Unlock':'Lock'}</button>
         </div>`;
     },
@@ -1232,15 +1233,15 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_media: {
-    label: 'Media Player', icon: '📺', category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_media',
+    label: 'Media Player', icon: phqIco('screen'), category: 'Home Assistant', needs: ['ha_entities'], configField: 'ha_media', tile: favHaTile(phqIco('screen')),
     render(card, data) {
       const ent = (data.haEntities || []).find(e => e.entity_id === card.config.entity_id);
       if (!ent) return `<p style="font-size:12px;color:var(--muted);margin:0">Media player not found — check Home Assistant, or remove this card.</p>`;
       const playing = ent.state === 'playing';
       const b = (act, glyph, aria) => `<button class="fav-media-btn" data-act="${act}" data-entity-id="${ent.entity_id}" aria-label="${aria}" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:15px;cursor:pointer">${glyph}</button>`;
       return `
-        <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px">📺 ${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${escapeHtml(ent.state||'—')}</span></div>
-        <div style="display:flex;gap:6px">${b('media_previous_track','⏮','Previous')}${b('media_play_pause',playing?'⏸':'▶',playing?'Pause':'Play')}${b('media_next_track','⏭','Next')}</div>`;
+        <div class="fav-t" style="margin-bottom:6px">${escapeHtml(ent.friendly_name)} <span style="color:var(--muted);font-weight:400">· ${escapeHtml(ent.state||'—')}</span></div>
+        <div style="display:flex;gap:6px">${b('media_previous_track',phqIco('prev'),'Previous')}${b('media_play_pause',playing?phqIco('pause'):phqIco('play'),playing?'Pause':'Play')}${b('media_next_track',phqIco('next'),'Next')}</div>`;
     },
     wire(card) {
       const root = document.querySelector(`.fav-card[data-id="${card.id}"]`);
@@ -1256,7 +1257,7 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   ha_thermostat: {
-    label: 'Thermostat', icon: '🌡️', category: 'Home Assistant', needs: ['ha_entities', 'ha_thermostats'], configField: 'ha_thermostat',
+    label: 'Thermostat', icon: phqIco('temp'), category: 'Home Assistant', needs: ['ha_entities', 'ha_thermostats'], configField: 'ha_thermostat',
     render(card, data) {
       const st = (data.haThermostats || {})[card.config.entity_id];
       if (!st) return `<p style="font-size:12px;color:var(--muted);margin:0">Thermostat not found — check Home Assistant, or remove this card.</p>`;
@@ -1264,8 +1265,8 @@ const FAVORITE_CARD_DEFS = {
       return `
         <div style="display:flex;align-items:center;justify-content:space-between">
           <div style="min-width:0">
-            <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🌡️ ${escapeHtml(st.friendly_name)}</div>
-            <div style="font-size:10.5px;color:var(--muted)">Now: ${st.currentTemp ?? '—'}°</div>
+            <div class="fav-t">${escapeHtml(st.friendly_name)}</div>
+            <div style="font-size:12.5px;color:var(--muted)">Now: ${st.currentTemp ?? '—'}°</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <button class="fav-thermo-btn" data-entity-id="${st.entity_id}" data-dir="-1" data-step="${step}" data-target="${st.targetTemp}" style="width:26px;height:26px;border-radius:50%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:15px;cursor:pointer">−</button>
@@ -1289,7 +1290,7 @@ const FAVORITE_CARD_DEFS = {
     },
   },
   next_up: {
-    label: 'Next Up (Calendar)', icon: '📅', category: 'At a glance', needs: ['events'],
+    label: 'Next Up (Calendar)', icon: phqIco('cal'), category: 'At a glance', needs: ['events'],
     render(card, data) {
       const events = data.events || [];
       if (!events.length) return `<div class="fav-card-link" data-target-tab="calendars" style="cursor:pointer"><p style="font-size:12px;color:var(--muted);margin:0">Nothing on the calendar soon. <span style="color:var(--muted)">›</span></p></div>`;
@@ -1301,32 +1302,32 @@ const FAVORITE_CARD_DEFS = {
       const timeStr = ev.start_time ? ` · ${ev.start_time}` : '';
       return `
         <div class="fav-card-link" data-target-tab="calendars" style="cursor:pointer">
-          <div style="font-weight:600;font-size:12.5px;margin-bottom:3px">📅 Next Up</div>
+          <div class="fav-t" style="margin-bottom:3px">Next Up</div>
           <div style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(ev.title)}</div>
-          <div style="font-size:11px;color:var(--muted)">${when}${timeStr}</div>
+          <div style="font-size:12.5px;color:var(--muted)">${when}${timeStr}</div>
         </div>`;
     },
   },
   todo_count: {
-    label: 'To-Do Count', icon: '✅', category: 'At a glance', needs: ['todos'],
+    label: 'To-Do Count', icon: phqIco('check'), category: 'At a glance', needs: ['todos'],
     render(card, data) {
       const total = (data.todoLists || []).reduce((sum, l) => sum + (l.itemCount || 0), 0);
-      return `<div class="fav-card-link" data-target-tab="family" data-subtab="todo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span style="font-weight:600;font-size:12.5px">✅ To-Do</span><span style="font-size:16px;font-weight:800">${total} <span style="font-size:11px;font-weight:400;color:var(--muted)">open</span></span></div>`;
+      return `<div class="fav-card-link" data-target-tab="family" data-subtab="todo" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span class="fav-t">To-Do</span><span style="font-size:16px;font-weight:800">${total} <span style="font-size:12.5px;font-weight:400;color:var(--muted)">open</span></span></div>`;
     },
   },
   add_todo_item: {
-    label: 'Add a To-Do Item', icon: '📝', category: 'Quick actions', needs: ['todos'],
+    label: 'Add a To-Do Item', icon: phqIco('list'), category: 'Quick actions', needs: ['todos'],
     render(card, data) {
       const lists = data.todoLists || [];
-      if (!lists.length) return `<div style="font-weight:600;font-size:12.5px;margin-bottom:2px">📝 Add a To-Do</div><p style="font-size:12px;color:var(--muted);margin:0">Add a list in Settings → Built-in To-Do Lists first.</p>`;
+      if (!lists.length) return `<div class="fav-t" style="margin-bottom:2px">Add a To-Do</div><p style="font-size:12px;color:var(--muted);margin:0">Add a list in Settings → Built-in To-Do Lists first.</p>`;
       return `
-        <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">📝 Add a To-Do</div>
+        <div class="fav-t" style="margin-bottom:6px">Add a To-Do</div>
         <div style="display:flex;gap:6px">
           <select class="form-input fav-todo-list-select" style="width:auto;padding:8px;font-size:13px">${lists.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('')}</select>
           <input class="form-input fav-todo-input" placeholder="e.g. Call the vet" style="flex:1;padding:8px 10px;font-size:13px">
         </div>
         <button class="btn btn-primary fav-todo-add-btn" style="margin-top:6px;padding:9px">Add</button>
-        <button class="fav-card-link" data-target-tab="family" data-subtab="todo" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left">View lists ›</button>`;
+        <button class="fav-card-link" data-target-tab="family" data-subtab="todo" style="${favLink}">View lists ›</button>`;
     },
     wire() {
       const select = document.querySelector('.fav-todo-list-select');
@@ -1423,29 +1424,31 @@ async function renderFavoritesTab() {
   // overwrite whatever the newer call already painted (or is about to).
   // Also stop here if the person has since navigated off the tab entirely.
   if (myGeneration !== favoritesRenderGeneration || currentTab !== 'favorites') return;
+  if (holdDragging) { holdAfter = renderFavoritesTab; return; }     // a card is in the air: redraw once it is down
+  const gripOf = document.activeElement && document.activeElement.closest('#favorites-grid .hold-grip') ? document.activeElement.closest('.fav-card').dataset.id : '';
 
   content.innerHTML = `
-    <div style="padding:12px">
-      ${!favoriteCards.length ? `<div class="empty-state"><div class="emoji">⭐</div><p>No favorite cards yet. Add quick actions and at-a-glance status below.</p></div>` : ''}
-      <div id="favorites-grid" style="display:flex;flex-direction:column;gap:7px">
-        ${favoriteCards.map((card, i) => {
+    <div class="fav-page">
+      ${!favoriteCards.length ? `<div class="empty-state"><div class="emoji">${phqIco('star')}</div><p>No favorite cards yet. Add quick actions and at-a-glance status below.</p></div>` : ''}
+      <div id="favorites-grid">
+        ${favoriteCards.map((card) => {
           const def = FAVORITE_CARD_DEFS[card.type];
           const body = def ? def.render(card, data) : `<p style="font-size:12px;color:var(--muted);margin:0">Unknown card type.</p>`;
+          const tile = { icon: def ? def.icon : phqIco('help'), ...(def && def.tile ? def.tile(card, data) : {}) };
           return `
-          <div class="settings-card fav-card" data-id="${card.id}" style="padding:10px 12px">
-            <div style="display:flex;justify-content:space-between;gap:8px">
-              <div style="flex:1;min-width:0">${body}</div>
-              <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0">
-                <button class="icon-btn fav-move-up" data-id="${card.id}" title="Move up" style="width:26px;height:26px;font-size:13px" ${i===0?'disabled style="opacity:.3;width:26px;height:26px;font-size:13px"':''}>▲</button>
-                <button class="icon-btn fav-move-down" data-id="${card.id}" title="Move down" style="width:26px;height:26px;font-size:13px" ${i===favoriteCards.length-1?'disabled style="opacity:.3;width:26px;height:26px;font-size:13px"':''}>▼</button>
-                <button class="icon-btn del fav-remove" data-id="${card.id}" title="Remove" style="width:26px;height:26px;font-size:13px">🗑️</button>
-              </div>
+          <div class="swipe-wrap fav-wrap" data-id="${card.id}">
+            <div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Remove</span></div>
+            <div class="settings-card fav-card swipe-card" data-id="${card.id}" style="--tint:${FAV_TINT[card.type] || (def && FAV_COLORS[def.category]) || '#7a869c'}">
+              <div class="fav-tile${tile.on ? ' on' : ''}" aria-hidden="true">${favIconHtml(tile.icon)}</div>
+              <div class="fav-body">${!def || def.bare || body.includes('class="fav-t"') ? '' : `<div class="fav-t">${def.label}</div>`}${body}</div>
+              <div class="fav-side">${holdGripHtml()}<button type="button" class="fav-remove" data-id="${card.id}" title="Remove" aria-label="Remove">✕</button></div>
             </div>
           </div>`;
         }).join('')}
       </div>
+      ${favoriteCards.length ? '<p class="swipe-hint fav-hint">Hold a card and drag it to move it. Swipe left to remove it.</p>' : ''}
       <button class="btn" id="fav-add-btn" style="background:var(--card);border:1px solid var(--border);margin-top:12px;padding:10px">+ Add a Card</button>
-      <button class="btn" id="fav-request-card-btn" style="background:none;border:none;color:var(--muted);font-size:12px;margin-top:4px;padding:6px">💡 Request a New Card</button>
+      <button class="btn" id="fav-request-card-btn" style="background:none;border:none;color:var(--muted);font-size:12px;margin-top:4px;padding:6px">${phqIco('bulb')} Request a New Card</button>
     </div>
   `;
 
@@ -1472,8 +1475,10 @@ async function renderFavoritesTab() {
       if (btn) btn.click();
     });
   });
-  document.querySelectorAll('.fav-move-up').forEach(b => b.addEventListener('click', () => moveFavoriteCard(b.dataset.id, 'up')));
-  document.querySelectorAll('.fav-move-down').forEach(b => b.addEventListener('click', () => moveFavoriteCard(b.dataset.id, 'down')));
+  const grid = $('favorites-grid');
+  wireHoldDrag(grid, { items: () => [...grid.children], drop: saveFavoriteOrder });
+  if (gripOf) { const g = grid.querySelector(`.fav-card[data-id="${gripOf}"] .hold-grip`); if (g) g.focus({ preventScroll: true }); }   // moved with the keyboard: stay on it
+  [...grid.children].forEach((wrap) => wireRowSwipe(wrap, { left: () => removeFavoriteCard(wrap.dataset.id) }));
   document.querySelectorAll('.fav-remove').forEach(b => b.addEventListener('click', () => removeFavoriteCard(b.dataset.id)));
   $('fav-add-btn').addEventListener('click', openAddFavoriteCardPicker);
   $('fav-request-card-btn').addEventListener('click', openRequestCardSheet);
@@ -1490,7 +1495,7 @@ async function renderFavoritesTab() {
 // new `kind` value or any server-side schema change.
 function openRequestCardSheet() {
   showSheet(`
-    <h3 style="margin:0 0 4px">💡 Request a New Card</h3>
+    <h3 style="margin:0 0 4px">${phqIco('bulb')} Request a New Card</h3>
     <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Have an idea for a card that's not in the picker? Send it straight to the developer.</p>
     <textarea class="form-input" id="fav-request-input" rows="4" placeholder="e.g. A card showing tomorrow's weather too" style="resize:vertical"></textarea>
     <div id="fav-request-status" style="font-size:12px;margin-top:8px"></div>
@@ -1519,14 +1524,16 @@ function openRequestCardSheet() {
   });
 }
 
-async function moveFavoriteCard(id, direction) {
-  const r = await apiFetch(`/api/favorite-cards/${id}/move`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ direction }) });
-  if (r && r.ok) renderFavoritesTab();
+async function saveFavoriteOrder() {
+  favoritesRenderGeneration++;                                      // a redraw already on its way still has the old order
+  const ids = [...$('favorites-grid').children].map((c) => Number(c.dataset.id));
+  let r = null;
+  try { r = await apiFetch('/api/favorite-cards/order', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ ids }) }); } catch { /* told below */ }
+  if (!r || !r.ok) showToast('❌ Could not save the new order.');
+  renderFavoritesTab();
 }
 async function removeFavoriteCard(id) {
-  if (!confirm('Remove this card from Favorites?')) return;
-  const r = await apiFetch(`/api/favorite-cards/${id}`, { method:'DELETE' });
-  if (r && r.ok) renderFavoritesTab();
+  await deleteWithUndo(`/api/favorite-cards/${id}`, 'Card removed', renderFavoritesTab, '#favorites-grid');
 }
 
 function openAddFavoriteCardPicker() {
@@ -1545,7 +1552,7 @@ function openAddFavoriteCardPicker() {
   `).join('');
   showSheet(`
     <h3 style="margin:0 0 4px">Add a Card</h3>
-    <p style="font-size:12px;color:var(--muted);margin:0 0 4px">Pick what to add to Favorites.</p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 4px">Pick what to add to Home.</p>
     <div style="max-height:60vh;overflow-y:auto">${listHtml}</div>
     <button class="btn" id="fav-pick-cancel" style="width:100%;margin-top:14px;background:var(--card);border:1px solid var(--border)">Cancel</button>
   `);
@@ -1696,13 +1703,13 @@ async function openPickScreenForFavoriteCard(type) {
   screens = (Array.isArray(screens) ? screens : []).filter(x => x.name && !String(x.device_id).startsWith('preview_'));
   if (FAVORITE_CARD_DEFS[type].screenFilter === 'tv') {
     screens = screens.filter(x => x.tv_control_type);
-    if (!screens.length) { showToast('No screen has TV control yet. Set it up in Devices, under TV Control, first.'); return; }
+    if (!screens.length) { showToast('No screen has TV control yet. Set it up in Screens, under TV Control, first.'); return; }
   }
-  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Devices first.'); return; }
+  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Screens first.'); return; }
   showSheet(`
     <h3 style="margin:0 0 10px">Which screen?</h3>
     <div style="display:flex;flex-direction:column;gap:8px">
-      ${screens.map(x => `<button class="fav-screen-pick-btn" data-device-id="${escapeHtml(x.device_id)}" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--text);font-size:14px;text-align:left"><span style="font-size:20px">🖥️</span><span style="min-width:0"><span style="display:block">${escapeHtml(x.name)}</span><span style="font-size:11px;color:var(--muted)">${x.online ? 'Online' : 'Offline'}${x.is_remote ? ' · mirror' : ''}</span></span></button>`).join('')}
+      ${screens.map(x => `<button class="fav-screen-pick-btn" data-device-id="${escapeHtml(x.device_id)}" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--text);font-size:14px;text-align:left"><span style="font-size:20px">${phqIco('screen')}</span><span style="min-width:0"><span style="display:block">${escapeHtml(x.name)}</span><span style="font-size:11px;color:var(--muted)">${x.online ? 'Online' : 'Offline'}${x.is_remote ? ' · mirror' : ''}</span></span></button>`).join('')}
     </div>
     <button class="btn" id="fav-screen-pick-cancel" style="width:100%;margin-top:14px;background:var(--card);border:1px solid var(--border)">Cancel</button>
   `);

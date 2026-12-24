@@ -6,8 +6,8 @@
 function photosSubtab() { try { return localStorage.getItem('photos_subtab') === 'presentations' ? 'presentations' : 'photos'; } catch { return 'photos'; } }
 function setPhotosSubtab(v) { try { localStorage.setItem('photos_subtab', v); } catch { /* not saved */ } }
 function photosSubtabBar(active) {
-  const b = (id, label) => `<button class="photos-subtab-btn" data-sub="${id}" style="flex:1;padding:9px 6px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;${active === id ? 'background:var(--accent);color:#fff' : 'background:transparent;color:var(--muted)'}">${label}</button>`;
-  return `<div style="display:flex;gap:4px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:3px;margin:0 0 14px">${b('photos', 'Photos')}${b('presentations', 'Presentations')}</div>`;
+  const b = (id, label) => `<button type="button" class="subtab-btn photos-subtab-btn${active === id ? ' active' : ''}" data-sub="${id}">${label}</button>`;
+  return `<div class="subtab-bar">${b('photos', 'Photos')}${b('presentations', 'Presentations')}</div>`;
 }
 function wirePhotosSubtabBar() {
   document.querySelectorAll('.photos-subtab-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -140,6 +140,15 @@ const presVisible = () => currentTab === 'photos' && photosSubtab() === 'present
 // each piece is its own element so the language catalog can translate it on its own
 const presSummary = (d) => `<span>${d.page_count === 1 ? '1 page' : `${d.page_count} pages`}</span> · <span>${d.interval_sec > 0 ? `every ${d.interval_sec} seconds` : 'by hand'}</span>${d.interval_sec > 0 && d.loop ? ' · <span>repeats</span>' : ''}`;
 
+// Its pictures go with it, so this one asks first instead of offering Undo.
+async function presDelete(kind, id, x) {
+  const deck = kind === 'deck';
+  if (!await appConfirm(`Delete "${x ? x.name : deck ? 'this presentation' : 'this playlist'}"? Any screen showing it will stop.`)) return;
+  const r = await apiFetch(`/api/${deck ? 'decks' : 'playlists'}/${id}`, { method: 'DELETE' });
+  if (r && r.error) { showToast('❌ ' + r.error); return; }
+  presEditId = presPlEditId = ''; renderPresentations();
+}
+
 async function renderPresentations() {
   stopPresPolling();
   if (presEditId) return renderDeckEditor(presEditId);
@@ -150,58 +159,39 @@ async function renderPresentations() {
   if (!Array.isArray(presPlaylists)) presPlaylists = [];
   if (!Array.isArray(presScreens)) presScreens = [];
   if (!presVisible()) return;
-  const deckCards = presDecks.length ? presDecks.map((d) => `
-    <div class="settings-card" style="padding:10px 12px;display:flex;gap:12px;align-items:center;margin-bottom:8px">
-      <div style="width:110px;height:62px;border-radius:8px;background:#000 center/contain no-repeat ${d.cover ? `url('${d.cover}')` : ''};flex:0 0 auto;border:1px solid var(--border)"></div>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(d.name)}</div>
-        <div style="font-size:12px;color:var(--muted)">${presSummary(d)}</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-          <button class="btn-mini pres-present-btn" data-kind="deck" data-id="${d.id}" ${d.page_count ? '' : 'disabled'} style="background:var(--accent);color:#fff;border-color:var(--accent)">▶ Present</button>
-          <button class="btn-mini pres-edit-btn" data-id="${d.id}">Edit</button>
-          <button class="btn-mini pres-del-btn" data-id="${d.id}" style="color:#c0392b">Delete</button>
-        </div>
-      </div>
-    </div>`).join('') : `<div class="empty-state"><div class="emoji">📽️</div><p>No presentations yet.<br>Upload a PDF or some pictures below.</p></div>`;
-  const plCards = presPlaylists.map((p) => `
-    <div class="settings-card" style="padding:10px 12px;margin-bottom:8px">
-      <div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📃 ${escapeHtml(p.name)}</div>
-      <div style="font-size:12px;color:var(--muted)">${presPlaylistSummary(p)}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn-mini pres-present-btn" data-kind="playlist" data-id="${p.id}" ${p.page_count ? '' : 'disabled'} style="background:var(--accent);color:#fff;border-color:var(--accent)">▶ Present</button>
-        <button class="btn-mini pres-pl-edit-btn" data-id="${p.id}">Edit</button>
-        <button class="btn-mini pres-pl-del-btn" data-id="${p.id}" style="color:#c0392b">Delete</button>
-      </div>
-    </div>`).join('');
+  // One short row each: tap it to edit, the round button shows it on a screen, swipe left deletes (Delete is also at the foot of the editor, for a mouse).
+  const row = (kind, x, pic, sub) => `<div class="swipe-wrap pr-wrap" data-kind="${kind}" data-id="${x.id}"><div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Delete</span></div>
+    <div class="settings-card swipe-card pr-row" role="button" tabindex="0">${pic}<div class="pr-main"><div class="pr-name">${escapeHtml(x.name)}</div><div class="pr-sub">${sub}</div></div>
+      <button type="button" class="pr-play pres-present-btn" data-kind="${kind}" data-id="${x.id}" title="Present" aria-label="Present" ${x.page_count ? '' : 'disabled'}>${phqIco('play')}</button></div></div>`;
+  const deckCards = presDecks.length ? presDecks.map((d) => row('deck', d, `<div class="pr-cover" style="background-image:${d.cover ? `url('${d.cover}')` : 'none'}"></div>`, presSummary(d))).join('')
+    : `<div class="empty-state"><div class="emoji">${phqIco('slides')}</div><p>No presentations yet.<br>Add a PDF or some pictures to start.</p></div>`;
+  const plCards = presPlaylists.map((p) => row('playlist', p, `<div class="pr-cover pr-cover-ic">${phqIco('slides')}</div>`, presPlaylistSummary(p))).join('');
   $('content').innerHTML = `
     ${photosSubtabBar('presentations')}
-    <div class="section-header" style="margin-top:4px">Presentations (${presDecks.length})</div>
-    <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">Show a slide deck, a menu, a schedule or any document full screen on a display. Step through it by hand (tap the screen, or use the remote below) or let it run on its own.</p>
+    <div class="ph-page">
     <div id="pres-remote"></div>
-    ${deckCards}
-    <div id="pres-progress" style="display:none;background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:14px 16px;margin:12px 0"></div>
     <input type="file" id="pres-file-input" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,.pptx,.ppt,.key,.odp" multiple style="display:none">
-    <div class="upload-zone" id="pres-upload-zone">
-      <div class="emoji">📄</div>
-      <p>Tap to upload a PDF or pictures</p>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px;margin:8px 2px 0;font-size:12px;color:var(--muted)">
-      <span>Quality</span>
-      <select class="form-input" id="pres-quality" style="width:auto;padding:6px 8px;font-size:12px"><option value="standard">Standard (full HD)</option><option value="high">High (4K screens, bigger files)</option></select>
-    </div>
-    <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Using PowerPoint, Keynote or Google Slides? Use File → Save as / Export → PDF, then upload the PDF here. Each page becomes a picture, so animations and videos don't play.</p>
-    <div class="section-header" style="margin-top:22px">Playlists (${presPlaylists.length})</div>
-    <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">A playlist runs several presentations and photos one after the other on a screen, in a loop.</p>
+    <div class="ph-add"><button type="button" class="btn btn-primary" id="pres-upload-zone">+ Add a PDF or pictures</button>${infoBtn('Show a slide deck, a menu, a schedule or any document full screen on a display. Step through it by hand (tap the screen, or use the remote below) or let it run on its own.<br><br>Using PowerPoint, Keynote or Google Slides? Use File → Save as / Export → PDF, then upload the PDF here. Each page becomes a picture, so animations and videos don\'t play.')}</div>
+    <div id="pres-progress" style="display:none"></div>
+    ${deckCards}
+    <div class="section-header">Playlists</div>
+    <p class="ph-note">A playlist runs several presentations and photos one after the other on a screen, in a loop.</p>
     ${plCards}
-    <button class="btn" id="pres-pl-new" style="background:var(--card);border:1px solid var(--border);padding:10px">+ New playlist</button>
-    <div class="section-header" style="margin-top:22px">Schedules</div>
-    <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">Have a screen show a presentation or playlist by itself during certain hours. Anything you start by hand wins until you stop it.</p>
+    <button class="btn ph-wide" id="pres-pl-new">+ New playlist</button>
+    <div class="section-header">Schedules</div>
+    <p class="ph-note">Have a screen show a presentation or playlist by itself during certain hours. Anything you start by hand wins until you stop it.</p>
     <div id="pres-schedules"></div>
-    <div class="section-header" style="margin-top:22px">Phone remote</div>
-    <div class="settings-card" style="padding:12px 14px">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Open this page on a phone to start and step through presentations without the app.</div>
-      <div id="pres-remote-url" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all;margin-bottom:8px">${escapeHtml(window.location.origin + '/remote')}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-mini" id="pres-remote-copy">Copy link</button><button class="btn-mini" id="pres-remote-open">Open</button></div>
+    <div class="section-header">More</div>
+    <div class="settings-card pr-card"><div class="pr-main">
+      <div class="pr-name">Phone remote</div>
+      <div class="pr-sub">Open this page on a phone to start and step through presentations without the app.</div>
+      <div id="pres-remote-url" class="notranslate">${escapeHtml(window.location.origin + '/remote')}</div>
+      <div class="pr-btns"><button class="btn-mini" id="pres-remote-copy">Copy link</button><button class="btn-mini" id="pres-remote-open">Open</button></div>
+    </div></div>
+    <div class="settings-card pr-card"><div class="pr-main">
+      <label class="pr-name" for="pres-quality">Picture quality</label>
+      <select class="form-input" id="pres-quality"><option value="standard">Standard (full HD)</option><option value="high">High (4K screens, bigger files)</option></select>
+    </div></div>
     </div>`;
   wirePhotosSubtabBar();
   presRemoteSig = '';                                                                  // a fresh page: the remote must draw itself again
@@ -212,22 +202,13 @@ async function renderPresentations() {
     const id = await presImportFiles(files, { quality: $('pres-quality').value });
     if (id) { presEditId = String(id); renderPresentations(); } else renderPresentations();
   });
-  document.querySelectorAll('.pres-edit-btn').forEach((b) => b.addEventListener('click', () => { presEditId = b.dataset.id; renderPresentations(); }));
-  document.querySelectorAll('.pres-del-btn').forEach((b) => b.addEventListener('click', async () => {
-    const d = presDecks.find((x) => String(x.id) === b.dataset.id);
-    if (!confirm(`Delete "${d ? d.name : 'this presentation'}"? Any screen showing it will stop.`)) return;
-    const r = await apiFetch(`/api/decks/${b.dataset.id}`, { method: 'DELETE' });
-    if (r && r.error) { showToast('❌ ' + r.error); return; }
-    renderPresentations();
-  }));
-  document.querySelectorAll('.pres-pl-edit-btn').forEach((b) => b.addEventListener('click', () => { presPlEditId = b.dataset.id; renderPresentations(); }));
-  document.querySelectorAll('.pres-pl-del-btn').forEach((b) => b.addEventListener('click', async () => {
-    const p = presPlaylists.find((x) => String(x.id) === b.dataset.id);
-    if (!confirm(`Delete "${p ? p.name : 'this playlist'}"? Any screen showing it will stop.`)) return;
-    const r = await apiFetch(`/api/playlists/${b.dataset.id}`, { method: 'DELETE' });
-    if (r && r.error) { showToast('❌ ' + r.error); return; }
-    renderPresentations();
-  }));
+  document.querySelectorAll('.pr-wrap').forEach((wrap) => {
+    const { kind, id } = wrap.dataset, card = wrap.querySelector('.swipe-card');
+    const edit = () => { if (kind === 'deck') presEditId = id; else presPlEditId = id; renderPresentations(); };
+    wireRowSwipe(wrap, { left: () => presDelete(kind, id, (kind === 'deck' ? presDecks : presPlaylists).find((x) => String(x.id) === id)) });
+    card.addEventListener('click', (e) => { if (!e.target.closest('.pr-play')) edit(); });
+    card.addEventListener('keydown', (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); edit(); } });
+  });
   $('pres-remote-copy').addEventListener('click', () => copyToClipboard(window.location.origin + '/remote'));
   $('pres-remote-open').addEventListener('click', () => window.open(window.location.origin + '/remote', '_blank'));
   $('pres-pl-new').addEventListener('click', () => {
@@ -340,10 +321,10 @@ function renderRemote(force) {
       body = `
         <div style="font-size:12px;color:var(--muted);margin-bottom:8px"><span class="notranslate">${escapeHtml(st.name || '')}</span> · <span>page ${st.index + 1} of ${st.page_count}</span> · <span>${auto ? 'running by itself' : 'stepping by hand'}</span>${st.source === 'schedule' ? ' · <span>scheduled</span>' : ''}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="prev" style="min-width:44px">◀</button>
-          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="${auto ? 'pause' : 'play'}" style="min-width:76px">${auto ? '❚❚ Pause' : '▶ Play'}</button>
-          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="next" style="min-width:44px">▶</button>
-          <select class="form-input pres-rc-goto"${dis} data-id="${id}" style="width:auto;padding:6px 8px;font-size:12px">${Array.from({ length: st.page_count }, (_, i) => `<option value="${i}" ${i === st.index ? 'selected' : ''}>Page ${i + 1}</option>`).join('')}</select>
+          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="prev" style="min-width:44px">${phqIco('left')}</button>
+          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="${auto ? 'pause' : 'play'}" style="min-width:76px">${auto ? phqIco('pause') + ' Pause' : phqIco('play') + ' Play'}</button>
+          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="next" style="min-width:44px">${phqIco('play')}</button>
+          <select class="form-input pres-rc-goto"${dis} data-id="${id}" style="width:auto">${Array.from({ length: st.page_count }, (_, i) => `<option value="${i}" ${i === st.index ? 'selected' : ''}>Page ${i + 1}</option>`).join('')}</select>
           <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="rotate_left" title="Turn this page a quarter turn to the left" style="min-width:44px">⟲</button>
           <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="rotate" title="Turn this page a quarter turn" style="min-width:44px">⟳</button>
           <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="stop" style="color:#c0392b">■ Stop</button>
@@ -351,14 +332,14 @@ function renderRemote(force) {
     } else {
       body = `
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <select class="form-input pres-rc-deck"${dis} data-id="${id}" style="width:auto;max-width:60%;padding:6px 8px;font-size:12px">${presTargetOptions('')}</select>
-          <button class="btn-mini pres-rc"${dis} data-id="${id}" data-a="start" style="background:var(--accent);color:#fff;border-color:var(--accent)">▶ Start</button>
+          <select class="form-input pres-rc-deck"${dis} data-id="${id}" style="flex:1;min-width:150px">${presTargetOptions('')}</select>
+          <button class="btn-mini go pres-rc"${dis} data-id="${id}" data-a="start">${phqIco('play')} Start</button>
         </div>`;
     }
     const pendHtml = pend ? `<div style="font-size:12px;color:var(--accent);margin-bottom:6px">${pend}</div>` : '';
-    return `<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-weight:600;font-size:13px;margin-bottom:6px">🖥️ ${escapeHtml(s.name)}${s.online ? '' : ' <span style="font-weight:400;color:var(--muted)">· offline</span>'}</div>${pendHtml}${body}</div>`;
+    return `<div class="pr-screen"><div class="pr-name">${escapeHtml(s.name)}${s.online ? '' : ' <span style="font-weight:400;color:var(--muted)">· offline</span>'}</div>${pendHtml}${body}</div>`;
   }).join('');
-  el.innerHTML = `<div class="settings-card" style="padding:12px 14px;margin-bottom:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="font-weight:600;font-size:14px;margin-bottom:2px">Remote control</div><button class="btn-mini pres-fs-open">⛶ Full-screen controller</button></div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start a presentation on a screen and step through it from here.</div>${presOpenCtlHtml('color:var(--text);margin-bottom:4px')}${rows}</div>`;
+  el.innerHTML = `<div class="settings-card pr-remote"><div class="pr-top"><div class="pr-name">Remote control</div><button class="btn-mini pres-fs-open">⛶ Full-screen controller</button></div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start a presentation on a screen and step through it from here.</div>${presOpenCtlHtml('color:var(--text);margin-bottom:4px')}${rows}</div>`;
   el.addEventListener('pointerdown', () => { presPressAt = Date.now(); });
   const fsBtn = el.querySelector('.pres-fs-open'); if (fsBtn) fsBtn.addEventListener('click', () => openPresentController());
   el.querySelectorAll('.pres-rc').forEach((b) => b.addEventListener('click', async () => {
@@ -377,12 +358,12 @@ function renderRemote(force) {
 function openPresentOn(kind, id) {
   const screens = presEligibleScreens();
   const item = (kind === 'playlist' ? presPlaylists : presDecks).find((x) => x.id === id);
-  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Devices first.'); return; }
+  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Screens first.'); return; }
   showSheet(`
     <h3 style="margin:0 0 4px">Present on which screen?</h3>
     <p style="font-size:12px;color:var(--muted);margin:0 0 10px">${escapeHtml(item ? item.name : '')}</p>
     <div style="display:flex;flex-direction:column;gap:8px">
-      ${screens.map((s) => `<button class="pres-pick-screen" data-id="${escapeHtml(s.device_id)}" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--text);font-size:14px;text-align:left"><span style="font-size:20px">🖥️</span><span>${escapeHtml(s.name)}<span style="display:block;font-size:11px;color:var(--muted)">${s.online ? (s.is_remote ? 'Online · mirror' : 'Online') : (s.is_remote ? 'Offline · mirror' : 'Offline')}</span></span></button>`).join('')}
+      ${screens.map((s) => `<button class="pres-pick-screen" data-id="${escapeHtml(s.device_id)}" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--text);font-size:14px;text-align:left"><span style="font-size:20px">${phqIco('screen')}</span><span>${escapeHtml(s.name)}<span style="display:block;font-size:11px;color:var(--muted)">${s.online ? (s.is_remote ? 'Online · mirror' : 'Online') : (s.is_remote ? 'Offline · mirror' : 'Offline')}</span></span></button>`).join('')}
     </div>
     ${presOpenCtlHtml('color:var(--text);margin-top:12px')}
     <button class="btn" id="pres-pick-cancel" style="width:100%;margin-top:14px;background:var(--card);border:1px solid var(--border)">Cancel</button>`);
@@ -411,13 +392,13 @@ function renderSchedules() {
   const el = $('pres-schedules');
   if (!el) return;
   const screens = presEligibleScreens();
-  if (!screens.length || (!presDecks.some((d) => d.page_count) && !presPlaylists.some((p) => p.page_count) && !presRecipes.length)) { el.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:0 2px">Add a presentation and name a screen in Devices to set a schedule.</div>`; return; }
+  if (!screens.length || (!presDecks.some((d) => d.page_count) && !presPlaylists.some((p) => p.page_count) && !presRecipes.length)) { el.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:0 2px">Add a presentation and name a screen in Screens to set a schedule.</div>`; return; }
   el.innerHTML = screens.map((s) => {
     const st = presStates[s.device_id] || {};
     const rules = Array.isArray(st.schedule) ? st.schedule : [];
     const id = escapeHtml(s.device_id);
-    return `<div class="settings-card" style="padding:12px 14px;margin-bottom:8px" data-id="${id}">
-      <div style="font-weight:600;font-size:13px;margin-bottom:8px">🖥️ ${escapeHtml(s.name)}</div>
+    return `<div class="settings-card" data-id="${id}">
+      <div class="pr-name" style="margin-bottom:10px">${escapeHtml(s.name)}</div>
       ${!presStates[s.device_id] ? `<div style="font-size:12px;color:var(--muted)">Checking…</div>` : st.error ? `<div style="font-size:12px;color:var(--muted)">Can't reach this screen right now.</div>` : `
       <div class="pres-sched-list" data-id="${id}">${rules.map((r) => presScheduleRowHtml(s.device_id, r)).join('')}</div>
       <button type="button" class="pres-sched-add btn-mini" data-id="${id}">+ Add hours</button>`}
@@ -464,19 +445,19 @@ async function renderDeckEditor(id) {
   const opt = (val, label, cur) => `<option value="${val}" ${String(cur) === String(val) ? 'selected' : ''}>${label}</option>`;
   const secs = [0, 5, 8, 10, 15, 20, 30, 45, 60, 120, 300];
   const pages = d.pages.map((p, i) => `
-    <div class="pres-page" data-id="${p.id}" data-own-rot="${p.rotation}" style="background:var(--card2);border:1px solid var(--border);border-radius:10px;overflow:hidden">
-      <div style="position:relative;aspect-ratio:16/9;background:#000;overflow:hidden;container-type:size">${presTurnedPic(p.thumb, p.rotation >= 0 ? p.rotation : d.rotation)}<span style="position:absolute;left:6px;top:4px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000">${i + 1}</span>${p.rotation >= 0 ? `<button class="pres-pg-rotreset" data-id="${p.id}" style="position:absolute;right:4px;top:4px;border:none;border-radius:6px;background:rgba(0,0,0,0.65);color:#fff;font-size:10px;padding:2px 6px;cursor:pointer">Reset turn</button>` : ''}</div>
-      <div style="display:flex;align-items:center;gap:4px;padding:5px 6px">
-        <button class="btn-mini pres-pg-move" data-id="${p.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Earlier" style="padding:4px 8px">◀</button>
-        <button class="btn-mini pres-pg-move" data-id="${p.id}" data-dir="1" ${i === d.pages.length - 1 ? 'disabled' : ''} title="Later" style="padding:4px 8px">▶</button>
-        <button class="btn-mini pres-pg-rot" data-id="${p.id}" title="Turn this page a quarter turn" style="padding:4px 8px${p.rotation >= 0 ? ';color:var(--accent);border-color:var(--accent)' : ''}">↻</button>
-        <select class="form-input pres-pg-secs" data-id="${p.id}" title="How long this page stays up" style="flex:1;min-width:0;padding:4px 4px;font-size:11px">${opt(0, 'Deck time', p.duration_sec)}${secs.filter((s) => s).map((s) => opt(s, `${s} s`, p.duration_sec)).join('')}</select>
-        <button class="btn-mini pres-pg-del" data-id="${p.id}" title="Remove this page" style="padding:4px 8px;color:#c0392b">✕</button>
+    <div class="pres-page" data-id="${p.id}" data-own-rot="${p.rotation}">
+      <div class="pres-page-pic">${presTurnedPic(p.thumb, p.rotation >= 0 ? p.rotation : d.rotation)}<span class="pres-page-n">${i + 1}</span></div>
+      <div class="pres-page-ctl">
+        <select class="form-input pres-pg-secs" data-id="${p.id}" title="How long this page stays up">${opt(0, 'Deck time', p.duration_sec)}${secs.filter((s) => s).map((s) => opt(s, `${s} s`, p.duration_sec)).join('')}</select>
+        <button class="btn-mini pres-pg-rot" data-id="${p.id}" title="Turn this page a quarter turn">↻</button>
+        ${p.rotation >= 0 ? `<button class="btn-mini pres-pg-rotreset" data-id="${p.id}">Reset turn</button>` : ''}
+        <button class="btn-mini pres-pg-del" data-id="${p.id}" title="Remove this page" style="color:#c0392b">✕</button>
       </div>
+      ${holdGripHtml()}
     </div>`).join('');
   $('content').innerHTML = `
-    <button class="btn-mini" id="pres-back" style="margin-bottom:10px">‹ All presentations</button>
-    <div class="settings-card" style="padding:12px 14px;margin-bottom:12px">
+    <div class="ph-page"><button class="btn-mini" id="pres-back" style="margin-bottom:12px">‹ All presentations</button>
+    <div class="settings-card">
       <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Name</label>
       <input class="form-input" id="pres-name" value="${escapeHtml(d.name)}" maxlength="80">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
@@ -491,14 +472,15 @@ async function renderDeckEditor(id) {
         <div style="flex:1;min-width:150px"><label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Behind the page</label>
           <select class="form-input" id="pres-bg">${opt('black', 'Black', d.background)}${opt('white', 'White', d.background)}${opt('blur', 'Blurred page', d.background)}</select></div>
       </div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" id="pres-loop" ${d.loop ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> Start again after the last page</label>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px"><input type="checkbox" id="pres-touch" ${d.touch ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> A tap or swipe on the screen steps through it</label>
+      <label class="ph-sw"><span>Start again after the last page</span><input type="checkbox" id="pres-loop" ${d.loop ? 'checked' : ''}></label>
+      <label class="ph-sw"><span>A tap or swipe on the screen steps through it</span><input type="checkbox" id="pres-touch" ${d.touch ? 'checked' : ''}></label>
     </div>
     <div class="section-header" style="margin-top:4px">Pages (${d.pages.length})</div>
-    <div id="pres-pages" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px">${pages}</div>
+    <div id="pres-pages">${pages}</div>
     <div id="pres-progress" style="display:none;background:var(--card2);border:1px solid var(--accent);border-radius:12px;padding:14px 16px;margin:12px 0"></div>
     <input type="file" id="pres-add-input" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,.pptx,.ppt,.key,.odp" multiple style="display:none">
-    <button class="btn btn-primary" id="pres-add-btn">+ Add pages from a PDF or pictures</button>`;
+    <button class="btn btn-primary" id="pres-add-btn">+ Add pages from a PDF or pictures</button><button type="button" class="sheet-delete" id="pres-del">Delete</button></div>`;
+  $('pres-del').addEventListener('click', () => presDelete('deck', String(d.id), d));
   $('pres-back').addEventListener('click', () => { presEditId = ''; renderPresentations(); });
   const save = async (patch) => { const r = await apiFetch(`/api/decks/${d.id}`, { method: 'PUT', body: JSON.stringify(patch) }); if (r && r.error) showToast('❌ ' + r.error); return r; };
   $('pres-name').addEventListener('change', () => save({ name: $('pres-name').value }));
@@ -521,20 +503,18 @@ async function renderDeckEditor(id) {
   }));
   $('pres-loop').addEventListener('change', () => save({ loop: $('pres-loop').checked }));
   $('pres-touch').addEventListener('change', () => save({ touch: $('pres-touch').checked }));
-  document.querySelectorAll('.pres-pg-move').forEach((b) => b.addEventListener('click', async () => {
-    const ids = d.pages.map((p) => p.id), i = ids.indexOf(Number(b.dataset.id)), j = i + Number(b.dataset.dir);
-    if (i < 0 || j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    const r = await apiFetch(`/api/decks/${d.id}/order`, { method: 'PUT', body: JSON.stringify({ pageIds: ids }) });
-    if (r && r.error) { showToast('❌ ' + r.error); return; }
+  const pageRows = () => [...$('pres-pages').children];
+  wireHoldDrag($('pres-pages'), { items: pageRows, drop: async () => {
+    const r = await apiFetch(`/api/decks/${d.id}/order`, { method: 'PUT', body: JSON.stringify({ pageIds: pageRows().map((x) => Number(x.dataset.id)) }) });
+    if (r && r.error) showToast('❌ ' + r.error);
     renderDeckEditor(d.id);
-  }));
+  } });
   document.querySelectorAll('.pres-pg-secs').forEach((s) => s.addEventListener('change', async () => {
     const r = await apiFetch(`/api/decks/${d.id}/pages/${s.dataset.id}`, { method: 'PUT', body: JSON.stringify({ duration_sec: Number(s.value) }) });
     if (r && r.error) showToast('❌ ' + r.error);
   }));
   document.querySelectorAll('.pres-pg-del').forEach((b) => b.addEventListener('click', async () => {
-    if (d.pages.length === 1 && !confirm('This is the last page. Remove it?')) return;
+    if (d.pages.length === 1 && !await appConfirm('This is the last page. Remove it?')) return;
     const r = await apiFetch(`/api/decks/${d.id}/pages/${b.dataset.id}`, { method: 'DELETE' });
     if (r && r.error) { showToast('❌ ' + r.error); return; }
     renderDeckEditor(d.id);
@@ -556,23 +536,22 @@ async function renderPlaylistEditor(id) {
   const tags = [...new Set((Array.isArray(photos) ? photos : []).flatMap((x) => String(x.tags || '').split(',').map((t) => t.trim()).filter(Boolean)))].sort();
   const secs = [3, 5, 8, 10, 15, 20, 30, 60];
   const rows = p.items.map((it, i) => `
-    <div class="pres-pl-item" data-i="${i}" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:6px">
-      <span style="font-size:18px">${it.kind === 'deck' ? '📽️' : '🖼️'}</span>
-      <div style="flex:1;min-width:120px"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.kind === 'deck' ? escapeHtml(it.label || 'Missing presentation') : (it.ref ? `<span>Photos tagged</span> ${escapeHtml(it.ref)}` : '<span>All photos</span>')}</div>
-        <div style="font-size:11px;color:var(--muted)">${it.pages === 1 ? '1 page' : `${it.pages} pages`}</div></div>
-      ${it.kind === 'photos' ? `<select class="form-input pres-pl-secs" data-i="${i}" title="Seconds per photo" style="width:auto;padding:4px 6px;font-size:12px">${secs.map((s) => `<option value="${s}" ${it.seconds === s ? 'selected' : ''}>${s} s</option>`).join('')}</select>` : ''}
-      <button class="btn-mini pres-pl-move" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Earlier" style="padding:4px 8px">◀</button>
-      <button class="btn-mini pres-pl-move" data-i="${i}" data-dir="1" ${i === p.items.length - 1 ? 'disabled' : ''} title="Later" style="padding:4px 8px">▶</button>
-      <button class="btn-mini pres-pl-rm" data-i="${i}" title="Remove this item" style="padding:4px 8px;color:#c0392b">✕</button>
+    <div class="pres-pl-item" data-i="${i}">
+      <span class="pr-ic">${it.kind === 'deck' ? phqIco('slides') : phqIco('photo')}</span>
+      <div class="pr-main"><div class="pr-name">${it.kind === 'deck' ? escapeHtml(it.label || 'Missing presentation') : (it.ref ? `<span>Photos tagged</span> ${escapeHtml(it.ref)}` : '<span>All photos</span>')}</div>
+        <div class="pr-sub">${it.pages === 1 ? '1 page' : `${it.pages} pages`}</div></div>
+      ${it.kind === 'photos' ? `<select class="form-input pres-pl-secs" data-i="${i}" title="Seconds per photo" style="width:auto">${secs.map((s) => `<option value="${s}" ${it.seconds === s ? 'selected' : ''}>${s} s</option>`).join('')}</select>` : ''}
+      <button class="btn-mini pres-pl-rm" data-i="${i}" title="Remove this item" style="color:#c0392b">✕</button>
+      ${holdGripHtml()}
     </div>`).join('');
   const withPages = (Array.isArray(decks) ? decks : []).filter((d) => d.page_count);
   $('content').innerHTML = `
-    <button class="btn-mini" id="pres-back" style="margin-bottom:10px">‹ All presentations</button>
-    <div class="settings-card" style="padding:12px 14px;margin-bottom:12px">
+    <div class="ph-page"><button class="btn-mini" id="pres-back" style="margin-bottom:12px">‹ All presentations</button>
+    <div class="settings-card">
       <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Name</label>
       <input class="form-input" id="pres-pl-nm" value="${escapeHtml(p.name)}" maxlength="80">
-      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" id="pres-pl-loop" ${p.loop ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> Start again after the last item</label>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px"><input type="checkbox" id="pres-pl-touch" ${p.touch ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> A tap or swipe on the screen steps through it</label>
+      <label class="ph-sw"><span>Start again after the last item</span><input type="checkbox" id="pres-pl-loop" ${p.loop ? 'checked' : ''}></label>
+      <label class="ph-sw"><span>A tap or swipe on the screen steps through it</span><input type="checkbox" id="pres-pl-touch" ${p.touch ? 'checked' : ''}></label>
     </div>
     <div class="section-header" style="margin-top:4px">Items (${p.items.length})</div>
     <p style="font-size:12px;color:var(--muted);margin:-4px 0 10px;padding:0 2px">Presentations keep their own timing, effect and look. Photos get the seconds you choose.</p>
@@ -580,7 +559,8 @@ async function renderPlaylistEditor(id) {
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">
       <select class="form-input" id="pres-pl-add-deck" style="width:auto;max-width:60%"><option value="">+ Add a presentation…</option>${withPages.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('')}</select>
       <select class="form-input" id="pres-pl-add-photos" style="width:auto;max-width:60%"><option value="__none">+ Add photos…</option><option value="">All photos in the slideshow</option>${tags.map((t) => `<option value="${escapeHtml(t)}">Photos tagged ${escapeHtml(t)}</option>`).join('')}</select>
-    </div>`;
+    </div><button type="button" class="sheet-delete" id="pres-pl-del">Delete</button></div>`;
+  $('pres-pl-del').addEventListener('click', () => presDelete('playlist', String(p.id), p));
   $('pres-back').addEventListener('click', () => { presPlEditId = ''; renderPresentations(); });
   const items = p.items.map((it) => ({ kind: it.kind, ref: it.ref, seconds: it.seconds }));
   const saveItems = async () => {
@@ -594,7 +574,8 @@ async function renderPlaylistEditor(id) {
   $('pres-pl-touch').addEventListener('change', () => save({ touch: $('pres-pl-touch').checked }));
   $('pres-pl-add-deck').addEventListener('change', () => { const v = $('pres-pl-add-deck').value; if (!v) return; items.push({ kind: 'deck', ref: v, seconds: 0 }); saveItems(); });
   $('pres-pl-add-photos').addEventListener('change', () => { const v = $('pres-pl-add-photos').value; if (v === '__none') return; items.push({ kind: 'photos', ref: v, seconds: 10 }); saveItems(); });
-  document.querySelectorAll('.pres-pl-move').forEach((b) => b.addEventListener('click', () => { const i = Number(b.dataset.i), j = i + Number(b.dataset.dir); if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; saveItems(); }));
+  const plRows = () => [...$('pres-pl-items').querySelectorAll('.pres-pl-item')];
+  if (p.items.length) wireHoldDrag($('pres-pl-items'), { items: plRows, drop: () => { const was = items.slice(); items.splice(0, items.length, ...plRows().map((x) => was[Number(x.dataset.i)])); saveItems(); } });
   document.querySelectorAll('.pres-pl-rm').forEach((b) => b.addEventListener('click', () => { items.splice(Number(b.dataset.i), 1); saveItems(); }));
   document.querySelectorAll('.pres-pl-secs').forEach((s) => s.addEventListener('change', () => { items[Number(s.dataset.i)].seconds = Number(s.value); saveItems(); }));
 }
@@ -606,7 +587,7 @@ let presFs = null;
 async function openPresentController(preferId) {
   closePresentController();
   const screens = presEligibleScreens();
-  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Devices first.'); return; }
+  if (!screens.length) { showToast('No screens yet. Connect a display and give it a name in Screens first.'); return; }
   const running = screens.find((s) => (presStates[s.device_id] || {}).active);
   const id = preferId && screens.some((s) => s.device_id === preferId) ? preferId : (running || screens[0]).device_id;
   const el = document.createElement('div');
@@ -708,9 +689,9 @@ function presFsRender(force) {
     body = `
       <div style="display:flex;gap:10px;flex:1;min-height:0;margin:8px 0">${pic(cur, 'Now', 3)}${pic(nxt, 'Next', 2)}</div>
       ${pend ? `<div style="text-align:center;color:#4A90D9;font-size:14px;margin-bottom:6px">${pend}</div>` : ''}
-      <div style="display:flex;gap:10px;height:34vh;max-height:300px;min-height:120px">${big('fs-prev', '◀', 1)}${big('fs-next', '▶', 1, '#4A90D9')}</div>
+      <div style="display:flex;gap:10px;height:34vh;max-height:300px;min-height:120px">${big('fs-prev', phqIco('left'), 1)}${big('fs-next', phqIco('right'), 1, '#4A90D9')}</div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px">
-        <button id="fs-play"${dis} style="${btn}padding:16px 4px;font-size:17px;white-space:nowrap">${auto ? '❚❚ Pause' : '▶ Play'}</button>
+        <button id="fs-play"${dis} style="${btn}padding:16px 4px;font-size:17px;white-space:nowrap">${auto ? phqIco('pause') + ' Pause' : phqIco('play') + ' Play'}</button>
         <button id="fs-rotate-left"${dis} style="${btn}padding:16px 4px;font-size:24px" aria-label="Turn left" title="Turn this page a quarter turn to the left">⟲</button>
         <button id="fs-rotate"${dis} style="${btn}padding:16px 4px;font-size:24px" aria-label="Turn right" title="Turn this page a quarter turn to the right">⟳</button>
         <button id="fs-stop"${dis} style="${btn}padding:16px 4px;font-size:17px;color:#e0584c;white-space:nowrap">■ Stop</button>
@@ -721,12 +702,12 @@ function presFsRender(force) {
         <div style="color:#9aa6c0">Nothing is showing on this screen.</div>
         ${pend ? `<div style="color:#4A90D9">${pend}</div>` : ''}
         <select class="fs-target"${dis} style="font:inherit;font-size:18px;padding:14px;border-radius:12px;background:#262d44;color:#fff;border:1px solid rgba(255,255,255,0.15);max-width:90%">${presTargetOptions('')}</select>
-        <button id="fs-start"${dis} style="${btn}padding:18px 40px;font-size:22px;background:#4A90D9">▶ Start</button>
+        <button id="fs-start"${dis} style="${btn}padding:18px 40px;font-size:22px;background:#4A90D9">${phqIco('play')} Start</button>
       </div>`;
   }
   f.el.innerHTML = `
     <div style="display:flex;align-items:center;gap:8px">
-      <select id="fs-screen" style="font:inherit;font-size:15px;padding:8px;border-radius:10px;background:#262d44;color:#fff;border:1px solid rgba(255,255,255,0.15);min-width:0;flex:1">${screens.map((s) => `<option value="${escapeHtml(s.device_id)}" ${s.device_id === f.id ? 'selected' : ''}>🖥️ ${escapeHtml(s.name)}</option>`).join('')}</select>
+      <select id="fs-screen" style="font:inherit;font-size:15px;padding:8px;border-radius:10px;background:#262d44;color:#fff;border:1px solid rgba(255,255,255,0.15);min-width:0;flex:1">${screens.map((s) => `<option value="${escapeHtml(s.device_id)}" ${s.device_id === f.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select>
       <button id="fs-exit" style="${btn}padding:10px 16px;font-size:16px;white-space:nowrap;flex:none" aria-label="Close">✕ Exit</button>
     </div>
     ${st.active ? `<div id="fs-now" style="display:flex;gap:6px;font-size:13px;color:#9aa6c0;margin-top:6px;min-width:0"><span class="notranslate" style="flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(st.name || '')}</span><span style="flex:none;white-space:nowrap">· ${st.index + 1} / ${st.page_count}${st.source === 'schedule' ? ' · <span>scheduled</span>' : ''}</span></div>` : ''}

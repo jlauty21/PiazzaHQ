@@ -62,7 +62,7 @@ function wrap(text, size, bold, max) {
     const flush = () => { if (line) out.push(line); line = ''; };
     for (let w of words) {
       while (width(w, size, bold) > max) {                       // a long word: cut it to fit
-        let cut = w.length; while (cut > 1 && width(w.slice(0, cut), size, bold) > max) cut--;
+        let cut = 1; while (cut < w.length && width(w.slice(0, cut + 1), size, bold) <= max) cut++;   // counted up from the front: counting down froze the server for minutes on a word of thousands of letters
         flush(); out.push(w.slice(0, cut)); w = w.slice(cut);
       }
       const tryLine = line ? line + ' ' + w : w;

@@ -133,6 +133,7 @@ let _lastUserTouchAt = 0; // the last touch, click or key press on this screen
 // A popup is open or a text field has focus. Rotating widgets (14-widget-rotation.js) stand still on this alone; a screen switch also waits after a touch.
 function displayPopupOrTypingOpen() {
   if (BUSY_OVERLAY_IDS.some((id) => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; })) return true;
+  if (document.querySelector('.app-dialog')) return true;                 // a question is waiting for its answer
   const a = document.activeElement;
   return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable));
 }
@@ -354,7 +355,7 @@ function renderLayoutSwitcherAdvancedSettings(w) {
   if (!targets.length) return '<p class="was-hint">No layouts or displays are assigned to this switcher yet. Choose them in the app.</p>';
   const names = (w.switcherNames && typeof w.switcherNames === 'object') ? w.switcherNames : {};
   return `
-    <p class="was-hint">Give a button a name of your own, such as Dinner instead of Saved Layout 3. Leave a name empty to keep the layout's or display's own name.</p>
+    <p class="was-hint">Give a button a name of your own, such as Dinner instead of Template 3. Leave a name empty to keep the layout's or display's own name.</p>
     <div class="was-section-label">Button Names</div>
     ${targets.map(t => `
       <div class="was-row">
@@ -450,7 +451,7 @@ async function switchToLayoutTarget(target, callerTag) {
   // specifically so the real kiosk experience stays completely
   // frictionless — this only fires while actively editing.
   if (editModeActive) {
-    const ok = confirm('Switching now will REPLACE the current layout — including anything not yet saved elsewhere — with the target layout. This can\'t be undone. Continue?');
+    const ok = await appConfirm('Switching now will REPLACE the current layout — including anything not yet saved elsewhere — with the target layout. This can\'t be undone. Continue?', { ok: 'Switch' });
     if (!ok) return;
   }
   const key = switcherTargetKey(target);
@@ -612,7 +613,7 @@ async function switchToLayoutTarget(target, callerTag) {
     // on every single automatic switch is disruptive rather than
     // informative, confirmed as a real complaint, not a hypothetical.
     if (callerTag !== 'schedule-engine') {
-      showDisplayToast('👁️ Previewing — not saved (editing a real display here, not a screen).');
+      showDisplayToast('Previewing — not saved (editing a real display here, not a screen).');
     }
     return;
   }

@@ -53,7 +53,7 @@
     {
       id: 'laundry-swap', title: 'Laundry swapped?', blurb: 'The washer and how long it has been that way, and whether the laundry has been swapped yet: it counts as swapped once the washer door has been opened since the washer last changed.',
       slots: [{ key: 'washer', label: 'Washer', domains: ['sensor', 'binary_sensor', 'switch', 'input_select'] }, { key: 'door', label: 'Washer door', domains: ['binary_sensor', 'sensor'] }],
-      fields: [{ key: 'wname', label: 'Washer label', def: 'Washer' }, { key: 'swapped', label: 'When swapped, say', def: 'Laundry was swapped ✅' }, { key: 'needs', label: 'Until then, say', def: 'Laundry needs to be swapped 🧺' }],
+      fields: [{ key: 'wname', label: 'Washer label', def: 'Washer' }, { key: 'swapped', label: 'When swapped, say', def: 'Laundry was swapped' }, { key: 'needs', label: 'Until then, say', def: 'Laundry needs to be swapped' }],
       build: (v) => v.wname + ': **' + S.title(v.washer) + '** for ' + S.since(v.washer) + '\n'
         + '{% if states.' + okId(v.door) + '.last_changed > states.' + okId(v.washer) + '.last_changed %}**' + v.swapped + '**{% else %}**' + v.needs + '**{% endif %}',
     },
@@ -492,10 +492,10 @@
       });
       renderFields(form, rc, vals, update);
       m.card.querySelector('.htb-cancel').addEventListener('click', m.close);
-      go.addEventListener('click', () => {
+      go.addEventListener('click', async () => {
         if (!ready()) return;
         const tpl = rc.build(vals);
-        if (box.value.trim() && box.value.trim() !== tpl && !confirm('Replace what you have written with this recipe?')) return;
+        if (box.value.trim() && box.value.trim() !== tpl && !await window.appConfirm('Replace what you have written with this recipe?', { ok: 'Replace' })) return;
         m.close(); setWhole(box, tpl);
       });
       update();
@@ -545,9 +545,9 @@
         prev.hidden = false; prev.textContent = 'Asking Home Assistant…';
         const r = await previewP(line);
         if (r && r.error) prev.textContent = explainError(r.error); else prev.innerHTML = boldHtml((r && r.text) || '');
-        const finish = (all) => {
+        const finish = async (all) => {
           const tpl = all.join('\n');
-          if (box.value.trim() && box.value.trim() !== tpl && !confirm('Replace what you have written with this?')) return;
+          if (box.value.trim() && box.value.trim() !== tpl && !await window.appConfirm('Replace what you have written with this?', { ok: 'Replace' })) return;
           m.close(); setWhole(box, tpl);
         };
         act('Use this', 'htb-primary', () => finish(lines.concat([line])));

@@ -14,6 +14,7 @@ function runSetupWizard(s0) {
   const wiz = document.getElementById('setup-wizard');
   if (!wiz) { return; }
   wiz.style.display = 'block';
+  document.body.style.overflow = 'hidden';      // only the wizard scrolls, not the app behind it
   let role = null;          // 'host' | 'slave'
   let step = 1;
   let keyModeActive = false; // step 6: email signup vs. pasting an existing key directly
@@ -40,6 +41,10 @@ function runSetupWizard(s0) {
       if (pinWrap) pinWrap.style.display = (role === 'slave') ? 'none' : '';
     }
     document.getElementById('wiz-back').style.display = (n === 1) ? 'none' : '';
+    wiz.scrollTop = 0;
+    // Where we are: one dot per step this device will see
+    const path = role === 'slave' ? [1, 2, 3] : [1, 3, 4, 5, 6];
+    document.getElementById('wiz-dots').innerHTML = path.map((p) => `<i class="${p === n ? 'on' : path.indexOf(p) < path.indexOf(n) ? 'done' : ''}"></i>`).join('');
     // Skip applies to step 3 (optional basics), step 4 (optional theme), and
     // step 5 (optional Home Assistant) — step 6 (email) is required, not
     // skippable, and doesn't exist at all for a slave device.
@@ -55,7 +60,7 @@ function runSetupWizard(s0) {
   {
     const cur = (window.i18n && i18n.lang) || 'en';
     wiz.querySelectorAll('.wiz-lang-btn').forEach(b => {
-      if (b.dataset.lang === cur) b.style.borderColor = '#4A6CF7';
+      b.classList.toggle('on', b.dataset.lang === cur);
       b.addEventListener('click', async () => {
         if (b.dataset.lang === cur) return;
         try { await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ui_language: b.dataset.lang }) }); } catch {}
@@ -67,8 +72,7 @@ function runSetupWizard(s0) {
   // Role selection
   wiz.querySelectorAll('.wiz-role').forEach(btn => btn.addEventListener('click', () => {
     role = btn.dataset.role;
-    wiz.querySelectorAll('.wiz-role').forEach(b => b.style.borderColor = '#283149');
-    btn.style.borderColor = '#4A6CF7';
+    wiz.querySelectorAll('.wiz-role').forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
     document.getElementById('wiz-next').style.display = '';
   }));
 
@@ -171,16 +175,15 @@ function runSetupWizard(s0) {
     if (grid.dataset.built) return; // build once
     grid.dataset.built = '1';
     grid.innerHTML = WIZARD_THEME_IDS.map(id => `
-      <div class="wiz-theme-card" data-theme="${id}" style="border:2px solid #283149;border-radius:12px;overflow:hidden;cursor:pointer;background:#171c2c">
-        <div style="height:52px;background:${TEMPLATE_SWATCH[id] || '#222'};display:flex;align-items:center;justify-content:center;font-size:22px">
-          ${TEMPLATE_EMOJI[id] || '🎨'}
-        </div>
-        <div style="padding:6px 4px;text-align:center;font-size:10px;color:#cfd6e6;text-transform:capitalize">${id}</div>
-      </div>`).join('');
+      <button type="button" class="wiz-theme-card" data-theme="${id}" aria-pressed="false">
+        <span class="wiz-sw" style="background:${TEMPLATE_SWATCH[id] || '#222'}"></span>
+        <b>${id}</b>
+      </button>`).join('');
+    // their real names ("Flight Deck", not "flightdeck"), as the theme picker shows them
+    apiFetch('/api/templates').then(list => (Array.isArray(list) ? list : []).forEach(x => { const b = grid.querySelector(`[data-theme="${x.id}"] b`); if (b) b.textContent = x.name; })).catch(() => {});
     grid.querySelectorAll('.wiz-theme-card').forEach(card => card.addEventListener('click', () => {
       selectedTheme = (selectedTheme === card.dataset.theme) ? '' : card.dataset.theme; // tap again to deselect
-      grid.querySelectorAll('.wiz-theme-card').forEach(c => c.style.borderColor = '#283149');
-      if (selectedTheme) card.style.borderColor = '#4A6CF7';
+      grid.querySelectorAll('.wiz-theme-card').forEach(c => { const on = c.dataset.theme === selectedTheme; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
     }));
   }
 
@@ -384,10 +387,9 @@ function runSetupWizard(s0) {
       const input = document.getElementById('wiz-loc');
       const next = document.getElementById('wiz-next');
       const box = document.createElement('div');
-      box.style.cssText = 'margin:-6px 0 16px';
+      box.className = 'wiz-places';
       const p = document.createElement('div');
       p.textContent = 'That matched more than one place — which is yours?';
-      p.style.cssText = 'color:#cfd6e6;font-size:12px;margin-bottom:6px';
       box.appendChild(p);
       const back = document.getElementById('wiz-back');
       const done = (c) => { box.remove(); next.disabled = false; back.disabled = false; resolve(c); };
@@ -395,11 +397,11 @@ function runSetupWizard(s0) {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = text;
-        b.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;background:#171c2c;border:1px solid #283149;border-radius:10px;padding:11px 13px;color:' + (muted ? '#9aa3b8' : '#fff') + ';font-size:14px;cursor:pointer';
+        b.className = 'wiz-btn' + (muted ? ' quiet' : '');
         b.addEventListener('click', () => done(c));
         box.appendChild(b);
       };
-      for (const c of candidates) mk('📍 ' + (c.label || c.display_name || ''), c, false);
+      for (const c of candidates) mk('' + (c.label || c.display_name || ''), c, false);
       mk('Skip — I’ll set it later in Settings', null, true);
       input.insertAdjacentElement('afterend', box);
       next.disabled = true; back.disabled = true; // the choice has to be made (or skipped) before leaving the step
@@ -531,12 +533,11 @@ function runSetupWizard(s0) {
 // getting-started checklist below, at the person's own pace, than crammed
 // into a tour they're likely to click through without reading.
 const TOUR_STEPS = [
-  { selector: '.tab[data-tab="favorites"]', title: 'Favorites', text: "The first thing you'll see when you open the app — quick actions and at-a-glance status, picked by you. Tap + Add a Card to build it out." },
+  { selector: '.tab[data-tab="favorites"]', title: 'Home page', text: "The first thing you'll see when you open the app — quick actions and at-a-glance status, picked by you. Tap + Add a Card to build it out." },
   { selector: '.tab[data-tab="calendars"]', title: 'Your calendar', text: "Add events, see what's coming up, and manage everything that shows on the wall display's calendar." },
-  { selector: '.tab[data-tab="photos"]', title: 'Photos', text: 'Upload photos here to run as a slideshow on the display — a whole family album, not just one dashboard.' },
-  { selector: '.tab[data-tab="layout"]', title: 'Layout', text: 'Pick a theme and arrange what shows on the display — drag widgets around, resize them, make it yours.' },
-  { selector: '.tab[data-tab="displays"]', title: 'Devices', text: 'Every screen connected to your account shows up here, including a spot to add more if you want multiple displays.' },
-  { selector: '.tab[data-tab="settings"]', title: 'Settings', text: 'Weather, remote access, and everything else lives here — including a link to see this tour again, if you ever want to.' },
+  { selector: '.tab[data-tab="family"]', title: 'Family', text: 'Chores, meals, lists, messages and more for everyone at home.' },
+  { selector: '.tab[data-tab="displays"]', title: 'Screens', text: 'Every screen you have, and the layouts they show. Pick a theme, move widgets around, or add another screen here.' },
+  { selector: '#nav-more, .tab[data-tab="settings"]', title: 'Photos and Settings', text: 'Upload photos for the slideshow, and set up weather, remote access and everything else. You can take this tour again from Settings.' },
 ];
 let _tourIndex = 0;
 
@@ -548,9 +549,12 @@ function startTour() {
   showTourStep(0);
 }
 
+// The first one that is on the screen: More on a phone, Settings on a computer.
+const tourTarget = (step) => [...document.querySelectorAll(step.selector)].find((e) => e.offsetWidth);
+
 function showTourStep(i) {
   const step = TOUR_STEPS[i];
-  const el = document.querySelector(step.selector);
+  const el = tourTarget(step);
   if (!el) { nextTourStep(); return; } // skip a step whose target isn't present for some reason
   el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   // The tab bar scrolls horizontally on narrow screens — give that a moment
@@ -560,7 +564,9 @@ function showTourStep(i) {
 
 function positionTourStep(el, i) {
   const step = TOUR_STEPS[i];
-  const r = el.getBoundingClientRect();
+  let r = el.getBoundingClientRect();
+  const photos = el.dataset.tab === 'settings' && document.querySelector('.tab[data-tab="photos"]');      // on a computer Photos is its own button, above Settings: light up both
+  if (photos && photos.offsetWidth) { const p = photos.getBoundingClientRect(), x = Math.min(p.left, r.left), y = Math.min(p.top, r.top); r = new DOMRect(x, y, Math.max(p.right, r.right) - x, Math.max(p.bottom, r.bottom) - y); }
   const PAD = 6;
   const spot = document.getElementById('tour-spotlight');
   spot.style.top = (r.top - PAD) + 'px';
@@ -579,7 +585,7 @@ function positionTourStep(el, i) {
   const calloutHeight = callout.offsetHeight || 140;
   const spaceBelow = window.innerHeight - r.bottom;
   const top = (spaceBelow > calloutHeight + 24) ? (r.bottom + 14) : Math.max(10, r.top - calloutHeight - 14);
-  const left = Math.min(Math.max(10, r.left), window.innerWidth - 316);
+  const left = Math.min(Math.max(10, r.left), window.innerWidth - callout.offsetWidth - 10);
   callout.style.top = top + 'px';
   callout.style.left = left + 'px';
 }
@@ -602,7 +608,7 @@ if (document.getElementById('tour-skip')) document.getElementById('tour-skip').a
 window.addEventListener('resize', () => {
   const spot = document.getElementById('tour-spotlight');
   if (spot && spot.style.display === 'block') {
-    const el = document.querySelector(TOUR_STEPS[_tourIndex].selector);
+    const el = tourTarget(TOUR_STEPS[_tourIndex]);
     if (el) positionTourStep(el, _tourIndex);
   }
 });
@@ -638,12 +644,12 @@ function checkHostConflict(s) {
     document.querySelectorAll('#host-conflict-modal button').forEach(b => b.disabled = true);
     try {
       const r = await apiFetch('/api/resolve-host-conflict', { method: 'POST', body: JSON.stringify({ action }) });
-      if (r && r.error) { statusEl.textContent = '❌ ' + r.error; document.querySelectorAll('#host-conflict-modal button').forEach(b => b.disabled = false); return; }
+      if (r && r.error) { phqSay(statusEl, '❌ ' + r.error); document.querySelectorAll('#host-conflict-modal button').forEach(b => b.disabled = false); return; }
       document.getElementById('host-conflict-modal').style.display = 'none';
       if (action === 'slave') showToast('Saved — finish setting the other device\u2019s address under Settings → Multi-Device.');
       else showToast('Saved ✓');
     } catch {
-      statusEl.textContent = '❌ Could not reach the update server — try again in a moment.';
+      statusEl.textContent = 'Could not reach the update server — try again in a moment.';
       document.querySelectorAll('#host-conflict-modal button').forEach(b => b.disabled = false);
     }
   };
@@ -838,7 +844,7 @@ async function installUpdateFromBanner() {
   if (!banner) return;
   banner.onclick = null; // prevent double-taps while this is in flight
   banner.style.cursor = 'default';
-  banner.textContent = '⏳ Downloading and installing the update…';
+  banner.textContent = 'Downloading and installing the update…';
   let resp = null;
   let networkError = false;
   try {
@@ -875,7 +881,7 @@ async function installUpdateFromBanner() {
       } catch { /* still restarting — keep polling */ }
       if (tries > 60) { // ~60s — download + restart can take a little longer
         clearInterval(iv);
-        banner.textContent = "⚠️ Taking longer than expected — tap to check Settings.";
+        banner.textContent = "Taking longer than expected — tap to check Settings.";
         banner.onclick = () => document.querySelector('.tab[data-tab="settings"]').click();
         banner.style.cursor = 'pointer';
       }
@@ -891,7 +897,7 @@ async function installUpdateFromBanner() {
     // logging server-side), so the response body was the ONLY place the
     // real reason ever existed.
     const reason = (resp && resp.error) ? resp.error : 'Unknown error.';
-    banner.textContent = `❌ Update failed: ${reason}`;
+    banner.textContent = `Update failed: ${reason}`;
     banner.onclick = () => document.querySelector('.tab[data-tab="settings"]').click();
     banner.style.cursor = 'pointer';
   }
@@ -913,10 +919,10 @@ async function checkFleetUpdateStatus() {
         try { const v = await apiFetch('/api/version'); inContainer = !!(v && v.deployment === 'container'); } catch {}
         if (inContainer) {
           const cmd = 'docker compose pull && docker compose up -d';
-          serverBanner.textContent = `🐳 Version ${info.latestVersion} is available. To update, run: ${cmd} (tap to copy)`;
+          serverBanner.textContent = `Version ${info.latestVersion} is available. To update, run: ${cmd} (tap to copy)`;
           serverBanner.onclick = () => { try { navigator.clipboard.writeText(cmd); showToast('Command copied'); } catch { showToast(cmd, 6000); } };
         } else {
-          serverBanner.textContent = `🆕 Version ${info.latestVersion} is available — tap to update.`;
+          serverBanner.textContent = `Version ${info.latestVersion} is available — tap to update.`;
           serverBanner.onclick = installUpdateFromBanner;
         }
         serverBanner.style.display = 'block';
@@ -981,7 +987,7 @@ async function checkFleetUpdateStatus() {
     const dismissedToday = localStorage.getItem('fleet_behind_banner_dismissed_on') === today;
     if (behind.length && !inGracePeriod) {
       if (fleetBanner && fleetText && !dismissedToday) {
-        fleetText.textContent = `⚠️ ${behind.length} screen${behind.length===1?'':'s'} ${behind.length===1?'is':'are'} running an older version — tap to push the update.`;
+        phqSay(fleetText, `⚠️ ${behind.length} screen${behind.length===1?'':'s'} ${behind.length===1?'is':'are'} running an older version — tap to push the update.`);
         fleetBanner.style.display = 'flex';
         if (fleetClose) {
           fleetClose.onclick = (e) => {
@@ -1021,9 +1027,9 @@ async function checkLicenseGraceBanner() {
     if (localStorage.getItem('license_grace_banner_dismissed_on') === today) { banner.style.display = 'none'; return; }
     const daysSince = Math.floor((Date.now() - noLicenseSince) / 86_400_000);
     const daysLeft = 7 - daysSince;
-    textEl.textContent = daysLeft > 0
-      ? `⚠️ A license is required — ${daysLeft} day${daysLeft === 1 ? '' : 's'} left before the wall display stops working. Tap to add one.`
-      : `⚠️ The wall display has stopped working — tap to add a license key.`;
+    phqSay(textEl, daysLeft > 0
+      ? `A license is required — ${daysLeft} day${daysLeft === 1 ? '' : 's'} left before the wall display stops working. Tap to add one.`
+      : `⚠️ The wall display has stopped working — tap to add a license key.`);
     textEl.onclick = () => document.querySelector('.tab[data-tab="settings"]').click();
     if (closeBtn) {
       closeBtn.onclick = (e) => {
@@ -1064,27 +1070,11 @@ function waitFor(selector, callback, attempts) {
   setTimeout(() => waitFor(selector, callback, attempts - 1), 50);
 }
 
-// Switches to Settings AND opens Feedback & Ideas specifically (it lives
-// two accordion levels deep: the outer Advanced group, then its own
-// section within that group) — rather than just landing on Settings' own
-// top and leaving the person to find and expand it themselves.
+// Switches to Settings AND opens Feedback & Ideas, rather than landing on the list and leaving the person to find it.
 function openFeedbackSection() {
   const settingsTab = document.querySelector('.tab[data-tab="settings"]');
   if (settingsTab) settingsTab.click();
-  waitFor('.acc-section[data-acc="Advanced"] > .acc-head', (advancedToggle) => {
-    const advancedSection = advancedToggle.closest('.acc-section');
-    if (advancedSection && !advancedSection.classList.contains('open')) advancedToggle.click();
-    // The Feedback & Ideas section only exists in the DOM once Advanced's
-    // own inner accordion has been built (it's built up-front by
-    // transformSettingsToAccordion() regardless of open/closed state, so
-    // this should already be present — waitFor here mainly guards against
-    // any remaining render timing rather than an open/closed dependency).
-    waitFor('.acc-section[data-acc="Feedback & Ideas"] > .acc-head', (fbToggle) => {
-      const fbSection = fbToggle.closest('.acc-section');
-      if (fbSection && !fbSection.classList.contains('open')) fbToggle.click();
-      fbToggle.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  });
+  waitFor('.acc-section[data-acc="Feedback & Ideas"] > .acc-head', (head) => { if (!head.closest('.acc-section').classList.contains('open')) head.click(); });
 }
 
 // Per-thread dismissal, NOT per-day. The previous version tracked
@@ -1116,8 +1106,8 @@ async function checkFeedbackReplyBanner() {
     const newThreads = threads.filter(t => !dismissedSet.has(feedbackThreadSignature(t)));
     if (!newThreads.length) { banner.style.display = 'none'; return; }
     textEl.textContent = newThreads.length === 1
-      ? `💬 The developer replied to your feedback — tap to view.`
-      : `💬 The developer replied to ${newThreads.length} of your feedback threads — tap to view.`;
+      ? `The developer replied to your feedback — tap to view.`
+      : `The developer replied to ${newThreads.length} of your feedback threads — tap to view.`;
     // One new thread → open the conversation directly (and mark it seen);
     // several → the Feedback section, where each is a tappable row.
     if (newThreads.length === 1 && typeof window.__openFeedbackThread === 'function') {
@@ -1168,9 +1158,9 @@ async function checkHaAlertBannerApp() {
       alerts = alerts.filter(n => n && n.kind !== 'ha-alert');
     }
     if (!alerts.length) { banner.style.display = 'none'; return; }
-    textEl.textContent = alerts.length === 1
+    phqSay(textEl, alerts.length === 1
       ? `⚠ ${alerts[0].body || alerts[0].title || 'Alert'}`
-      : `⚠ ${alerts.length} alerts active — tap to review`;
+      : `⚠ ${alerts.length} alerts active — tap to review`);
     textEl.onclick = () => { const t = document.querySelector('.tab[data-tab="settings"]'); if (t) t.click(); };
     if (closeBtn) closeBtn.onclick = async (e) => {
       e.stopPropagation();
@@ -1327,9 +1317,9 @@ const PROFILE_ACTIVE_KEY = 'piazzahq_profile_id';
 const PROFILE_ALWAYS_TABS = ['favorites', 'calendars', 'settings'];
 const PROFILE_HIDEABLE_TABS = [
   { id: 'photos', label: 'Photos' },
-  { id: 'layout', label: 'Layout' },
-  { id: 'displays', label: 'Devices' },
-  { id: 'family', label: 'Family Hub' },
+  { id: 'layout', label: 'Layouts' },
+  { id: 'displays', label: 'Screens' },
+  { id: 'family', label: 'Family' },
 ];
 const PROFILE_FEATURES = [
   { key: 'ha', label: 'Home Assistant', hint: 'smart-home cards, widgets & alerts' },
@@ -1342,7 +1332,7 @@ const PROFILE_PRESET_MAP = {
 };
 const PROFILE_PRESET_LABELS = { basic: 'Basic', intermediate: 'Intermediate', advanced: 'Advanced', custom: 'Custom' };
 const PROFILE_COLORS = ['#4A90D9', '#E0655B', '#3FB27F', '#B87BD6', '#E0983B', '#4CB0C4', '#D96BA0', '#7C83E0'];
-const PROFILE_TAB_LABELS = { favorites: 'Favorites', calendars: 'Calendar', photos: 'Photos', layout: 'Layout', displays: 'Devices', family: 'Family Hub', settings: 'Settings' };
+const PROFILE_TAB_LABELS = { favorites: 'Home page', calendars: 'Calendar', photos: 'Photos', layout: 'Layouts', displays: 'Screens', family: 'Family', settings: 'Settings' };
 
 function profileParseJson(v, fallback) {
   try { const x = JSON.parse(v); return x == null ? fallback : x; } catch { return fallback; }
@@ -1487,7 +1477,7 @@ function openProfilePicker() {
   ov.innerHTML = `
     <h2>Who's using this?</h2>
     <div class="pf-grid">${PROFILES.map(p =>
-      `<button class="pf-person" data-id="${p.id}">${profileAvatarHtml(p, 64)}<span class="nm">${escapeHtml(p.name)}${p.has_pin ? ' 🔒' : ''}</span></button>`).join('')}</div>
+      `<button class="pf-person" data-id="${p.id}">${profileAvatarHtml(p, 64)}<span class="nm">${escapeHtml(p.name)}${p.has_pin ? ' ' + phqIco('lock') : ''}</span></button>`).join('')}</div>
     ${canManageProfiles() ? `<button class="pf-btn ghost" id="pf-picker-add" style="max-width:280px">＋ Add a profile</button>` : ''}
   `;
   document.body.appendChild(ov);
@@ -1540,7 +1530,7 @@ function openProfileSwitcher() {
       ${PROFILES.map(p => `
         <button class="pf-row-btn" data-id="${p.id}">
           ${profileAvatarHtml(p, 30)}
-          <span style="flex:1">${escapeHtml(p.name)}${p.has_pin ? ' 🔒' : ''}</span>
+          <span style="flex:1">${escapeHtml(p.name)}${p.has_pin ? ' ' + phqIco('lock') : ''}</span>
           ${activeProfile && activeProfile.id === p.id ? '<span style="color:var(--accent)">✓</span>' : ''}
         </button>`).join('')}
       <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
@@ -1576,7 +1566,7 @@ function openProfileManager() {
       ${PROFILES.map(p => `
         <button class="pf-row-btn" data-id="${p.id}">
           ${profileAvatarHtml(p, 30)}
-          <span style="flex:1">${escapeHtml(p.name)}${p.is_manager ? ' <span style="font-size:10px;color:var(--muted)">manager</span>' : ''}${p.has_pin ? ' 🔒' : ''}</span>
+          <span style="flex:1">${escapeHtml(p.name)}${p.is_manager ? ' <span style="font-size:10px;color:var(--muted)">manager</span>' : ''}${p.has_pin ? ' ' + phqIco('lock') : ''}</span>
           <span style="color:var(--muted);font-size:12px">${PROFILE_PRESET_LABELS[p.preset] || 'Custom'}</span>
         </button>`).join('') || '<div style="font-size:13px;color:var(--muted)">No profiles yet.</div>'}
       <div class="pf-actions">
@@ -1621,7 +1611,7 @@ function openProfileEditor(profile) {
         <select id="pf-preset" class="form-input">${['basic', 'intermediate', 'advanced', 'custom'].map(k => `<option value="${k}"${k === (p.preset || 'custom') ? ' selected' : ''}>${PROFILE_PRESET_LABELS[k]}</option>`).join('')}</select></div>
       <div class="pf-field"><label>Tabs this profile sees</label>
         ${PROFILE_HIDEABLE_TABS.map(t => `<label class="pf-check"><input type="checkbox" class="pf-tab" data-tab="${t.id}"${hiddenTabs.has(t.id) ? '' : ' checked'}> ${t.label}</label>`).join('')}
-        <div style="font-size:11px;color:var(--muted);margin-top:6px">Calendar, Favorites and Settings are always shown.</div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">Home, Calendar and Settings are always shown.</div></div>
       <div class="pf-field"><label>Features</label>
         ${PROFILE_FEATURES.map(f => `<label class="pf-check"><input type="checkbox" class="pf-feat" data-feat="${f.key}"${features[f.key] === false ? '' : ' checked'}> ${f.label} <span style="font-size:11px;color:var(--muted)">— ${f.hint}</span></label>`).join('')}</div>
       <div class="pf-field"><label>Opens to</label><select id="pf-landing" class="form-input"></select></div>
@@ -1629,7 +1619,7 @@ function openProfileEditor(profile) {
         <input id="pf-pin" class="form-input" inputmode="numeric" maxlength="8" placeholder="${p.has_pin ? '•••• set — blank keeps it' : 'No PIN'}" value="">
         ${p.has_pin ? `<label class="pf-check" style="margin-top:6px"><input type="checkbox" id="pf-pin-remove"> Remove this PIN</label>` : ''}</div>
       ${(!isNew && window._flightmapEnabled) ? `<div class="pf-field"><label>My Flights ${infoBtn("Flights this person is on — a Flight Map widget set to follow them (or everyone's saved flights) tracks whichever are active today. Add the day's callsign / flight number; give it a date range if it's a future trip.")}</label>
-        <button type="button" class="pf-btn ghost" id="pf-flights" style="width:100%">✈️ Manage ${escapeHtml(p.name || 'this person')}'s flights…</button></div>` : ''}
+        <button type="button" class="pf-btn ghost" id="pf-flights" style="width:100%">${phqIco('plane')} Manage ${escapeHtml(p.name || 'this person')}'s flights…</button></div>` : ''}
       ${manager ? `<label class="pf-check" style="margin-top:14px"><input type="checkbox" id="pf-manager"${p.is_manager ? ' checked' : ''}> Manager — can edit everyone's profile</label>` : ''}
       <div class="pf-actions">
         <button class="pf-btn primary" id="pf-save">Save</button>
@@ -1678,7 +1668,7 @@ function openProfileEditor(profile) {
 
   const del = back.querySelector('#pf-delete');
   if (del) del.addEventListener('click', async () => {
-    if (!confirm(`Delete the profile "${p.name}"? Events they own lose their color tag.`)) return;
+    if (!await appConfirm(`Delete the profile "${p.name}"? Events they own lose their color tag.`)) return;
     const r = await apiFetch(`/api/profiles/${p.id}`, { method: 'DELETE' });
     if (r && r.ok) {
       back.remove();

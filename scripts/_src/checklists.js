@@ -147,16 +147,17 @@ module.exports = function registerChecklists({ app, db, demoCleanText, broadcast
     res.json({ ok: true });
   });
 
-  // Swap with the neighbour, as the Favorites cards do.
+  // To place number `to` (0 = first), or, with a direction, past the neighbor.
   app.post('/api/checklist-items/:id/move', (req, res) => {
     const it = getItem(req.params.id);
     if (!it) return res.status(404).json({ error: 'Not found' });
     const all = db.prepare(`SELECT * FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order, id`).all(it.checklist_id);
-    const i = all.findIndex((x) => x.id === it.id), j = i + (req.body && req.body.direction === 'up' ? -1 : 1);
-    if (j >= 0 && j < all.length) {
-      const a = all[i], b = all[j], upd = db.prepare(`UPDATE checklist_items SET sort_order = ? WHERE id = ?`);
-      db.transaction(() => { upd.run(j + 1, a.id); upd.run(i + 1, b.id); })();      // by position, so equal sort orders cannot leave them tied
-      all.forEach((x, k) => { if (k !== i && k !== j) upd.run(k + 1, x.id); });
+    const b = req.body || {}, i = all.findIndex((x) => x.id === it.id);
+    const j = b.to === undefined ? i + (b.direction === 'up' ? -1 : 1) : Number.isInteger(b.to) ? Math.max(0, Math.min(all.length - 1, b.to)) : -1;
+    if (j >= 0 && j < all.length && j !== i) {
+      const upd = db.prepare(`UPDATE checklist_items SET sort_order = ? WHERE id = ?`);
+      all.splice(j, 0, ...all.splice(i, 1));
+      db.transaction(() => all.forEach((x, k) => upd.run(k + 1, x.id)))();           // by position, so equal sort orders cannot leave them tied
       changed();
     }
     res.json({ ok: true });

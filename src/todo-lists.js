@@ -54,7 +54,7 @@ module.exports = function registerTodoLists({ app, db, demoCleanText, broadcastU
     }
     return null;
   }
-  const notConnected = (a, source) => ({ error: (a ? a.label : (source === 'google' ? 'Google Tasks' : 'Todoist')) + " isn't connected - connect it in Settings > Data Sources." });
+  const notConnected = (a, source) => ({ error: (a ? a.label : (source === 'google' ? 'Google Tasks' : 'Todoist')) + " isn't connected - connect it in Settings > Lists & Tasks." });
 
   const getList = (id) => db.prepare(`SELECT * FROM todo_lists WHERE id = ?`).get(id);
   const lastRefresh = new Map();   // list id -> when it was last asked

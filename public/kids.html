@@ -6,9 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>My Chores</title>
 <script src="/js/shared/i18n.js"></script>
+<script src="/js/shared/icons.js"></script>
+<script src="/js/shared/dialogs.js"></script>
+<link rel="stylesheet" href="/css/shared/ui.css">
 <script src="/js/shared/draw-ui.js"></script>
 <style>
-  :root { --bg:#0f1320; --card:#1b2133; --text:#eef2fb; --muted:#9aa6c0; --accent:#4A90D9; --done:#3ec97a; }
+  :root { --bg:#0f1320; --card:#1b2133; --text:#eef2fb; --muted:#9aa6c0; --accent:#4A90D9; --done:#3ec97a; --ui-bg:#1b2133; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
@@ -107,6 +110,7 @@
   #draw-gallery .none { padding:30px 14px; text-align:center; color:var(--muted); font-size:17px; grid-column:1/-1; }
   #draw-top #draw-send { background:var(--done); color:#06240f; }
   #draw-top #draw-send:disabled { opacity:.5; }
+  @media (max-width:520px) { #draw-top { gap:6px; padding:8px; } #draw-top .ttl { display:none; } #draw-top #draw-back { margin-right:auto; } #draw-top button { padding:12px; font-size:16px; } #draw-top select { flex-shrink:1; } }
   #draw-board { flex:1; min-height:0; padding:0 10px 10px; }
   #draw-msg { position:fixed; left:50%; top:76px; transform:translateX(-50%); background:rgba(16,20,32,.95); color:#fff; padding:12px 20px; border-radius:999px; font-size:17px; font-weight:700; z-index:50; display:none; max-width:92%; text-align:center; }
   #hist-overlay { position:fixed; inset:0; background:var(--bg); z-index:40; display:none;
@@ -141,6 +145,31 @@
   #empty { text-align:center; color:var(--muted); padding:60px 20px; font-size:20px; }
   #alldone { text-align:center; padding:40px 20px; font-size:26px; font-weight:700; color:var(--done); display:none; }
 
+  /* Bigger targets, one look for the header row and the inner screens */
+  header { flex-wrap:wrap; }
+  header .switch { min-height:48px; padding:8px 18px; border:none; border-radius:16px; background:rgba(255,255,255,0.09); color:var(--text); font-size:16px; font-weight:700; }
+  #kid-nav { flex:1 0 100%; display:flex; gap:10px; }
+  #kid-nav button { flex:1 1 0; min-width:0; min-height:56px; display:flex; align-items:center; justify-content:center; gap:7px; padding:6px 8px; border:none; border-radius:18px; background:rgba(74,144,217,0.2);
+    color:var(--text); font:inherit; font-size:17px; font-weight:700; cursor:pointer; }
+  #kid-nav button:active { transform:scale(0.97); }
+  .chore { min-height:88px; border-radius:22px; } .chore .check { width:52px; height:52px; font-size:30px; }
+  .chore .overdue-tag, .chore .camera-tag, .chore .chore-notes { font-size:15px; }
+  #progress-bar { height:18px; border-radius:9px; } #progress-text { font-size:16px; } #goal-label { font-size:15px; }
+  .bonus-chore { border-radius:20px; } .bonus-chore .claim-btn, #bonus-more { min-height:52px; font-size:17px; border-radius:16px; } #bonus-head { font-size:18px; }
+  @media (min-width:900px) { header, #progress-wrap, #goal-wrap, #list, #bonus-wrap { padding-left:max(20px, calc(50vw - 430px)); padding-right:max(20px, calc(50vw - 430px)); } }
+  #hist-overlay, #sticker-overlay { padding:16px max(16px, calc(50vw - 340px)) 32px; }
+  .ov-top { display:flex; align-items:center; gap:14px; margin-bottom:20px; } .ov-top h2 { flex:1; min-width:0; margin:0 !important; font-size:24px; }
+  #hist-close, #sticker-close { flex:none; min-height:52px; padding:10px 20px; border:none; border-radius:16px; font-size:17px; font-weight:800; }
+  .hist-stat { border-radius:20px; padding:18px 8px; } .hist-stat .n { font-size:32px; } .hist-stat .l { font-size:15px; }
+  #hist-bars { padding:16px 12px 10px; border-radius:20px; } #hist-alltime { font-size:16px; line-height:1.5; color:var(--muted); }
+  #sticker-balance-big { font-size:64px; }
+  .sk-section-header { font-size:18px; color:var(--text); margin-top:6px; }
+  .sk-reward-row { min-height:76px; border-radius:20px; } .sk-reward-row .ic { font-size:36px; } .sk-reward-row .title { font-size:19px; font-weight:700; } .sk-reward-row .cost { font-size:19px; }
+  .sk-reward-row.unaffordable { opacity:1; }
+  .sk-bar { display:block; height:10px; margin:8px 0 5px; border-radius:5px; overflow:hidden; background:rgba(255,255,255,0.12); } .sk-bar > span { display:block; height:100%; border-radius:5px; background:#ffb454; }
+  .sk-reward-row:not(.unaffordable) .sk-bar > span { background:var(--done); } .sk-left { font-size:15px; font-weight:500; color:var(--muted); }
+  #sticker-rewards { margin-bottom:22px; }
+
   /* Celebration */
   #celebrate { position:fixed; inset:0; pointer-events:none; z-index:50; overflow:hidden; }
   .confetti { position:absolute; width:12px; height:12px; opacity:0.9; animation:fall 1.4s ease-in forwards; }
@@ -154,13 +183,15 @@
   </div>
 
   <header id="header" style="display:none">
-    <div class="av" id="h-av">🙂</div>
+    <div class="av" id="h-av"><i data-ico="smile"></i></div>
     <div class="who"><div class="nm" id="h-name"></div><div class="sub" id="h-date"></div></div>
-    <div class="streak" id="h-streak" style="display:none">🔥 <span id="h-streak-n"></span></div>
-    <button class="stickers-badge" id="stickers-btn"><span id="h-sticker-icon">⭐</span><span id="h-sticker-n">0</span></button>
-    <button class="switch" id="draw-btn" title="Draw" style="display:none">🎨</button>
-    <button class="switch" id="hist-btn" title="History">📊</button>
+    <div class="streak" id="h-streak" style="display:none"><i data-ico="flame"></i> <span id="h-streak-n"></span></div>
     <button class="switch" id="switch-btn">Switch</button>
+    <nav id="kid-nav">
+      <button id="stickers-btn"><span id="h-sticker-icon"><i data-ico="star"></i></span><b id="h-sticker-n">0</b><span>Stickers</span></button>
+      <button id="draw-btn" style="display:none"><span aria-hidden="true"><i data-ico="palette"></i></span><span>Draw</span></button>
+      <button id="hist-btn"><span aria-hidden="true"><i data-ico="stats"></i></span><span>History</span></button>
+    </nav>
   </header>
   <div id="progress-wrap" style="display:none">
     <div id="progress-bar"><div id="progress-fill"></div></div>
@@ -172,9 +203,9 @@
   </div>
   <div id="scroll">
     <div id="list" style="display:none"></div>
-    <div id="alldone">🎉 All done! Great job! 🎉</div>
+    <div id="alldone">All done! Great job!</div>
     <div id="bonus-wrap">
-      <div id="bonus-head">🎁 Bonus chores — first to tap claims it!</div>
+      <div id="bonus-head"><i data-ico="gift"></i> Bonus chores — first to tap claims it!</div>
       <div id="bonus-list"></div>
     </div>
   </div>
@@ -186,39 +217,37 @@
     <div id="draw-top">
       <button id="draw-back">← Back</button>
       <div class="ttl" id="draw-title">Draw</div>
-      <button id="draw-gallery-btn" aria-label="My drawings" title="My drawings">📂</button>
+      <button id="draw-gallery-btn" aria-label="My drawings" title="My drawings"><i data-ico="folder"></i></button>
       <select id="draw-target" style="display:none" aria-label="Draw on"></select>
-      <button id="draw-send">🖼️ Send to the wall</button>
+      <button id="draw-send"><i data-ico="photo"></i> Send to the wall</button>
     </div>
     <div id="draw-board"></div>
-    <div id="draw-gallery"><h3>My drawings</h3><div class="grid" id="draw-gallery-grid"></div><div class="bar"><span class="hint" id="gal-hint"></span><button id="gal-show" disabled>🖼️ Show on the wall</button></div></div>
+    <div id="draw-gallery"><h3>My drawings</h3><div class="grid" id="draw-gallery-grid"></div><div class="bar"><span class="hint" id="gal-hint"></span><button id="gal-show" disabled><i data-ico="photo"></i> Show on the wall</button></div></div>
   </div>
   <div id="draw-msg"></div>
 
   <div id="hist-overlay">
-    <h2>📊 My History</h2>
+    <div class="ov-top"><button id="hist-close">← Back</button><h2><i data-ico="stats"></i> My History</h2></div>
     <div class="hist-stats">
       <div class="hist-stat"><div class="n" id="hist-streak">—</div><div class="l">day streak</div></div>
       <div class="hist-stat"><div class="n" id="hist-7">—</div><div class="l">last 7 days</div></div>
       <div class="hist-stat"><div class="n" id="hist-30">—</div><div class="l">last 30 days</div></div>
     </div>
-    <div style="font-size:13px;color:var(--muted);margin:0 0 8px">Last 4 weeks</div>
+    <div class="sk-section-header">Last 4 weeks</div>
     <div id="hist-bars"></div>
-    <div style="font-size:13px;color:var(--muted);margin:0 0 20px" id="hist-alltime"></div>
-    <button id="hist-close">Close</button>
+    <div id="hist-alltime"></div>
   </div>
 
   <!-- Sticker board — balance, recent stickers, and rewards (view-only; a
        parent redeems from app.html, matching the same trust boundary as
        everything else in this file). -->
   <div id="sticker-overlay">
-    <h2>⭐ My Stickers</h2>
-    <div id="sticker-balance-big">⭐ 0</div>
-    <div class="sk-section-header">Recent stickers</div>
-    <div class="sk-sticker-grid" id="sticker-grid"></div>
+    <div class="ov-top"><button id="sticker-close">← Back</button><h2><i data-ico="star"></i> My Stickers</h2></div>
+    <div id="sticker-balance-big"><i data-ico="star"></i> 0</div>
     <div class="sk-section-header">Rewards</div>
     <div id="sticker-rewards"></div>
-    <button id="sticker-close">Close</button>
+    <div class="sk-section-header">Recent stickers</div>
+    <div class="sk-sticker-grid" id="sticker-grid"></div>
   </div>
 
 <script>
@@ -324,7 +353,7 @@ async function loadChores() {
     const balance = Math.max(0, currentData.balance);
     const pct = Math.min(100, Math.round((balance / goalAmount) * 100));
     document.getElementById('goal-label').textContent =
-      pct >= 100 ? `🎉 Goal reached: ${goalName}!` : `🎯 Saving for ${goalName}: ${i18n.money(balance)} / ${i18n.money(goalAmount)}`;
+      pct >= 100 ? `Goal reached: ${goalName}!` : `Saving for ${goalName}: ${i18n.money(balance)} / ${i18n.money(goalAmount)}`;
     document.getElementById('goal-fill').style.width = pct + '%';
     goalWrap.style.display = 'block';
   } else {
@@ -340,16 +369,16 @@ function renderChores() {
   const modeClass = mode === 'words' ? 'words-only' : mode === 'pictures' ? 'pics-only' : '';
 
   if (!chores.length) {
-    list.innerHTML = '<div id="empty">No chores today! 🎈</div>';
+    list.innerHTML = '<div id="empty">No chores today!</div>';
     updateProgress(0, 0);
     return;
   }
   list.innerHTML = chores.map(c => `
     <div class="chore ${c.done ? 'done' : ''} ${modeClass}" data-inst="${c.instance_id}" data-celebrate="${c.celebrate?1:0}" data-photo-required="${c.photo_required?1:0}" data-has-proof="${c.proof_photo?1:0}">
       <div class="ic">${choreIconHtml(c.icon)}</div>
-      <div class="label">${esc(c.title)}${c.overdue ? '<span class="overdue-tag">⏰ from before</span>' : ''}
+      <div class="label">${esc(c.title)}${c.overdue ? '<span class="overdue-tag">' + phqIco('alarm') + ' from before</span>' : ''}
         ${c.notes ? `<div class="chore-notes">${esc(c.notes)}</div>` : ''}
-        ${(c.photo_required && !c.done) ? '<span class="camera-tag">📷 photo needed</span>' : ''}
+        ${(c.photo_required && !c.done) ? '<span class="camera-tag">' + phqIco('camera') + ' photo needed</span>' : ''}
       </div>
       ${(currentKid.allowance_enabled && currentKid.allowance_mode === 'per_chore' && c.pay_amount > 0) ? `<div class="chore-pay">+${i18n.money(Number(c.pay_amount))}</div>` : ''}
       ${c.proof_photo ? `<img class="proof-thumb" src="/uploads/${encodeURIComponent(c.proof_photo)}" alt="">` : ''}
@@ -422,7 +451,7 @@ document.getElementById('proof-file-input').addEventListener('change', async (e)
 function showToastKid(msg) {
   // Minimal inline toast -- kids.html has no existing toast system to reuse.
   const t = document.createElement('div');
-  t.textContent = msg;
+  phqSay(t, msg);
   t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);color:var(--text);padding:12px 18px;border-radius:12px;font-size:14px;z-index:60;box-shadow:0 6px 18px rgba(0,0,0,.4)';
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2500);
@@ -497,21 +526,21 @@ async function openHistory() {
   try { data = await api(`/api/kids/${currentKid.id}/stats?days=28`); }
   catch { return; }
   const pctText = p => p === null ? '—' : `${p}%`;
-  document.getElementById('hist-streak').textContent = data.streak > 0 ? `🔥${data.streak}` : '—';
+  document.getElementById('hist-streak').textContent = data.streak > 0 ? `${data.streak}` : '—';
   document.getElementById('hist-7').textContent = pctText(data.last7Pct);
   document.getElementById('hist-30').textContent = pctText(data.last30Pct);
   document.getElementById('hist-alltime').textContent =
-    `✅ ${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day.`;
+    `${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day.`;
   document.getElementById('hist-bars').innerHTML = data.daily.map(d => {
     const pct = d.total ? Math.round((d.done / d.total) * 100) : null;
     const color = pct === null ? '#333a52' : pct === 100 ? '#3ec97a' : pct > 0 ? '#ffb454' : '#fb7185';
-    const h = pct === null ? 6 : Math.max(6, Math.round(pct * 0.01 * 46));
+    const h = pct === null ? 6 : Math.max(6, Math.round(pct * 0.01 * 92));
     const dow = new Date(d.date + 'T00:00:00').toLocaleDateString((window.i18n && i18n.lang) || undefined, { weekday: 'narrow' });
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0">
-      <div style="width:100%;max-width:14px;height:46px;display:flex;align-items:flex-end">
+      <div style="width:100%;max-width:20px;height:92px;display:flex;align-items:flex-end">
         <div style="width:100%;height:${h}px;background:${color};border-radius:3px 3px 0 0"></div>
       </div>
-      <div style="font-size:9px;color:var(--muted)">${dow}</div>
+      <div style="font-size:11px;color:var(--muted)">${dow}</div>
     </div>`;
   }).join('');
 }
@@ -532,17 +561,18 @@ async function openStickers() {
   document.getElementById('sticker-balance-big').innerHTML = `${stickerBadgeHtml(currentKid, 40)} ${balance}`;
   document.getElementById('sticker-grid').innerHTML = (data.stickers || []).length
     ? data.stickers.slice(0, 30).map(() => `<div class="badge">${stickerBadgeHtml(currentKid, 40)}</div>`).join('')
-    : `<div style="color:var(--muted);font-size:14px">None yet — keep at it!</div>`;
+    : `<div style="color:var(--muted);font-size:17px">None yet — keep at it!</div>`;
   const kidRewards = (rewards || []).filter(r => r.active &&
     (r.assignee === 'all' || String(r.assignee).split(',').map(s=>s.trim()).includes(String(currentKid.id))));
   document.getElementById('sticker-rewards').innerHTML = kidRewards.length
     ? kidRewards.map(r => `
       <div class="sk-reward-row ${balance >= r.star_cost ? '' : 'unaffordable'}">
         <span class="ic">${r.icon}</span>
-        <span class="title">${esc(r.title)}</span>
-        <span class="cost">⭐ ${r.star_cost}</span>
+        <span class="title">${esc(r.title)}<span class="sk-bar"><span style="width:${Math.min(100, Math.round(balance / Math.max(1, r.star_cost) * 100))}%"></span></span>
+          <span class="sk-left">${balance >= r.star_cost ? '<span>You have enough! Ask a parent.</span>' : `<span>${r.star_cost - balance} more to go</span>`}</span></span>
+        <span class="cost">${phqIco('star')} ${r.star_cost}</span>
       </div>`).join('')
-    : `<div style="color:var(--muted);font-size:14px">Ask a parent to add some rewards!</div>`;
+    : `<div style="color:var(--muted);font-size:17px">Ask a parent to add some rewards!</div>`;
 }
 function closeStickers() { document.getElementById('sticker-overlay').style.display = 'none'; }
 
@@ -631,7 +661,7 @@ function galSync() {
   document.querySelectorAll('#draw-gallery .card').forEach(c => c.classList.toggle('sel', galPick.includes(Number(c.dataset.id))));
   const btn = document.getElementById('gal-show');
   btn.disabled = !galPick.length;
-  btn.textContent = '🖼️ ' + tr('Show on the wall') + (galPick.length ? ' (' + galPick.length + ')' : '');
+  btn.textContent = '' + tr('Show on the wall') + (galPick.length ? ' (' + galPick.length + ')' : '');
   document.getElementById('gal-hint').textContent = tr('Tap the circle on the drawings you want to rotate on the wall. Tap a drawing to open it.');
 }
 async function openGallery() {
@@ -658,7 +688,7 @@ async function showPicked() {
 }
 function closeGallery() { document.getElementById('draw-gallery').style.display = 'none'; }
 async function openSent(id) {
-  if (drawCtl && drawTarget === 'mine' && drawCtl.strokes().length && !confirm(tr('Replace what is on the pad with this drawing?'))) return;
+  if (drawCtl && drawTarget === 'mine' && drawCtl.strokes().length && !await appConfirm(tr('Replace what is on the pad with this drawing?'), { ok: 'Replace' })) return;
   try {
     const r = await fetch('/api/kid-drawing/' + currentKid.id + '/load/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (!r.ok) throw new Error('http ' + r.status);

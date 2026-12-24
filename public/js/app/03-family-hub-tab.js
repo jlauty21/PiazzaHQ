@@ -3,13 +3,11 @@
 // into one "Family Hub" tab with subtabs, to cut down the number of tabs
 // competing for space up top. renderChoresTab()/renderTodoTab()/
 // renderShoppingTab() below are unchanged and still fully replace #content's
-// innerHTML themselves (that's how they always worked) — so rather than
-// rewrite all three to render into a sub-container, the subtab bar is
-// prepended AFTER whichever one runs, via insertAdjacentHTML. Lower-risk
-// than restructuring three large existing render functions.
-// The sub-tab bar: as many tabs as fit, the rest under "More". Which ones are in the bar is automatic (the ones used most, with recent use counting more) or
-// chosen by hand in "Arrange tabs", and the tab that is open is always in the bar. Kept per browser.
-const FAMILY_TABS = [['chores', '🧹', 'Chores'], ['todo', '✅', 'To-Do'], ['shopping', '🛒', 'Shopping'], ['reminders', '🗑️', 'Reminders'], ['board', '📝', 'Board'], ['meals', '🍽️', 'Meals'], ['recipes', '🍳', 'Recipes'], ['pickem', '🏆', "Pick'em"]];
+// innerHTML themselves (that's how they always worked). Each draws into familyBody(), the box under the tab row, so a page that redraws
+// itself after a save never takes the row with it.
+// The tab row: one line that scrolls sideways. The tabs used most (recent use counting more), or the ones chosen in "Arrange tabs", come first; the rest follow
+// in their usual order. Kept per browser.
+const FAMILY_TABS = [['chores', phqIco('broom'), 'Chores'], ['todo', phqIco('list'), 'To-Do'], ['shopping', phqIco('cart'), 'Shopping'], ['reminders', phqIco('bell'), 'Reminders'], ['board', phqIco('chat'), 'Board'], ['meals', phqIco('plate'), 'Meals'], ['recipes', phqIco('pan'), 'Recipes'], ['pickem', phqIco('trophy'), "Pick'em"]];
 const FAMILY_PREF_KEY = 'family_hub_tabs_v1';
 function familyPrefs() { try { return JSON.parse(localStorage.getItem(FAMILY_PREF_KEY) || 'null') || {}; } catch { return {}; } }
 function saveFamilyPrefs(p) { try { localStorage.setItem(FAMILY_PREF_KEY, JSON.stringify(p)); } catch { /* not kept */ } }
@@ -31,25 +29,34 @@ function familyBarLayout(enabled, active, prefs) {
   const bar = keys.filter((k) => pick.includes(k));
   return { bar, more: keys.filter((k) => !bar.includes(k)), cap };
 }
+// The order of the row. Worked out once per visit, so the tabs do not move about under your finger while you use them.
+let _familyRow = { key: '', order: [] };
+function familyRowOrder(enabled, prefs) {
+  const key = JSON.stringify([enabled, prefs.mode || '', prefs.bar || [], familyBarCapacity()]);
+  if (_familyRow.key !== key) { const lay = familyBarLayout(enabled, null, prefs); _familyRow = { key, order: lay.bar.concat(lay.more) }; }
+  return _familyRow.order;
+}
+// Where a Family page draws itself: under the tab row (or in the whole page, when there is no row).
+function familyBody() { return $('family-body') || $('content'); }
 function openFamilyArrange(enabled, subtab) {
   const prefs = familyPrefs();
   const keys = FAMILY_TABS.map((t) => t[0]).filter((k) => enabled[k]);
   const cap = familyBarCapacity();
-  const cur = familyBarLayout(enabled, subtab, prefs).bar;
+  const cur = familyBarLayout(enabled, null, prefs).bar;
   const auto = prefs.mode !== 'manual';
   showSheet(`<div style="padding:18px 18px 22px">
     <h3 style="margin:0 0 8px">Arrange tabs</h3>
-    <label class="fa-row"><input type="radio" name="fa-mode" value="auto" ${auto ? 'checked' : ''}><span>Automatic: the tabs I use most stay in the bar</span></label>
-    <label class="fa-row"><input type="radio" name="fa-mode" value="manual" ${auto ? '' : 'checked'}><span>I choose which tabs are in the bar</span></label>
+    <label class="fa-row"><input type="radio" name="fa-mode" value="auto" ${auto ? 'checked' : ''}><span>Automatic: the tabs I use most come first</span></label>
+    <label class="fa-row"><input type="radio" name="fa-mode" value="manual" ${auto ? '' : 'checked'}><span>I choose which tabs come first</span></label>
     <div id="fa-list" style="margin:10px 0 4px">${keys.map((k) => { const tab = FAMILY_TABS.find((x) => x[0] === k); return `<label class="fa-row"><input type="checkbox" class="fa-box" value="${k}" ${cur.includes(k) ? 'checked' : ''} ${auto ? 'disabled' : ''}><span>${tab[1]} ${tab[2]}</span></label>`; }).join('')}</div>
-    <div style="font-size:12px;color:var(--muted);margin:0 0 14px"><span>The bar has room for</span> ${cap}</div>
+    <div style="font-size:12px;color:var(--muted);margin:0 0 14px"><span>You can choose up to</span> ${cap}</div>
     <button class="btn btn-primary" id="fa-done">Done</button>
   </div>`);
   const boxes = () => [...document.querySelectorAll('#chore-sheet .fa-box')];
   const sync = () => {
     const manual = document.querySelector('#chore-sheet input[name="fa-mode"][value="manual"]').checked;
     const on = boxes().filter((b) => b.checked).length;
-    boxes().forEach((b) => { b.disabled = !manual || (!b.checked && on >= cap); });                 // the bar only has room for so many
+    boxes().forEach((b) => { b.disabled = !manual || (!b.checked && on >= cap); });                 // so many fit without scrolling
   };
   document.querySelectorAll('#chore-sheet input[name="fa-mode"]').forEach((r) => r.addEventListener('change', sync));
   boxes().forEach((b) => b.addEventListener('change', sync));
@@ -85,15 +92,6 @@ async function renderFamilyHubTab() {
 async function renderFamilySubtab(subtab, enabled) {
   familySubtab = subtab;
   try { localStorage.setItem('family_hub_subtab', subtab); } catch {}
-  if (subtab === 'todo') await renderTodoTab();
-  else if (subtab === 'shopping') await renderShoppingTab();
-  else if (subtab === 'reminders') await renderRemindersFamilyTab();
-  else if (subtab === 'board') await renderBoardFamilyTab();
-  else if (subtab === 'meals') await renderMealsFamilyTab();
-  else if (subtab === 'recipes') await renderRecipesFamilyTab();
-  else if (subtab === 'pickem') await renderPickemFamilyTab();
-  else await renderChoresTab();
-
   enabled = enabled || {
     chores: window._choresEnabled !== false,
     todo: !!window._todoEnabled,
@@ -105,28 +103,34 @@ async function renderFamilySubtab(subtab, enabled) {
     pickem: !!window._pickemEnabled,
   };
   const content = $('content');
-  const prefs = familyPrefs();
-  const lay = familyBarLayout(enabled, subtab, prefs);
-  const item = (k, cls) => { const tab = FAMILY_TABS.find((x) => x[0] === k); return `<button class="${cls} ${subtab === k && cls === 'family-subtab' ? 'active' : ''}" data-subtab="${k}">${tab[1]} ${tab[2]}</button>`; };
-  content.insertAdjacentHTML('afterbegin', `
+  const order = familyRowOrder(enabled, familyPrefs());
+  const tab = (k) => { const t = FAMILY_TABS.find((x) => x[0] === k); return `<button class="family-subtab ${subtab === k ? 'active' : ''}" data-subtab="${k}" ${subtab === k ? 'aria-current="page"' : ''}>${t[1]} ${t[2]}</button>`; };
+  const kept = $('family-body') && $('family-body').dataset.sub === subtab ? $('family-body') : null;      // drawn again: the page stays until its new version is ready
+  const at = content.querySelector('.family-subtabbar') ? content.querySelector('.family-subtabbar').scrollLeft : 0;
+  if (kept) kept.remove();
+  content.innerHTML = `
     <div class="family-subtabwrap">
-      <div class="family-subtabbar">${lay.bar.map((k) => item(k, 'family-subtab')).join('')}${lay.more.length ? `<button class="family-subtab family-more" aria-haspopup="menu" aria-expanded="false">⋯ <span>More</span></button>` : ''}</div>
-      ${lay.more.length ? `<div class="family-more-menu" role="menu" hidden>${lay.more.map((k) => item(k, 'family-more-item')).join('')}<button class="family-more-item family-arrange" role="menuitem"><span>Arrange tabs…</span></button></div>` : ''}
-    </div>`);
-  const go = (k) => { recordFamilyUse(k); renderFamilySubtab(k, enabled); };
-  content.querySelectorAll('.family-subtab[data-subtab], .family-more-item[data-subtab]').forEach((btn) => btn.addEventListener('click', () => go(btn.dataset.subtab)));
-  const more = content.querySelector('.family-more'), menu = content.querySelector('.family-more-menu');
-  if (more && menu) {
-    const close = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); document.removeEventListener('keydown', esc, true); };
-    const away = (e) => { if (!e.target.closest('.family-subtabwrap')) close(); };
-    const esc = (e) => { if (e.key === 'Escape') close(); };
-    more.addEventListener('click', () => {
-      if (!menu.hidden) return close();
-      menu.hidden = false; more.setAttribute('aria-expanded', 'true');
-      document.addEventListener('click', away, true); document.addEventListener('keydown', esc, true);
-    });
-    content.querySelector('.family-arrange').addEventListener('click', () => { close(); openFamilyArrange(enabled, subtab); });
-  }
+      <div class="family-subtabbar">${order.map(tab).join('')}</div>
+      ${order.length > familyBarCapacity() ? '<button class="family-arrange" title="Arrange tabs" aria-label="Arrange tabs">⋯</button>' : ''}
+    </div>`;
+  const body = kept || document.createElement('div');
+  body.id = 'family-body'; body.dataset.sub = subtab;
+  content.appendChild(body);
+  const bar = content.querySelector('.family-subtabbar'), on = bar.querySelector('.active');
+  bar.scrollLeft = at;
+  if (on) { const left = on.offsetLeft - bar.offsetLeft; if (left < bar.scrollLeft + 24 || left + on.offsetWidth > bar.scrollLeft + bar.clientWidth - 24) bar.scrollLeft = left - (bar.clientWidth - on.offsetWidth) / 2; }
+  bar.querySelectorAll('.family-subtab').forEach((btn) => btn.addEventListener('click', () => { recordFamilyUse(btn.dataset.subtab); renderFamilySubtab(btn.dataset.subtab, enabled); }));
+  const arrange = content.querySelector('.family-arrange');
+  if (arrange) arrange.addEventListener('click', () => openFamilyArrange(enabled, subtab));
+
+  if (subtab === 'todo') await renderTodoTab();
+  else if (subtab === 'shopping') await renderShoppingTab();
+  else if (subtab === 'reminders') await renderRemindersFamilyTab();
+  else if (subtab === 'board') await renderBoardFamilyTab();
+  else if (subtab === 'meals') await renderMealsFamilyTab();
+  else if (subtab === 'recipes') await renderRecipesFamilyTab();
+  else if (subtab === 'pickem') await renderPickemFamilyTab();
+  else await renderChoresTab();
 }
 // Shared by the settings-save handler and the initial page load (previously
 // duplicated per-tab logic in both places, once for each of the three now-
@@ -232,7 +236,12 @@ function wireChecklistCard() {
   card.querySelectorAll('[data-go-tab]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      await toggleChecklistItem(btn.dataset.goId, true);
+      // Take them to the thing itself, not just its tab. The event is ticked off when one is really saved (see the save button in 02-formatting.js).
+      const id = btn.dataset.goId;
+      if (id === 'event') { calendarSubTab = 'events'; await renderCalendarTab(); openModal(); return; }
+      await toggleChecklistItem(id, true);
+      if (id === 'theme') { layoutSubTab = 'editor'; _layoutOpenThemeNext = true; }
+      if (id === 'remote') _settingsOpenNext = 'Security';
       const targetTab = document.querySelector(`.tab[data-tab="${btn.dataset.goTab}"]`);
       if (targetTab) targetTab.click();
     });
@@ -295,7 +304,10 @@ let _eventsCache = [];
 async function renderEventsSubTab() {
   $('calendar-subtab-content').innerHTML = `
     <div class="events-sticky-header">
-      <input class="form-input" id="events-search" placeholder="🔍 Search events…" autocomplete="off">
+      <div style="display:flex;gap:8px">
+        <input class="form-input" id="events-search" placeholder="Search events…" autocomplete="off" style="flex:1;min-width:0">
+        <button type="button" class="btn btn-primary" id="events-add-btn" style="width:auto;margin:0;padding:0 14px;font-size:14px;white-space:nowrap">Add event</button>
+      </div>
       <div style="display:flex;gap:18px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <label style="font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" id="events-show-hidden" style="width:18px;height:18px;accent-color:var(--accent)"> Show hidden
@@ -311,6 +323,7 @@ async function renderEventsSubTab() {
     </div>
     <div id="events-list"><div style="color:var(--muted);font-size:13px;padding:8px">Loading events…</div></div>
   `;
+  $('events-add-btn').addEventListener('click', () => openModal());
   $('events-search').addEventListener('input', () => renderEventsList());
   $('events-show-hidden').addEventListener('change', () => renderEventsList());
   $('events-show-past').addEventListener('change', () => loadEventsManage());
@@ -381,7 +394,7 @@ function renderEventsList() {
       const dot = dotColor ? `<span title="${owner ? escapeHtml(owner.name) : ''}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${dotColor};flex-shrink:0"></span>` : '';
       const tags = [];
       if (owner) tags.push(`<span style="font-size:10px;color:var(--muted)">${escapeHtml(owner.name)}</span>`);
-      if (e.location && (e.source === 'local' || e.show_location)) tags.push(`<span style="font-size:10px;color:var(--muted)">📍 ${escapeHtml(e.location)}</span>`);
+      if (e.location && (e.source === 'local' || e.show_location)) tags.push(`<span style="font-size:10px;color:var(--muted)">${phqIco('pin')} ${escapeHtml(e.location)}</span>`);
       if (e.hidden_series) tags.push('<span style="font-size:10px;color:var(--danger,#ff5d5d)">hidden (all)</span>');
       else if (e.hidden_occurrence) tags.push('<span style="font-size:10px;color:var(--danger,#ff5d5d)">hidden</span>');
       if (e.feed_name) tags.push(`<span style="font-size:10px;color:var(--muted)">${e.feed_name}</span>`);
@@ -399,7 +412,7 @@ function renderEventsList() {
       }
       return `
         <div class="ev-manage-row${isHidden ? ' dimmed' : ''}">
-          <div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0">
+          <div class="ev-manage-main"${e.source === 'local' ? ` data-edit-id="${e.id}" role="button" tabindex="0" title="Edit Event"` : ''}>
             ${dot}
             <div style="min-width:0">
               <div class="ev-manage-title">${(e.title||'(untitled)')}</div>
@@ -422,6 +435,13 @@ function renderEventsList() {
     if (anchorEl) anchorEl.scrollIntoView({ block: 'start' });
   }
 
+  // An event made here (not one from a calendar you subscribe to) opens for editing when you tap it.
+  box.querySelectorAll('[data-edit-id]').forEach(el => {
+    const edit = () => { const ev = _eventsCache.find(x => x.source === 'local' && String(x.id) === el.dataset.editId); if (ev) openModal(ev); };
+    el.addEventListener('click', edit);
+    el.addEventListener('keydown', k => { if (k.key === 'Enter') edit(); });
+  });
+
   // Wire action buttons.
   box.querySelectorAll('.ev-action').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -433,7 +453,7 @@ function renderEventsList() {
         await apiFetch('/api/hidden-events', { method:'POST', body: JSON.stringify({ event_key: key, scope:'occurrence', date, title }) });
         showToast('Event hidden');
       } else if (act === 'hide-series') {
-        if (!confirm(`Hide "${title}" and all its future occurrences from every display?`)) return;
+        if (!await appConfirm(`Hide "${title}" and all its future occurrences from every display?`)) return;
         await apiFetch('/api/hidden-events', { method:'POST', body: JSON.stringify({ event_key: key, scope:'series', title }) });
         showToast('All occurrences hidden');
       }
@@ -465,7 +485,7 @@ async function renderCalendarsSubTab() {
   if (feeds.length === 0) {
     html += `
       <div class="empty-state">
-        <div class="emoji">📡</div>
+        <div class="emoji">${phqIco('signal')}</div>
         <p>No calendars added yet.<br>Tap below to add one.</p>
       </div>`;
   } else {
@@ -483,8 +503,8 @@ async function renderCalendarsSubTab() {
             <div class="event-card-sub">${synced} · ${f.enabled ? 'Active' : 'Paused'} · tap to edit</div>
           </div>
           <div class="event-card-actions">
-            <button class="icon-btn sync-btn" data-id="${f.id}" title="Sync now">🔄</button>
-            <button class="icon-btn del feed-del-btn" data-id="${f.id}" title="Remove">🗑️</button>
+            <button class="icon-btn sync-btn" data-id="${f.id}" title="Sync now">${phqIco('refresh')}</button>
+            <button class="icon-btn del feed-del-btn" data-id="${f.id}" title="Remove">${phqIco('trash')}</button>
           </div>
         </div>
         <div class="feed-edit-panel" id="feed-edit-panel-${f.id}" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin:-8px 0 12px">
@@ -612,7 +632,7 @@ async function renderCalendarsSubTab() {
   // Sync button
   document.querySelectorAll('.sync-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      btn.textContent = '⏳';
+      btn.innerHTML = phqIco('wait');
       btn.disabled = true;
       try {
         const r = await apiFetch(`/api/feeds/${btn.dataset.id}/sync`, { method: 'POST' });
@@ -630,7 +650,7 @@ async function renderCalendarsSubTab() {
   // Delete feed
   document.querySelectorAll('.feed-del-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!confirm('Remove this calendar?')) return;
+      if (!await appConfirm('Remove this calendar?')) return;
       await apiFetch(`/api/feeds/${btn.dataset.id}`, { method: 'DELETE' });
       cachedFeeds = null; // invalidate so the Layout tab's source filter picks up the change
       showToast('Calendar removed');
@@ -1003,11 +1023,11 @@ async function renderPhotos() {
         + (ga.last_error ? '<div style="font-size:12px;color:#c0392b;margin-bottom:8px">' + gx(ga.last_error) + '</div>' : '')
         + (ga.more_pages ? '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">This album is big: only the first part of it is read.</div>' : '')
         + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="ga-approve"' + (ga.approve ? ' checked' : '') + ' style="margin-top:3px"><span>I look at new photos first (they stay out of the slideshow until I add them)</span></label>'
-        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">▶ Show this album on a screen</div>'
+        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">' + phqIco('play') + ' Show this album on a screen</div>'
         + (gaScreens.length
           ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><select class="form-input" id="ga-screen" style="width:auto;margin:0">' + gaScreens.map((x) => '<option value="' + gx(x.device_id) + '">' + gx(x.name) + '</option>').join('') + '</select>'
             + '<select class="form-input" id="ga-secs" style="width:auto;margin:0" title="Seconds each photo stays up">' + [5, 10, 15, 30, 60].map((n) => '<option value="' + n + '"' + (Number(ga.seconds) === n ? ' selected' : '') + '>' + `${n} sec per photo` + '</option>').join('') + '</select>'
-            + '<button class="btn-mini" id="ga-start" style="' + accBtn + '">▶ Start</button><button class="btn-mini" id="ga-stop">■ Stop</button></div>'
+            + '<button class="btn-mini" id="ga-start" style="' + accBtn + '">' + phqIco('play') + ' Start</button><button class="btn-mini" id="ga-stop">■ Stop</button></div>'
             + '<div style="font-size:12px;color:var(--muted);margin-top:6px">Shows every photo in the album, plus photos guests added with the QR code once you have approved them. If guest upload is on, the QR code appears on that screen too.</div><div style="font-size:12px;color:var(--muted);margin-top:4px">It also appears under Presentations as a playlist.</div>'
           : '<div style="font-size:12px;color:var(--muted)">No screen is online right now. When one is, you can start the album on it here.</div>')
         + '</div>'
@@ -1049,11 +1069,11 @@ async function renderPhotos() {
         + (im.last_error ? '<div style="font-size:12px;color:#c0392b;margin-bottom:8px">' + ix(im.last_error) + '</div>' : '')
         + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="im-approve"' + (im.approve ? ' checked' : '') + ' style="margin-top:3px"><span>I look at new photos first (they stay out of the slideshow until I add them)</span></label>'
         + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:8px 0;cursor:pointer"><input type="checkbox" id="im-full"' + (im.full ? ' checked' : '') + ' style="margin-top:3px"><span>Use the full-size pictures (sharper on a big screen, uses more space; the key also needs the asset.download permission)</span></label>'
-        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">▶ Show this album on a screen</div>'
+        + '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">' + phqIco('play') + ' Show this album on a screen</div>'
         + (gaScreens.length
           ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><select class="form-input" id="im-screen" style="width:auto;margin:0">' + gaScreens.map((x) => '<option value="' + ix(x.device_id) + '">' + ix(x.name) + '</option>').join('') + '</select>'
             + '<select class="form-input" id="im-secs" style="width:auto;margin:0" title="Seconds each photo stays up">' + [5, 10, 15, 30, 60].map((n) => '<option value="' + n + '"' + (Number(im.seconds) === n ? ' selected' : '') + '>' + n + ' sec per photo</option>').join('') + '</select>'
-            + '<button class="btn-mini" id="im-start" style="' + accBtn + '">▶ Start</button><button class="btn-mini" id="im-stop">■ Stop</button></div>'
+            + '<button class="btn-mini" id="im-start" style="' + accBtn + '">' + phqIco('play') + ' Start</button><button class="btn-mini" id="im-stop">■ Stop</button></div>'
             + '<div style="font-size:12px;color:var(--muted);margin-top:6px">It also appears under Presentations as a playlist.</div>'
           : '<div style="font-size:12px;color:var(--muted)">No screen is online right now. When one is, you can start the album on it here.</div>')
         + '</div>'
@@ -1136,19 +1156,19 @@ async function renderPhotos() {
 
   let photoGrid = '';
   if (photos.length === 0) {
-    photoGrid = `<div class="empty-state"><div class="emoji">🖼️</div><p>No photos yet.<br>Upload one below.</p></div>`;
+    photoGrid = `<div class="empty-state"><div class="emoji">${phqIco('photo')}</div><p>No photos yet.</p></div>`;
   } else {
     const activeCount = photos.filter(p => p.active === undefined || p.active === 1).length;
     photoGrid = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-        <div style="font-size:12px;color:var(--muted)" id="photos-grid-hint">${activeCount} of ${photos.length} in slideshow · tap a photo to include/exclude</div>
+        <div class="ph-hint" id="photos-grid-hint">${activeCount} of ${photos.length} in slideshow · tap a photo to include/exclude</div>
         <div style="display:flex;gap:8px">
           <button class="btn-mini" id="photos-select-all">All</button>
           <button class="btn-mini" id="photos-select-none">None</button>
-          <button class="btn-mini" id="photos-tag-mode-btn">🏷️ Tag multiple</button>
+          <button class="btn-mini" id="photos-tag-mode-btn">${phqIco('tag')} Tag multiple</button>
         </div>
       </div>
-      <div id="photos-tag-bar" style="display:none;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap">
+      <div id="photos-tag-bar" style="display:none">
         <span style="font-size:12px;color:var(--muted)"><span id="photos-tag-selcount">0</span> selected</span>
         <input class="form-input" id="photos-tag-bulk-input" placeholder="Tag to apply, e.g. kids" style="flex:1;min-width:140px;margin:0">
         <button class="btn-mini" id="photos-tag-apply-btn" style="background:var(--accent);color:#fff;border-color:var(--accent)">Apply</button>
@@ -1161,9 +1181,9 @@ async function renderPhotos() {
           <img src="/uploads/${p.filename}" alt="${p.label || ''}">
           ${p.label ? `<div class="photo-thumb-label">${p.label}</div>` : ''}
           <div class="photo-thumb-check">${isActive ? '✓' : ''}</div>
-          <div class="photo-thumb-selectbox">☐</div>
+          <div class="photo-thumb-selectbox"></div>
           <button class="photo-thumb-del" data-id="${p.id}">✕</button>
-          <button class="photo-thumb-tag" data-id="${p.id}" data-tags="${(p.tags||'').replace(/"/g,'&quot;')}" title="Edit tags" onclick="event.stopPropagation()">🏷️${p.tags ? ' ' + p.tags.split(',')[0] : ''}</button>
+          <button class="photo-thumb-tag" data-id="${p.id}" data-tags="${(p.tags||'').replace(/"/g,'&quot;')}" title="Edit tags" onclick="event.stopPropagation()">${phqIco('tag')}${p.tags ? ' ' + p.tags.split(',')[0] : ''}</button>
         </div>`;
       }).join('') + `</div>`;
   }
@@ -1171,28 +1191,22 @@ async function renderPhotos() {
   const pn = (n) => n + ' photo' + (n === 1 ? '' : 's');
   const phSection = (id, icon, label, sub, inner) => accordionSection({ id, icon, label, sub: String(sub).replace(/&/g, '&amp;').replace(/</g, '&lt;'), inner }, photosOpenSection === id);
   const expPill = ' <span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:99px;padding:1px 7px;color:var(--muted);vertical-align:middle">Experimental</span>';
-  const warn = (e) => e ? '⚠ ' : '';
+  const warn = (e) => e ? '! ' : '';
   const secs = [];
-  secs.push(phSection('ph-mine', '🖼️', 'Your photos', pn(photos.length), `
-    <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:0 2px">Upload your photos here. Tap the 🏷️ on a photo to tag it (e.g. "kids", "vacation") — then in the <b>Devices</b> tab, point any screen's screensaver at a tag so it shows just that subset. To choose <b>which</b> photos show in a placed widget, add a Photo widget in the <b>Layout</b> tab instead.</p>
-    ${photoGrid}
-
-    <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif">
-    <div class="upload-zone" id="upload-zone">
-      <div class="emoji">📸</div>
-      <p>Tap to upload a photo</p>
-    </div>`));
-  if (albumCard) secs.push(phSection('ph-icloud', '☁️', 'iCloud Shared Album', warn(album.last_error) + (album.connected ? pn(album.count) + ' imported' : 'Not connected'), albumCard));
-  if (gpCard) secs.push(phSection('ph-gp', '🖼️', 'Google Photos', !gp.configured ? 'Needs Google setup first' : (gp.connected ? pn(gp.count) + ' imported' : 'Not connected'), gpCard));
-  if (gaCard) secs.push(phSection('ph-ga', '🖼️', 'Google Photos shared album' + expPill, warn(ga.last_error) + (ga.connected ? (ga.title ? ga.title + ' · ' : '') + pn(ga.count) : 'Not connected'), gaCard));
-  if (imCard) secs.push(phSection('ph-im', '🗂️', 'Immich', warn(im.last_error) + (!im.connected ? 'Not connected' : (im.album_id ? (im.title ? im.title + ' · ' : '') + pn(im.count) : 'Pick an album')), imCard));
-  if (guestCard) secs.push(phSection('ph-guest', '📱', 'Guest photo upload', !guest.enabled ? 'Off' : (!guest.open ? 'Closed' : (guest.waiting ? 'On · ' + pn(guest.waiting) + ' waiting' : 'On')), guestCard));
+  secs.push(phSection('ph-mine', phqIco('photo'), 'Your photos', pn(photos.length), `
+    <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+    <div class="ph-add"><button type="button" class="btn btn-primary" id="upload-zone">+ Add photos</button>
+      ${infoBtn('Tap a photo to take it out of the slideshow, or to put it back. Use the tag button to give it a tag (e.g. "kids", "vacation"): in <b>Screens</b>, a screen\'s screensaver can then show just that tag. To choose <b>which</b> photos show in a placed widget, add a Photo widget to a <b>layout</b> instead.')}</div>
+    ${photoGrid}`));
+  if (albumCard) secs.push(phSection('ph-icloud', phqIco('cloud'), 'iCloud Shared Album', warn(album.last_error) + (album.connected ? pn(album.count) + ' imported' : 'Not connected'), albumCard));
+  if (gpCard) secs.push(phSection('ph-gp', phqIco('photo'), 'Google Photos', !gp.configured ? 'Needs Google setup first' : (gp.connected ? pn(gp.count) + ' imported' : 'Not connected'), gpCard));
+  if (gaCard) secs.push(phSection('ph-ga', phqIco('photo'), 'Google Photos shared album' + expPill, warn(ga.last_error) + (ga.connected ? (ga.title ? ga.title + ' · ' : '') + pn(ga.count) : 'Not connected'), gaCard));
+  if (imCard) secs.push(phSection('ph-im', phqIco('folder'), 'Immich', warn(im.last_error) + (!im.connected ? 'Not connected' : (im.album_id ? (im.title ? im.title + ' · ' : '') + pn(im.count) : 'Pick an album')), imCard));
+  if (guestCard) secs.push(phSection('ph-guest', phqIco('phone'), 'Guest photo upload', !guest.enabled ? 'Off' : (!guest.open ? 'Closed' : (guest.waiting ? 'On · ' + pn(guest.waiting) + ' waiting' : 'On')), guestCard));
 
   $('content').innerHTML = `
     ${typeof photosSubtabBar === 'function' ? photosSubtabBar('photos') : ''}
-    <div class="accordion" id="photos-accordion" style="margin-top:4px">${secs.join('')}</div>
-
-    <button class="btn btn-primary" id="ps-save-btn" style="margin-top:16px">Save Photo Settings</button>
+    <div class="accordion ph-page" id="photos-accordion">${secs.join('')}</div>
   `;
   wireAccordion('photos-accordion');
   document.querySelectorAll('#photos-accordion > .acc-section > .acc-head').forEach((h) => h.addEventListener('click', () => {      // remember which section is open (this runs after the accordion's own handler)
@@ -1204,21 +1218,25 @@ async function renderPhotos() {
   // Upload
   $('upload-zone').addEventListener('click', () => $('photo-file-input').click());
   $('photo-file-input').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const label = file.name.replace(/\.[^.]+$/, '');
-    const fd = new FormData();
-    fd.append('photo', file);
-    fd.append('label', label);
-    $('upload-zone').innerHTML = '<div class="emoji">⏳</div><p>Uploading…</p>';
+    const files = [...e.target.files];
+    if (!files.length) return;
+    $('upload-zone').disabled = true;
+    $('upload-zone').textContent = 'Uploading…';
+    let failed = '', done = 0;
     // A plain fetch() here never sent the session token, so this silently
     // 401'd ("Upload failed: Unauthorized") on any device with a PIN set —
     // same bug class as the reminder-icon/custom-theme uploads below.
     // apiFetch() already handles a FormData body correctly (it just skips
     // setting Content-Type, same as the working chore-photo upload).
-    const data = await apiFetch('/api/photos', { method: 'POST', body: fd });
-    if (data.error) { showToast('Upload failed: ' + data.error); }
-    else { showToast('Photo uploaded ✓'); }
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append('photo', file);
+      fd.append('label', file.name.replace(/\.[^.]+$/, ''));
+      const data = await apiFetch('/api/photos', { method: 'POST', body: fd });
+      if (!data || data.error || data.__networkError) failed = (data && data.error) || 'connection lost'; else done++;
+    }
+    if (failed) showToast('Upload failed: ' + failed);
+    else showToast(done === 1 ? 'Photo uploaded ✓' : `${done} photos uploaded ✓`);
     renderPhotos();
   });
 
@@ -1245,7 +1263,7 @@ async function renderPhotos() {
   }
   if ($('album-disconnect-btn')) {
     $('album-disconnect-btn').addEventListener('click', async () => {
-      if (!confirm('Disconnect the iCloud album? Photos it imported will be removed from this library (your uploads stay).')) return;
+      if (!await appConfirm('Disconnect the iCloud album? Photos it imported will be removed from this library (your uploads stay).')) return;
       const r = await apiFetch('/api/photo-album', { method: 'DELETE' });
       showToast(r && r.removed != null ? `Removed ${r.removed} imported photo${r.removed === 1 ? '' : 's'}` : 'Album disconnected');
       renderPhotos();
@@ -1305,7 +1323,7 @@ async function renderPhotos() {
       showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
     });
     if ($('ga-off')) $('ga-off').addEventListener('click', async () => {
-      if (!confirm('Disconnect this album? The photos copied from it are removed from this library. Your own uploads and the album in Google Photos are not touched.')) return;
+      if (!await appConfirm('Disconnect this album? The photos copied from it are removed from this library. Your own uploads and the album in Google Photos are not touched.')) return;
       const r = await apiFetch('/api/google-album', { method: 'DELETE' });
       showToast(r && r.removed != null ? 'Album disconnected. Removed ' + r.removed + ' copied photo' + (r.removed === 1 ? '' : 's') : 'Album disconnected'); renderPhotos();
     });
@@ -1374,7 +1392,7 @@ async function renderPhotos() {
       showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
     });
     if ($('im-off')) $('im-off').addEventListener('click', async () => {
-      if (!confirm('Disconnect Immich? The photos copied from it are removed from this library. Your own uploads and your Immich server are not touched.')) return;
+      if (!await appConfirm('Disconnect Immich? The photos copied from it are removed from this library. Your own uploads and your Immich server are not touched.')) return;
       const r = await apiFetch('/api/immich', { method: 'DELETE' });
       photosImChoosing = false;
       showToast(r && r.removed != null ? 'Immich disconnected. Removed ' + r.removed + ' copied photo' + (r.removed === 1 ? '' : 's') : 'Immich disconnected'); renderPhotos();
@@ -1440,7 +1458,7 @@ async function renderPhotos() {
       (function draw() { if (!$('gu-qrbox')) return; if (typeof QRCode === 'undefined') { setTimeout(draw, 200); return; } $('gu-qrbox').innerHTML = ''; try { new QRCode($('gu-qrbox'), { text: guest.url, width: 100, height: 100, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (e) { /* no QR */ } })();
     }
     if ($('gu-new')) $('gu-new').addEventListener('click', async () => {
-      if (!confirm('Make a new link? The QR code now on the screen and any copy of the old link stop working at once.')) return;
+      if (!await appConfirm('Make a new link? The QR code now on the screen and any copy of the old link stop working at once.')) return;
       await apiFetch('/api/guest-upload/new-link', { method: 'POST', body: '{}' });
       showToast('New link made ✓'); renderPhotos();
     });
@@ -1449,7 +1467,7 @@ async function renderPhotos() {
       showToast(r && r.approved ? 'Added ' + r.approved + ' photo' + (r.approved === 1 ? '' : 's') + ' to the slideshow ✓' : 'Nothing to add'); renderPhotos();
     });
     if ($('gu-discard-all')) $('gu-discard-all').addEventListener('click', async () => {
-      if (!confirm('Remove all the photos waiting for your OK? They are deleted and cannot be brought back.')) return;
+      if (!await appConfirm('Remove all the photos waiting for your OK? They are deleted and cannot be brought back.')) return;
       const r = await apiFetch('/api/guest-upload/discard', { method: 'POST', body: JSON.stringify({ all: true }) });
       showToast(r && r.discarded ? 'Removed ' + r.discarded + ' photo' + (r.discarded === 1 ? '' : 's') : 'Nothing to remove'); renderPhotos();
     });
@@ -1506,14 +1524,14 @@ async function renderPhotos() {
   }
   if ($('gp-disconnect-btn')) {
     $('gp-disconnect-btn').addEventListener('click', async () => {
-      if (!confirm('Disconnect Google Photos? Photos already imported stay in your library.')) return;
+      if (!await appConfirm('Disconnect Google Photos? Photos already imported stay in your library.')) return;
       await apiFetch('/api/google-photos/disconnect', { method: 'POST', body: '{}' });
       showToast('Google Photos disconnected'); renderPhotos();
     });
   }
   if ($('gp-remove-btn')) {
     $('gp-remove-btn').addEventListener('click', async () => {
-      if (!confirm('Remove the photos imported from Google Photos and disconnect? Your uploads stay.')) return;
+      if (!await appConfirm('Remove the photos imported from Google Photos and disconnect? Your uploads stay.')) return;
       const r = await apiFetch('/api/google-photos', { method: 'DELETE' });
       showToast(r && r.removed != null ? 'Removed ' + r.removed + ' imported photo' + (r.removed === 1 ? '' : 's') : 'Disconnected');
       renderPhotos();
@@ -1524,10 +1542,7 @@ async function renderPhotos() {
   document.querySelectorAll('.photo-thumb-del').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation(); // don't also trigger the thumb's include/exclude toggle
-      if (!confirm('Remove this photo?')) return;
-      await apiFetch(`/api/photos/${btn.dataset.id}`, { method: 'DELETE' });
-      showToast('Photo removed');
-      renderPhotos();
+      await deleteWithUndo(`/api/photos/${btn.dataset.id}`, 'Photo removed', renderPhotos, '#photo-file-input');
     });
   });
 
@@ -1537,7 +1552,7 @@ async function renderPhotos() {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const current = btn.dataset.tags || '';
-      const next = prompt('Tags for this photo (comma-separated, e.g. "family, kids"):', current);
+      const next = await appPrompt('Tags for this photo (comma-separated, e.g. "family, kids"):', current);
       if (next === null) return;
       await apiFetch(`/api/photos/${btn.dataset.id}`, { method: 'PUT', body: JSON.stringify({ tags: next }) });
       showToast('Tags saved ✓');
@@ -1567,7 +1582,7 @@ async function renderPhotos() {
       if (hint) hint.textContent = tagModeOn
         ? 'Tap photos to select them, then apply a tag to all at once.'
         : `${document.querySelectorAll('.photo-thumb:not(.photo-inactive)').length} of ${document.querySelectorAll('.photo-thumb').length} in slideshow · tap a photo to include/exclude`;
-      if (btn) btn.textContent = tagModeOn ? '✕ Cancel' : '🏷️ Tag multiple';
+      if (btn) btn.textContent = tagModeOn ? '✕ Cancel' : 'Tag multiple';
       updateTagBar();
     });
   }
@@ -1602,7 +1617,7 @@ async function renderPhotos() {
         if (tagSelected.has(id)) { tagSelected.delete(id); thumb.classList.remove('tag-selected'); }
         else { tagSelected.add(id); thumb.classList.add('tag-selected'); }
         const box = thumb.querySelector('.photo-thumb-selectbox');
-        if (box) box.textContent = tagSelected.has(id) ? '☑' : '☐';
+        if (box) box.innerHTML = tagSelected.has(id) ? phqIco('check') : '';
         updateTagBar();
         return;
       }
@@ -1661,13 +1676,20 @@ async function renderDisplaysTab() {
   // device can show. This tab is now purely about the hardware: which screens
   // exist and which profile each one is currently showing.
   $('content').innerHTML = `
-    <div style="margin-bottom:6px">
-      <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">Your screens, and the layout each one shows. Pick a profile for a screen and it switches instantly — no SSH or reboot.</p>
+    <div class="subtab-bar" id="screens-tabs">
+      <button type="button" class="subtab-btn" data-screens-sub="screens">Screens</button>
+      <button type="button" class="subtab-btn" data-screens-sub="layouts">Layouts</button>
+    </div>
+    <div id="screens-layouts"></div>
+    <div id="screens-devices" style="margin-bottom:6px">
+      <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">Your screens, and the layout each one shows. Pick another layout and the screen switches right away.</p>
       <div id="screen-health"></div>
       <div id="screens-list"><div style="color:var(--muted);font-size:13px;padding:8px">Loading…</div></div>
       <div id="add-display-section" style="margin-top:20px"></div>
     </div>`;
   loadScreens();
+  wireScreensTabs();           // 26-navigation.js
+  renderScreensLayouts();
   if (typeof loadScreenHealth === 'function') loadScreenHealth();
   startScreensAutoRefresh();
   renderAddDisplaySection();
@@ -1715,7 +1737,7 @@ async function renderAddDisplaySection() {
           </div>
         ` : `
           <div style="background:rgba(255,176,32,0.1);border:1px solid rgba(255,176,32,0.35);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#ffb020">
-            ⚠️ Tailscale isn't detected on this server. The link below will only work if
+            ${phqIco('warn')} Tailscale isn't detected on this server. The link below will only work if
             the new device is on this <b>same Wi-Fi network</b>. For a device that might
             move between rooms or networks (a tablet you carry around, a Fire Stick),
             install Tailscale on <b>both</b> this server and the new device first —
@@ -1725,7 +1747,7 @@ async function renderAddDisplaySection() {
   const head = `
       <div style="padding:14px 16px 4px">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-          <span style="font-size:18px">📺</span>
+          <span style="font-size:18px">${phqIco('screen')}</span>
           <b style="font-size:14px">Add a Display</b>
         </div>
         ${displays.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px" role="group" aria-label="What are you adding?">${chip('screen', 'A screen')}${chip('tablet', 'A tablet or phone')}</div>` : ''}`;
@@ -1761,7 +1783,7 @@ async function renderAddDisplaySection() {
           <p style="font-size:11px;color:var(--muted);margin:0 0 6px">Scan on the device, or open this address in its browser:</p>
           <div style="display:flex;gap:8px;align-items:center">
             <code id="add-display-url" style="font-size:11px;word-break:break-all;background:var(--bg,#0f1420);border-radius:6px;padding:8px 10px;flex:1">${escapeHtml(url)}</code>
-            <button id="add-display-copy-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;flex-shrink:0">📋</button>
+            <button id="add-display-copy-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;flex-shrink:0">${phqIco('copy')}</button>
           </div>
           <button type="button" id="add-display-tablet-link" style="background:none;border:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;padding:8px 0 0">Choose its tiles ›</button>
         </div>
@@ -1804,7 +1826,7 @@ async function renderAddDisplaySection() {
           <p style="font-size:11px;color:var(--muted);margin:0 0 6px">Scan on the new device, or open this address in its browser:</p>
           <div style="display:flex;gap:8px;align-items:center">
             <code id="add-display-url" style="font-size:11px;word-break:break-all;background:var(--bg,#0f1420);border-radius:6px;padding:8px 10px;flex:1">${baseUrl}/?display=${defaultSlug}</code>
-            <button id="add-display-copy-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;flex-shrink:0">📋</button>
+            <button id="add-display-copy-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;flex-shrink:0">${phqIco('copy')}</button>
           </div>
         </div>
       </div>
@@ -1842,20 +1864,20 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
       </div>`;
   }
   if (!visibleDisplays.length) {
-    html += `<div class="empty-state"><div class="emoji">🎛️</div><p>No profiles are currently showing on an active device.</p></div>`;
+    html += `<div class="empty-state"><div class="emoji">${phqIco('sliders')}</div><p>No layouts are showing on a screen right now.</p></div>`;
   }
   visibleDisplays.forEach(d => {
     const url = `${window.location.origin}/?display=${encodeURIComponent(d.slug)}`;
     const forceO = d.force_orientation || 'auto';
     const rot = Number(d.rotation) || 0;
     const themeBadge = d.theme
-      ? `<span style="display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;background:var(--accent2);color:#fff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:middle">🎨 ${d.theme}</span>`
+      ? `<span style="display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;background:var(--accent2);color:#fff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:middle">${phqIco('palette')} ${d.theme}</span>`
       : '';
     html += `
       <div class="swipe-wrap" data-id="${d.id}" data-name="${escapeHtml(d.name)}" data-slug="${d.slug}" data-can-delete="${displays.length > 1 ? 1 : 0}">
         <div class="swipe-bg">
           <span class="swipe-bg-dup">⧉ Duplicate</span>
-          <span class="swipe-bg-del">Delete 🗑️</span>
+          <span class="swipe-bg-del">Delete</span>
         </div>
         <div class="event-card swipe-card" style="flex-direction:column;align-items:stretch;gap:8px">
         <div style="display:flex;align-items:center;gap:10px">
@@ -1864,10 +1886,10 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
             <div class="event-card-sub" style="word-break:break-all">${url}</div>
           </div>
           <div class="event-card-actions" style="flex-shrink:0">
-            <button class="icon-btn display-copy-btn" data-url="${url}" title="Copy URL">📋</button>
-            <button class="icon-btn display-editlayout-btn" data-slug="${d.slug}" data-name="${escapeHtml(d.name)}" title="Edit this profile's layout">🎛️</button>
-            <button class="icon-btn display-rename-btn" data-id="${d.id}" data-name="${escapeHtml(d.name)}" title="Rename">✏️</button>
-            ${displays.length > 1 ? `<button class="icon-btn del display-del-btn" data-id="${d.id}" data-name="${escapeHtml(d.name)}" title="Remove">🗑️</button>` : ''}
+            <button class="icon-btn display-copy-btn" data-url="${url}" title="Copy URL">${phqIco('copy')}</button>
+            <button class="icon-btn display-editlayout-btn" data-slug="${d.slug}" data-name="${escapeHtml(d.name)}" title="Edit this layout">${phqIco('sliders')}</button>
+            <button class="icon-btn display-rename-btn" data-id="${d.id}" data-name="${escapeHtml(d.name)}" title="Rename">${phqIco('pencil')}</button>
+            ${displays.length > 1 ? `<button class="icon-btn del display-del-btn" data-id="${d.id}" data-name="${escapeHtml(d.name)}" title="Remove">${phqIco('trash')}</button>` : ''}
           </div>
         </div>
         <!-- Deliberately NOT appending ?preview=1 here — that flag disables
@@ -1879,7 +1901,7 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
              the Layout tab's own "Open in New Tab" button, which correctly
              stays preview-flavored on purpose) had no way to tell that was
              why direct-editing wasn't showing up. -->
-        <a href="${url}" target="_blank" rel="noopener" style="display:inline-block;font-size:12px;color:var(--accent2);text-decoration:none">↗ Open this display in a new tab</a>
+        <a href="${url}" target="_blank" rel="noopener" style="display:inline-block;font-size:12px;color:var(--accent2);text-decoration:none">${phqIco('open')} Open this display in a new tab</a>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start">
           <button class="display-theme-btn" data-id="${d.id}" style="background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">Change theme</button>
           ${d.theme ? `<button class="display-cleartheme-btn" data-id="${d.id}" style="background:none;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">Remove theme</button>` : ''}
@@ -1910,7 +1932,7 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
             </select>
           </div>
         </div>
-        <p style="font-size:11px;color:var(--muted);margin:2px 0 0">"Rotate View" turns the whole display in the browser — use it to get landscape/portrait right without changing the Pi's OS screen rotation. "Font" applies to every widget on this profile, unless a specific widget has chosen its own.</p>
+        <p style="font-size:11px;color:var(--muted);margin:2px 0 0">"Rotate View" turns the whole display in the browser — use it to get landscape/portrait right without changing the Pi's OS screen rotation. "Font" applies to every widget on this layout, unless a specific widget has chosen its own.</p>
         </div>
       </div>`;
   });
@@ -1958,13 +1980,13 @@ function wireProfilesList(displays) {
   document.querySelectorAll('.display-rename-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const others = [...document.querySelectorAll('.display-rename-btn')].filter(b => b !== btn).map(b => b.dataset.name);
-      const newName = askUniqueName('Rename profile:', btn.dataset.name, others, 'layout');
+      const newName = await askUniqueName('Rename layout:', btn.dataset.name, others, 'layout');
       if (!newName || newName === btn.dataset.name) return;
       const r = await apiFetch(`/api/displays/${btn.dataset.id}`, {
         method: 'PUT', body: JSON.stringify({ name: newName }),
       });
-      if (r && r.error) { alert(r.error); return; }
-      showToast('Profile renamed ✓');
+      if (r && r.error) { await appAlert(r.error); return; }
+      showToast('Layout renamed ✓');
       renderLayoutProfilesSubTab();
     });
   });
@@ -2054,12 +2076,12 @@ async function renderLayoutProfilesSubTab() {
   const visibleDisplays = showAllProfiles ? displays : activeDisplays;
 
   $('layout-subtab-content').innerHTML = `
-    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">Each profile is a saved widget layout. Calendars, photos, and other content are shared across all of them. <b>Swipe a profile left to delete, right to duplicate.</b></p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">A layout is what a screen shows: its widgets, where they sit and its theme. Calendars, photos and other content are shared by all of them. <b>Swipe a layout left to delete, right to duplicate.</b></p>
     <div id="profiles-list-wrap">${buildProfilesListHtml(displays, visibleDisplays, inactiveCount)}</div>
     <div class="settings-card" style="margin-top:12px">
       <div class="settings-row">
         <label>New layout ${infoBtn("A step-by-step guide: pick a name, a theme (or make your own), Cards or Freeform, and the widgets to show. You can change everything afterwards in the Editor.")}</label>
-        <button type="button" id="profile-new-btn" style="background:var(--accent);border:none;border-radius:10px;padding:10px 18px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;align-self:flex-start">➕ New layout…</button>
+        <button type="button" id="profile-new-btn" style="background:var(--accent);border:none;border-radius:10px;padding:10px 18px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;align-self:flex-start">${phqIco('plus')} New layout…</button>
       </div>
     </div>
   `;
@@ -2069,7 +2091,7 @@ async function renderLayoutProfilesSubTab() {
 
 async function renderLayoutSavedSubTab() {
   $('layout-subtab-content').innerHTML = `
-    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">Save one from the Editor sub-tab's "Save as Preset" button, then apply it to a screen or spin up a new profile.</p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:0 2px">A template is a copy of a layout to start from. Save one in the Editor (⋯, Save as template), then put it on a screen or make a new layout from it.</p>
     <div id="saved-layout-list"><div style="color:var(--muted);font-size:13px;padding:8px">Loading…</div></div>`;
   loadSavedLayouts();
 }
@@ -2105,14 +2127,7 @@ const TEMPLATE_SWATCH = {
   backtoschool: 'linear-gradient(160deg, #d9622b, #2f6b4f 65%, #1c3d2c)',
   custom: 'linear-gradient(160deg, #3a3a3a, #1a1a1a)',
 };
-const TEMPLATE_EMOJI = {
-  july4:'🎆', newyear:'🎊', christmas:'🎄', minimalfam:'🌿', chalkboard:'✏️',
-  corkboard:'📌', postit:'📝', easter:'🥚', halloween:'🎃', autumn:'🍁',
-  birthday:'🎈', valentine:'💗', spring:'🌸', summer:'☀️', moderndark:'💠',
-  homehub:'🏠', minimal:'▫️', photoframe:'🖼️', dailydigest:'📰', commandcenter:'🖥️',
-  aviation:'✈️', flightdeck:'🛫', nautical:'⛵', thanksgiving:'🦃', hanukkah:'🕎',
-  backtoschool:'🎒', custom:'🖌️',
-};
+const TEMPLATE_EMOJI = {};   // the swatch shows the theme's colors; nothing is drawn on it
 
 // ── Change the theme of an existing layout ────────────────────────────────
 // A swatch grid in its own overlay (static markup in app.html, wired once below, same pattern as the
@@ -2141,10 +2156,10 @@ async function openThemePicker(display, onDone) {
     </div>`;
   // themes made by hand, from a photo, by an assistant or from the library come first: they are the ones this household made
   const mineHtml = (Array.isArray(mine) && mine.length)
-    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map(t => tile('recipe:' + t.id, t.name + (t.status === 'draft' ? ' ✨ new' : ''), ThemeRecipe.swatchCss(t.recipe), t.status === 'draft' ? '✨' : '🎨')).join('') + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">Ready-made</div>`
+    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map(t => tile('recipe:' + t.id, t.name + (t.status === 'draft' ? ' (new)' : ''), ThemeRecipe.swatchCss(t.recipe), t.status === 'draft' ? phqIco('spark') : phqIco('palette'))).join('') + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">Ready-made</div>`
     : '';
-  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', '🚫') + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
-    .map(t => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '🎨')).join('');
+  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
+    .map(t => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '')).join('');
 }
 (function wireThemePicker() {
   const overlay = $('theme-picker-overlay');
@@ -2187,11 +2202,11 @@ async function loadSavedLayouts() {
       getDisplaysList(),
     ]);
   } catch {
-    list.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Couldn't load saved layouts.</div>`;
+    list.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Couldn't load templates.</div>`;
     return;
   }
   if (!Array.isArray(presets) || !presets.length) {
-    list.innerHTML = `<div class="empty-state" style="padding:16px"><div class="emoji">💾</div><p>No saved layouts yet.<br>Save one from the Layout tab.</p></div>`;
+    list.innerHTML = `<div class="empty-state" style="padding:16px"><div class="emoji">${phqIco('save')}</div><p>No templates yet.<br>Save one in the Editor: ⋯, Save as template.</p></div>`;
     return;
   }
 
@@ -2201,7 +2216,7 @@ async function loadSavedLayouts() {
 
   list.innerHTML = presets.map(p => {
     const themeBadge = p.theme
-      ? `<span style="display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;background:var(--accent2);color:#fff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:middle">🎨 ${p.theme}</span>`
+      ? `<span style="display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;background:var(--accent2);color:#fff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:middle">${phqIco('palette')} ${p.theme}</span>`
       : '';
     return `
       <div class="event-card" style="flex-direction:column;align-items:stretch;gap:10px">
@@ -2209,7 +2224,7 @@ async function loadSavedLayouts() {
           <div style="flex:1;min-width:0">
             <div class="event-card-title">${escapeHtml(p.name)}${themeBadge}</div>
           </div>
-          <button class="icon-btn del saved-del-btn" data-id="${p.id}" data-name="${(p.name||'').replace(/"/g,'&quot;')}" title="Delete preset">🗑️</button>
+          <button class="icon-btn del saved-del-btn" data-id="${p.id}" data-name="${(p.name||'').replace(/"/g,'&quot;')}" title="Delete preset">${phqIco('trash')}</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select class="form-input saved-target" data-id="${p.id}" style="flex:1;min-width:120px">${displayOptions}</select>
@@ -2224,7 +2239,7 @@ async function loadSavedLayouts() {
       const id = btn.dataset.id;
       const target = list.querySelector(`.saved-target[data-id="${id}"]`).value;
       const targetName = list.querySelector(`.saved-target[data-id="${id}"] option:checked`).textContent;
-      if (!confirm(`Apply this layout onto "${targetName}"? Its current arrangement and theme will be replaced.`)) return;
+      if (!await appConfirm(`Apply this layout onto "${targetName}"? Its current arrangement and theme will be replaced.`)) return;
       const r = await apiFetch(`/api/saved-layouts/${id}/apply`, {
         method: 'POST', body: JSON.stringify({ mode: 'current', display: target }),
       });
@@ -2238,7 +2253,7 @@ async function loadSavedLayouts() {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.id;
       const defaultName = btn.dataset.name;
-      const name = prompt('Create a new display from this layout.\n\nName it:', defaultName);
+      const name = await appPrompt('Create a new display from this layout.\n\nName it:', defaultName);
       if (name === null) return;
       const r = await apiFetch(`/api/saved-layouts/${id}/apply`, {
         method: 'POST', body: JSON.stringify({ mode: 'new', name: name.trim() || defaultName }),
@@ -2252,10 +2267,7 @@ async function loadSavedLayouts() {
 
   list.querySelectorAll('.saved-del-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!confirm(`Delete the saved layout "${btn.dataset.name}"? This can't be undone.`)) return;
-      await apiFetch(`/api/saved-layouts/${btn.dataset.id}`, { method: 'DELETE' });
-      showToast('Preset deleted');
-      loadSavedLayouts();
+      await deleteWithUndo(`/api/saved-layouts/${btn.dataset.id}`, 'Template deleted', loadSavedLayouts);
     });
   });
 }

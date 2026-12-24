@@ -1,13 +1,20 @@
 // ── Screen health (Devices tab) ──────────────────────────────────────────────
 // Is each screen OK, without SSH. The facts come from GET /api/screen-health (src/screen-health.js); the words are made here, from those facts, so they can be
 // translated. Each screen's card on the Devices tab has a "Health" section (loadScreens() leaves an empty slot in it; shRenderSlots() fills it), and its green / amber /
-// red / grey dot is the one in the card's title. A thin line above the list says how many screens are fine. Statuses: good (running normally), repaired (the Wi-Fi
+// red / grey dot is the one in the card's title. A thin line above the list says whether something needs a look, or how many screens are dark. Statuses: good (running normally), repaired (the Wi-Fi
 // fixed itself in the last 7 days), stuck (reporting, but the display has not drawn for over 5 minutes), off (not reporting: grey, never an alarm, since many screens are
 // off on purpose). "Reload display" reloads a screen's display page.
 const SH_OPEN = new Set();            // screens whose Health section is open: kept across the 15-second refresh
 let SH_LAST = null;                   // the last answer from /api/screen-health, so a card that is redrawn can be filled again at once
 const SH_COLOR = { good: '#34d399', repaired: '#fbbf24', stuck: '#f87171', off: '#6b7fa3' };
 const SH_LABEL = { good: 'Running normally', repaired: 'Fixed itself', stuck: 'Not drawing', off: 'Not reporting' };
+
+let SH_ONLINE = {};                    // device id -> is a display page open on it right now (from /api/screens; loadScreens fills it)
+// The box can be fine while no display page is open on it (the health report comes from the box itself), and that is not "running normally" to someone looking at a dark
+// screen: it is said as it is. Never an alarm, since many screens are off on purpose.
+const shNoPage = (s) => s.status !== 'off' && s.status !== 'stuck' && SH_ONLINE[s.device_id] === false;
+const shIsDark = (s) => s.status === 'off' || shNoPage(s);
+const shStatusText = (s) => (s.status === 'off' ? 'Offline' : s.status === 'stuck' ? 'Not drawing' : shNoPage(s) ? 'Device is on, display page not open' : 'Online');
 
 function shEnsureCss() {
   if (document.getElementById('sh-css')) return;
@@ -20,6 +27,7 @@ function shEnsureCss() {
     .sh-pill.good { background: rgba(52,211,153,.14); color: #34d399; }
     .sh-pill.repaired { background: rgba(251,191,36,.14); color: #fbbf24; }
     .sh-pill.stuck { background: rgba(248,113,113,.14); color: var(--danger); }
+    .sh-pill.off { background: rgba(139,147,167,.18); color: var(--text); }
     .sh-acc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
     .sh-acc-dot.good { background: #34d399; }
     .sh-acc-dot.repaired { background: #fbbf24; }
@@ -77,7 +85,7 @@ function shCopyText(s) {
 
 // The short line under "Health" while it is closed: the status in words, then the network and how long it has been up.
 function shSubLine(s) {
-  const h = s.health, parts = [SH_LABEL[s.status] || SH_LABEL.good];
+  const h = s.health, parts = shNoPage(s) ? (h ? [] : ['Device is on']) : [SH_LABEL[s.status] || SH_LABEL.good];      // the line under the name already says it
   if (s.status === 'off') parts.push(`Not seen since ${shWhenText(s.last_seen)}`);
   else if (h) {
     if (h.net && h.net.kind === 'wired') parts.push('Wired network');
@@ -85,7 +93,7 @@ function shSubLine(s) {
     else if (h.net && h.net.kind === 'none') parts.push('No network');
     if (h.uptime_s != null) parts.push(shUptimeText(h.uptime_s));
   }
-  return parts.join(' · ');
+  return parts.join(' · ') || 'Device is on';
 }
 
 // What a screen's Health section holds when it is open: a few facts as chips, what was repaired (or "nothing to report"), a tip when one applies, and two buttons.
@@ -125,6 +133,7 @@ function shRenderSlots() {
   const list = document.getElementById('screens-list');
   if (!list || !SH_LAST) return;
   shEnsureCss();
+  shDrawSummary();
   const byId = new Map(SH_LAST.screens.map((s) => [s.device_id, s]));
   list.querySelectorAll('[data-sh-acc]').forEach((sec) => {
     const id = sec.dataset.shAcc, s = byId.get(id);
@@ -135,7 +144,7 @@ function shRenderSlots() {
     const body = sec.querySelector(':scope > .acc-body'), caret = sec.querySelector(':scope > .acc-head .acc-caret');
     if (body) body.style.display = open ? '' : 'none';
     if (caret) caret.textContent = open ? '▾' : '▸';
-    sec.querySelector('[data-sh-sub]').innerHTML = `<span class="sh-acc-dot ${s.status}" aria-hidden="true"></span>${escapeHtml(shSubLine(s))}`;
+    sec.querySelector('[data-sh-sub]').innerHTML = `<span class="sh-acc-dot ${shNoPage(s) ? 'off' : s.status}" aria-hidden="true"></span>${escapeHtml(shSubLine(s))}`;
     sec.querySelector('[data-sh-slot]').innerHTML = shDetailHtml(s);
     const head = sec.querySelector(':scope > .acc-head');
     head.setAttribute('aria-expanded', String(open));
@@ -147,7 +156,9 @@ function shRenderSlots() {
       if (now) SH_OPEN.add(id); else SH_OPEN.delete(id);
     };
     const dot = list.querySelector(`[data-sh-dot="${CSS.escape(id)}"]`);
-    if (dot) { dot.style.background = SH_COLOR[s.status] || SH_COLOR.good; dot.title = SH_LABEL[s.status] || ''; dot.dataset.status = s.status; }
+    if (dot) { dot.style.background = shNoPage(s) ? SH_COLOR.off : SH_COLOR[s.status] || SH_COLOR.good; dot.title = shNoPage(s) ? shStatusText(s) : SH_LABEL[s.status] || ''; dot.dataset.status = shNoPage(s) ? 'off' : s.status; }
+    const line = list.querySelector(`[data-sh-status="${CSS.escape(id)}"]`);
+    if (line) line.textContent = shStatusText(s);
   });
   list.querySelectorAll('[data-sh-reload]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
@@ -165,9 +176,26 @@ function shRenderSlots() {
 // The thin line above the list: one pill, and how many screens. Tapping it opens and scrolls to the first screen that needs a look (or does nothing when all is well).
 function shSummaryHtml(d) {
   const sm = d.summary || {};
-  const pill = sm.stuck ? ['stuck', 'Needs attention'] : sm.repaired ? ['repaired', 'Fixed itself recently'] : ['good', 'All good'];
+  const dark = d.screens.filter(shIsDark).length;
+  const pill = sm.stuck ? ['stuck', 'Needs attention'] : sm.repaired ? ['repaired', 'Fixed itself recently'] : dark ? ['off', dark === 1 ? '1 screen offline' : `${dark} screens offline`] : ['good', 'All good'];
   const count = d.screens.length === 1 ? '1 screen' : `${d.screens.length} screens`;
-  return `<div class="sh-summary"><span class="sh-pill ${pill[0]}">${pill[1]}</span>${pill[0] === 'good' ? `<span>${escapeHtml(count)}</span>` : `<button type="button" data-sh-first="${pill[0]}">${escapeHtml(count)} · Show</button>`}</div>`;
+  return `<div class="sh-summary"><span class="sh-pill ${pill[0]}">${pill[1]}</span>${pill[0] === 'good' || pill[0] === 'off' ? `<span>${escapeHtml(count)}</span>` : `<button type="button" data-sh-first="${pill[0]}">${escapeHtml(count)} · Show</button>`}</div>`;
+}
+
+// Drawn again when the list of screens comes in, since that says which ones have a display page open.
+function shDrawSummary() {
+  const box = document.getElementById('screen-health'), d = SH_LAST;
+  if (!box || !d || !d.screens.length) return;
+  box.innerHTML = shSummaryHtml(d);
+  const first = box.querySelector('[data-sh-first]');
+  if (first) first.addEventListener('click', () => {
+    const want = first.dataset.shFirst, s = d.screens.find((x) => x.status === want) || d.screens.find((x) => x.status === 'stuck' || x.status === 'repaired');
+    if (!s) return;
+    SH_OPEN.add(s.device_id);
+    shRenderSlots();
+    const sec = document.querySelector(`#screens-list [data-sh-acc="${CSS.escape(s.device_id)}"]`);
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
 }
 
 async function loadScreenHealth() {
@@ -179,16 +207,5 @@ async function loadScreenHealth() {
   if (!document.getElementById('screen-health')) return;                      // the tab changed while we waited
   SH_LAST = d;
   if (!d.screens.length) { box.innerHTML = ''; shRenderSlots(); return; }
-  shEnsureCss();
-  box.innerHTML = shSummaryHtml(d);
-  const first = box.querySelector('[data-sh-first]');
-  if (first) first.addEventListener('click', () => {
-    const want = first.dataset.shFirst, s = d.screens.find((x) => x.status === want) || d.screens.find((x) => x.status === 'stuck' || x.status === 'repaired');
-    if (!s) return;
-    SH_OPEN.add(s.device_id);
-    shRenderSlots();
-    const sec = document.querySelector(`#screens-list [data-sh-acc="${CSS.escape(s.device_id)}"]`);
-    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
   shRenderSlots();
 }

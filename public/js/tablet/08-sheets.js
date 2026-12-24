@@ -127,7 +127,7 @@ async function tbRecipeSheet(id) {
     const mins = (r.prep_min || 0) + (r.cook_min || 0);
     sh.body.innerHTML = `<div class="tb-recmeta">${mins ? `<span>${mins} <span>min</span></span>` : ''}<span class="tb-serv"><button type="button" class="tb-btn tb-small" data-serv="-1" aria-label="Fewer servings">−</button><b>${tbEsc(servings)}</b> <span>servings</span><button type="button" class="tb-btn tb-small" data-serv="1" aria-label="More servings">+</button></span></div>
       <div class="tb-subhead"><span>Ingredients</span></div><ul class="tb-itemlist">${(r.ingredients || []).map((i) => `<li><button type="button" class="tb-rowchk" role="checkbox" aria-checked="false"><span class="tb-box"></span><span class="tb-rowtext">${tbEsc(i.display || i.raw || i.name)}</span></button></li>`).join('')}</ul>
-      <div class="tb-subhead"><span>Steps</span></div><ol class="tb-steps">${(r.steps || []).map((s, n) => `<li><span class="tb-sn">${n + 1}</span><span class="tb-st">${tbEsc(s.text)}</span>${s.timer_sec ? `<button type="button" class="tb-btn tb-small tb-timer" data-timer="${tbEsc(s.id)}" data-sec="${tbEsc(s.timer_sec)}">⏱ ${tbEsc(tbClock(s.timer_sec))}</button>` : ''}</li>`).join('')}</ol>`;
+      <div class="tb-subhead"><span>Steps</span></div><ol class="tb-steps">${(r.steps || []).map((s, n) => `<li><span class="tb-sn">${n + 1}</span><span class="tb-st">${tbEsc(s.text)}</span>${s.timer_sec ? `<button type="button" class="tb-btn tb-small tb-timer" data-timer="${tbEsc(s.id)}" data-sec="${tbEsc(s.timer_sec)}">${phqIco('timer')} ${tbEsc(tbClock(s.timer_sec))}</button>` : ''}</li>`).join('')}</ol>`;
   }
   const clearTimers = () => Object.values(timers).forEach((t) => clearInterval(t.h));
   sh.body.addEventListener('click', async (e) => {
@@ -135,13 +135,13 @@ async function tbRecipeSheet(id) {
     const row = e.target.closest('.tb-rowchk'); if (row) { const on = row.getAttribute('aria-checked') !== 'true'; row.setAttribute('aria-checked', String(on)); row.querySelector('.tb-box').classList.toggle('on', on); return; }
     const tm = e.target.closest('[data-timer]'); if (!tm) return;
     const key = tm.dataset.timer;
-    if (timers[key]) { clearInterval(timers[key].h); delete timers[key]; tm.classList.remove('run', 'ring'); tm.textContent = '⏱ ' + tbClock(Number(tm.dataset.sec)); return; }   // a second tap stops it
+    if (timers[key]) { clearInterval(timers[key].h); delete timers[key]; tm.classList.remove('run', 'ring'); tm.innerHTML = phqIco('timer') + ' ' + tbClock(Number(tm.dataset.sec)); return; }   // a second tap stops it
     const end = Date.now() + Number(tm.dataset.sec) * 1000;
     tm.classList.add('run');
     timers[key] = { h: setInterval(() => {
       if (!tm.isConnected) { clearInterval(timers[key] && timers[key].h); return; }
       const left = Math.max(0, Math.round((end - Date.now()) / 1000));
-      tm.textContent = left ? '⏱ ' + tbClock(left) : 'Time is up!';
+      if (left) tm.innerHTML = phqIco('timer') + ' ' + tbClock(left); else tm.textContent = 'Time is up!';
       if (!left) { clearInterval(timers[key].h); tm.classList.remove('run'); tm.classList.add('ring'); tbBeep(); }
     }, 500) };
   });
@@ -163,7 +163,7 @@ async function tbMessagesSheet(tile) {
     ${quick.length ? `<div class="tb-segs">${quick.map((q) => `<button type="button" class="tb-seg" data-quick="${tbEsc(q)}">${tbEsc(q)}</button>`).join('')}</div>` : ''}<ul class="tb-itemlist" data-list></ul>`;
   const ago = (iso) => { const t = Date.parse(String(iso).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(iso)) ? '' : 'Z')); if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(tbLocale(), { month: 'short', day: 'numeric' }); };
   function draw() {
-    sh.body.querySelector('[data-list]').innerHTML = list.length ? list.map((m) => `<li class="tb-msg" data-id="${tbEsc(m.id)}"><span class="tb-msgdot" style="background:${tbEsc(m.color || 'var(--accent)')}"></span><span class="tb-rowtext">${m.pinned ? '📌 ' : ''}${tbEsc(m.text)}<small>${m.author ? tbEsc(m.author) + ' · ' : ''}${tbEsc(ago(m.created_at))}</small></span><button type="button" class="tb-x" data-del aria-label="Remove">✕</button></li>`).join('') : '<li class="tb-empty">No messages.</li>';
+    sh.body.querySelector('[data-list]').innerHTML = list.length ? list.map((m) => `<li class="tb-msg" data-id="${tbEsc(m.id)}"><span class="tb-msgdot" style="background:${tbEsc(m.color || 'var(--accent)')}"></span><span class="tb-rowtext">${m.pinned ? phqIco('tack') + ' ' : ''}${tbEsc(m.text)}<small>${m.author ? tbEsc(m.author) + ' · ' : ''}${tbEsc(ago(m.created_at))}</small></span><button type="button" class="tb-x" data-del aria-label="Remove">✕</button></li>`).join('') : '<li class="tb-empty">No messages.</li>';
   }
   async function load() { const r = await tbApi('/api/messages'); if (!sh.alive()) return; if (tbOk(r)) list = tbList(r); draw(); }
   const send = async (text) => { const r = await tbDo('/api/messages', 'POST', { text }); if (r) { await load(); tbAfterChange(); } return !!r; };

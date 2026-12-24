@@ -489,7 +489,7 @@ function renderMessageBoard(widget) {
   const showAuthor = w.mbShowAuthor !== false;
   const showTime = w.mbShowTime !== false;
   const maxShown = Number.isFinite(w.mbMaxNotes) && w.mbMaxNotes > 0 ? w.mbMaxNotes : 8;
-  const style = ` style="--mb-font:calc(${fontPx}px * var(--ui-scale,1))"`;
+  const style = ` style="--mb-font:calc(${fontPx}px * var(--ui-scale,1));--mb-base:calc(${fontPx}px * var(--ui-scale,1))"`;
   // Server already orders pinned DESC, created_at DESC — keep that order.
   const notes = (state.messages || []).slice(0, maxShown);
 
@@ -499,7 +499,7 @@ function renderMessageBoard(widget) {
     </div>`;
 
   if (!notes.length) {
-    const empty = editModeActive ? `<div class="mb-empty">No messages yet</div>` : `<div class="mb-list"></div>`;
+    const empty = (editModeActive || cardLook(w)) ? `<div class="mb-empty">No messages yet</div>` : `<div class="mb-list"></div>`;
     return `<div class="w-messageboard"${style}>${head}${empty}</div>`;
   }
 
@@ -517,7 +517,7 @@ function renderMessageBoard(widget) {
         ${author || `<span class="mb-dot"></span>`}
         ${time}
         <span class="mb-card-head-spacer"></span>
-        <button class="mb-pin${m.pinned ? ' mb-pin-on' : ''}" data-interactive="1" data-mb-pin="${m.id}" aria-label="${m.pinned ? 'Unpin' : 'Pin'} note">📌</button>
+        <button class="mb-pin${m.pinned ? ' mb-pin-on' : ''}" data-interactive="1" data-mb-pin="${m.id}" aria-label="${m.pinned ? 'Unpin' : 'Pin'} note">${phqIco('tack')}</button>
         <button class="mb-x" data-interactive="1" data-mb-x="${m.id}" aria-label="Remove note">✕</button>
       </div>
       <div class="mb-text">${escapeHtmlD(m.text)}</div>
@@ -588,16 +588,16 @@ function openMessageAddSheet() {
   let overlay = document.getElementById('mb-add-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
-    overlay.id = 'mb-add-overlay';
+    overlay.id = 'mb-add-overlay'; overlay.className = 'wsh';
     overlay.innerHTML = `
-      <div id="mb-add-card" role="dialog" aria-modal="true" aria-label="Add a note">
-        <button id="mb-add-close" aria-label="Close">✕</button>
-        <div id="mb-add-heading">Add a note</div>
+      <div id="mb-add-card" class="wsh-card" role="dialog" aria-modal="true" aria-label="Add a note">
+        <button id="mb-add-close" class="wsh-x" aria-label="Close">✕</button>
+        <div id="mb-add-heading" class="wsh-h">Add a note</div>
         <textarea id="mb-add-text" maxlength="280" rows="3" placeholder="Leave a note for the family…"></textarea>
         <div id="mb-add-error" class="ea-error" style="display:none"></div>
         <div class="ea-actions">
-          <button id="mb-add-cancel">Cancel</button>
-          <button id="mb-add-save">Post</button>
+          <button id="mb-add-cancel" class="wsh-btn">Cancel</button>
+          <button id="mb-add-save" class="wsh-btn primary">Post</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -684,11 +684,17 @@ function renderMealPlan(widget) {
     if (single) {
       const m = dayMeals[slot0];
       if (m) anyPlanned = true;
+      if (i === 0 && cardSet(w)) {                                        // the new look: today's meal large, with the recipe's photo when it has one
+        const pic = m && /^recipe-\d+-[0-9a-f]+\.(jpg|png|webp)$/.test(m.recipe_photo || '') ? m.recipe_photo : '';
+        rows.push(`<div class="mp-hero${pic ? ' mp-pic' : ''}${m ? '' : ' mp-none'}" data-interactive="1" data-mp-date="${date}" data-mp-slot="${slot0}"${pic ? ` style="background-image:url('/uploads/${pic}')"` : ''}>
+          <span class="mp-hero-day">${slot0 === 'dinner' ? 'Tonight' : 'Today'}</span><span class="mp-hero-title">${m ? escapeHtmlD(m.title) : 'Nothing planned'}</span></div>`);
+        continue;
+      }
       if (hideEmpty && !m) continue;
       rows.push(`<div class="mp-row${i === 0 ? ' mp-today' : ''}" data-interactive="1" data-mp-date="${date}" data-mp-slot="${slot0}">
         <span class="mp-day">${escapeHtmlD(dayLabel)}</span>
         <span class="mp-dom">${i > 1 ? dd : ''}</span>
-        ${m ? `<span class="mp-title">${m.recipe_id ? '<span class="mp-rcp" aria-hidden="true">🍳</span> ' : ''}${escapeHtmlD(m.title)}</span>` : `<span class="mp-empty">—</span>`}
+        ${m ? `<span class="mp-title">${m.recipe_id ? '<span class="mp-rcp" aria-hidden="true">' + phqIco('pan') + '</span> ' : ''}${escapeHtmlD(m.title)}</span>` : `<span class="mp-empty">—</span>`}
       </div>`);
     } else {
       const visSlots = hideEmpty ? slots.filter(s => dayMeals[s]) : slots;
@@ -698,7 +704,7 @@ function renderMealPlan(widget) {
         const m = dayMeals[s];
         return `<div class="mp-slotline" data-interactive="1" data-mp-date="${date}" data-mp-slot="${s}">
           <span class="mp-slot">${MP_SLOT_ABBR[s]}</span>
-          ${m ? `<span class="mp-title">${m.recipe_id ? '<span class="mp-rcp" aria-hidden="true">🍳</span> ' : ''}${escapeHtmlD(m.title)}</span>` : `<span class="mp-empty">—</span>`}
+          ${m ? `<span class="mp-title">${m.recipe_id ? '<span class="mp-rcp" aria-hidden="true">' + phqIco('pan') + '</span> ' : ''}${escapeHtmlD(m.title)}</span>` : `<span class="mp-empty">—</span>`}
         </div>`;
       }).join('');
       rows.push(`<div class="mp-daygroup${i === 0 ? ' mp-today' : ''}">
@@ -734,18 +740,18 @@ function openMealEditSheet(date, slot) {
   let overlay = document.getElementById('mp-edit-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
-    overlay.id = 'mp-edit-overlay';
+    overlay.id = 'mp-edit-overlay'; overlay.className = 'wsh';
     overlay.innerHTML = `
-      <div id="mp-edit-card" role="dialog" aria-modal="true" aria-label="Plan a meal">
-        <button id="mp-edit-close" aria-label="Close">✕</button>
-        <div id="mp-edit-heading">Dinner</div>
+      <div id="mp-edit-card" class="wsh-card" role="dialog" aria-modal="true" aria-label="Plan a meal">
+        <button id="mp-edit-close" class="wsh-x" aria-label="Close">✕</button>
+        <div id="mp-edit-heading" class="wsh-h">Dinner</div>
         <input type="text" id="mp-edit-title" maxlength="80" placeholder="Tacos, leftovers, Grandma's…">
         <textarea id="mp-edit-notes" maxlength="300" rows="2" placeholder="Notes (optional)"></textarea>
-        <button id="mp-edit-cook" type="button" style="display:none">🍳 Cook this recipe here</button>
+        <button id="mp-edit-cook" class="wsh-btn soft" type="button" style="display:none">${phqIco('pan')} Cook this recipe here</button>
         <div id="mp-edit-error" class="ea-error" style="display:none"></div>
         <div class="ea-actions">
-          <button id="mp-edit-clear">Clear</button>
-          <button id="mp-edit-save">Save</button>
+          <button id="mp-edit-clear" class="wsh-btn">Clear</button>
+          <button id="mp-edit-save" class="wsh-btn primary">Save</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -841,7 +847,7 @@ function renderRecipeWidget(widget) {
   const tonight = w.rcMode !== 'chosen';
   const slotName = MP_SLOT_NAME[rcwSlot(w)];
   const head = tonight ? `<div class="rcw-head">${w.rcSlot === 'lunch' ? "Today's lunch" : w.rcSlot === 'breakfast' ? "Today's breakfast" : "Tonight's dinner"}</div>` : '';
-  const pickBtn = w.rcPick === false ? '' : `<button class="rcw-pick" type="button" data-interactive="1" aria-label="Choose a recipe">🔎 Choose a recipe</button>`;
+  const pickBtn = w.rcPick === false ? '' : `<button class="rcw-pick" type="button" data-interactive="1" aria-label="Choose a recipe">${phqIco('search')} Choose a recipe</button>`;
   const say = (text) => `<div class="w-recipe"${style}>${pickBtn}${head}<div class="rcw-empty">${escapeHtmlD(text)}</div></div>`;
   const id = rcwRecipeId(w);
   if (!id) {
@@ -872,7 +878,7 @@ function renderRecipeWidget(widget) {
     <div class="rcw-title">${escapeHtmlD(r.title)}</div>
     ${meta.length ? `<div class="rcw-meta">${meta.join('')}</div>` : ''}
     <div class="rcw-body">${body}</div>
-    <button class="rcw-cook" type="button" data-interactive="1" data-rc-id="${r.id}">🍳 Cook</button>
+    <button class="rcw-cook" type="button" data-interactive="1" data-rc-id="${r.id}">${phqIco('pan')} Cook</button>
   </div>`;
 }
 // The "Choose a recipe" sheet: a search box and the list of recipes, newest choice wins until tomorrow; "Back to the plan" removes it.
@@ -880,13 +886,13 @@ function openRecipePickSheet(w) {
   let overlay = document.getElementById('rcw-pick-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
-    overlay.id = 'rcw-pick-overlay';
-    overlay.innerHTML = `<div id="rcw-pick-card" role="dialog" aria-modal="true" aria-label="Choose a recipe">
-      <button id="rcw-pick-close" type="button" aria-label="Close">✕</button>
-      <div id="rcw-pick-heading">Choose a recipe</div>
+    overlay.id = 'rcw-pick-overlay'; overlay.className = 'wsh';
+    overlay.innerHTML = `<div id="rcw-pick-card" class="wsh-card" role="dialog" aria-modal="true" aria-label="Choose a recipe">
+      <button id="rcw-pick-close" class="wsh-x" type="button" aria-label="Close">✕</button>
+      <div id="rcw-pick-heading" class="wsh-h">Choose a recipe</div>
       <input type="search" id="rcw-pick-q" placeholder="Search recipes…" autocomplete="off">
       <div id="rcw-pick-list"></div>
-      <button id="rcw-pick-reset" type="button"></button>
+      <button id="rcw-pick-reset" class="wsh-btn" type="button"></button>
     </div>`;
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.style.display = 'none'; });
@@ -894,7 +900,7 @@ function openRecipePickSheet(w) {
   }
   const list = document.getElementById('rcw-pick-list'), q = document.getElementById('rcw-pick-q'), reset = document.getElementById('rcw-pick-reset');
   const planned = w.rcMode !== 'chosen';
-  reset.textContent = planned ? '↩ Back to the meal plan' : '↩ Back to the recipe set for this widget';
+  reset.textContent = planned ? 'Back to the meal plan' : 'Back to the recipe set for this widget';
   reset.style.display = rcwPicked(w) ? '' : 'none';
   reset.onclick = () => { rcwSetPicked(w, 0); overlay.style.display = 'none'; renderLayout(); };
   const load = async () => {
@@ -1072,10 +1078,10 @@ function renderCamera(widget) {
     const hint = editModeActive
       ? `<div class="cam-hint">Choose a camera in this widget's settings</div>`
       : '';
-    return `<div class="w-camera">${head}<div class="cam-frame cam-empty"><div class="cam-emoji">📹</div>${hint}</div></div>`;
+    return `<div class="w-camera">${head}<div class="cam-frame cam-empty"><div class="cam-emoji">${phqIco('video')}</div>${hint}</div></div>`;
   }
   if (_cameraServiceState === 'downloading') {
-    return `<div class="w-camera">${head}<div class="cam-frame cam-empty"><div class="cam-emoji">📹</div><div class="cam-hint">Setting up the camera service…</div></div></div>`;
+    return `<div class="w-camera">${head}<div class="cam-frame cam-empty"><div class="cam-emoji">${phqIco('video')}</div><div class="cam-hint">Setting up the camera service…</div></div></div>`;
   }
   if (_cameraServiceState === 'unavailable') {
     return `<div class="w-camera">${head}<div class="cam-frame cam-empty"><div class="cam-hint">Camera support needs the current installer on this display — or run the server on Docker / Windows.</div></div></div>`;

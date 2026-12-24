@@ -363,7 +363,7 @@ function openThemeStudio(ctx, start) {
     }
     if (t.classList.contains('ts-del')) {
       const found = (_ts.list || []).find((x) => x.id === id);
-      if (!confirm(`Delete the theme "${found ? found.name : ''}"? Any layout using it goes back to no theme.`)) return;
+      if (!await appConfirm(`Delete the theme "${found ? found.name : ''}"? Any layout using it goes back to no theme.`)) return;
       const r = await apiFetch('/api/theme-recipes/' + id, { method: 'DELETE' });
       if (r && r.ok) { cachedDisplays = null; showToast('Theme deleted'); } else showToast('Could not delete the theme. Try again.');
       return tsShowList();

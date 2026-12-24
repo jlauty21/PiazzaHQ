@@ -3,11 +3,11 @@
 // goes comes from POST /api/layout-wizard/plan (src/layout-wizard.js). Opened from the Layout tab (Editor and Profiles). It replaces the old Templates tab: the ready-made
 // themes are in step 2, and every widget can be changed afterwards in the editor.
 const NLW_WIDGETS = [
-  ['daycard', '📅', 'Day card', 'Date, big clock and today\'s events'], ['clock', '🕐', 'Clock', ''], ['date', '📆', 'Date', ''], ['datetime', '🕰️', 'Date and time', ''],
-  ['minical', '🗓️', 'Month calendar', ''], ['upcoming', '⏭️', 'Upcoming events', ''], ['today', '📌', 'Today\'s events', ''], ['agenda', '📋', 'Agenda', 'The coming days'],
-  ['weatherCurrent', '🌤️', 'Weather now', ''], ['weatherForecast', '🌦️', 'Weather forecast', ''], ['weatherHourly', '⏱️', 'Hourly weather', ''],
-  ['shoppinglist', '🛒', 'Shopping list', ''], ['messageboard', '💬', 'Message board', ''], ['mealplan', '🍽️', 'Meal plan', ''], ['chorechart', '✅', 'Chore chart', ''],
-  ['photo', '🖼️', 'Photos', 'A slideshow'], ['moonphase', '🌙', 'Moon phase', ''], ['dailyquote', '💭', 'Quote of the day', ''], ['text', '🔤', 'A line of text', ''],
+  ['daycard', phqWidgetIco('daycard'), 'Day card', 'Date, big clock and today\'s events'], ['clock', phqIco('clock'), 'Clock', ''], ['date', phqIco('calday'), 'Date', ''], ['datetime', phqIco('alarm'), 'Date and time', ''],
+  ['minical', phqIco('cal'), 'Month calendar', ''], ['upcoming', phqWidgetIco('upcoming'), 'Upcoming events', ''], ['today', phqWidgetIco('today'), 'Today\'s events', ''], ['agenda', phqWidgetIco('agenda'), 'Agenda', 'The coming days'],
+  ['weatherCurrent', phqIco('partly'), 'Weather now', ''], ['weatherForecast', phqIco('rain'), 'Weather forecast', ''], ['weatherHourly', phqIco('timer'), 'Hourly weather', ''],
+  ['shoppinglist', phqIco('cart'), 'Shopping list', ''], ['messageboard', phqIco('chat'), 'Message board', ''], ['mealplan', phqIco('plate'), 'Meal plan', ''], ['chorechart', phqIco('check'), 'Chore chart', ''],
+  ['photo', phqIco('photo'), 'Photos', 'A slideshow'], ['moonphase', phqIco('moon'), 'Moon phase', ''], ['dailyquote', phqIco('quote'), 'Quote of the day', ''], ['text', phqIco('text'), 'A line of text', ''],
 ];
 const NLW_NEEDS = { shoppinglist: 'shopping_enabled', messageboard: 'messageboard_enabled', mealplan: 'mealplan_enabled' };      // switched on in Settings first
 const NLW_DEFAULTS = { cards: ['daycard', 'minical', 'weatherCurrent', 'photo'], freeform: ['datetime', 'minical', 'weatherCurrent'] };
@@ -42,8 +42,8 @@ function nlwDraw() {
     setTimeout(() => { const i = $('nlw-name'); if (i) i.focus(); }, 50);
   } else if (n.step === 2) {
     body.innerHTML = nlwSteps() + `<p style="font-size:13px;color:var(--muted);margin:0 0 10px">Pick a look for the layout, or make your own. A theme is the background, the colors and the falling shapes.</p>
-      <div id="nlw-themes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:300px;overflow-y:auto;padding-bottom:4px"><div style="grid-column:1/-1;color:var(--muted);font-size:13px">Loading…</div></div>
-      <button type="button" id="nlw-make-theme" style="${nlwBtn()};margin-top:10px">✨ Make my own theme</button>` + nav('nlw-next', 'Next');
+      <div id="nlw-themes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:300px;overflow-y:auto;grid-auto-rows:max-content;padding-bottom:4px"><div style="grid-column:1/-1;color:var(--muted);font-size:13px">Loading…</div></div>
+      <button type="button" id="nlw-make-theme" style="${nlwBtn()};margin-top:10px">${phqIco('spark')} Make my own theme</button>` + nav('nlw-next', 'Next');
     nlwThemes();
   } else if (n.step === 3) {
     const card = (key, title, text, art) => `<div class="nlw-style" data-style="${key}" style="flex:1 1 200px;border:2px solid ${n.style === key ? 'var(--accent)' : 'var(--border)'};border-radius:14px;padding:12px;cursor:pointer;background:var(--card)">${art}<div style="font-size:14px;font-weight:600;margin-top:8px">${title}</div><div style="font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4">${text}</div></div>`;
@@ -61,7 +61,7 @@ function nlwDraw() {
     const avail = NLW_WIDGETS.filter(([k]) => !NLW_NEEDS[k] || String(n.settings[NLW_NEEDS[k]]) === '1');
     const hidden = NLW_WIDGETS.length - avail.length;
     body.innerHTML = nlwSteps() + `<p style="font-size:13px;color:var(--muted);margin:0 0 10px">Pick the widgets to show. They are placed for you, and you can move, resize or add more in the editor.</p>
-      <div id="nlw-widgets" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:320px;overflow-y:auto;padding-bottom:4px">
+      <div id="nlw-widgets" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:320px;overflow-y:auto;grid-auto-rows:max-content;padding-bottom:4px">
         ${avail.map(([key, emoji, name, hint]) => `<div class="nlw-widget" data-type="${key}" style="display:flex;gap:8px;align-items:center;border:2px solid ${on(key) ? 'var(--accent)' : 'var(--border)'};border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--card)"><span style="font-size:20px">${emoji}</span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:600">${escapeHtml(name)}</span>${hint ? `<span style="display:block;font-size:11px;color:var(--muted);line-height:1.3">${escapeHtml(hint)}</span>` : ''}</span></div>`).join('')}
       </div>
       <div style="font-size:12px;color:var(--muted);margin-top:8px" id="nlw-count">${n.widgets.length} of up to ${NLW_MAX} picked.${hidden ? ' The shopping list, message board and meal plan show up here once you turn them on in Settings.' : ''}</div>` + nav('nlw-create', n.busy ? 'Making it…' : 'Create layout');
@@ -76,9 +76,9 @@ async function nlwThemes() {
   const tile = (id, name, swatch, emoji) => `<div class="nlw-theme" data-theme="${escapeHtml(id)}" data-name="${escapeHtml(name)}" style="border:2px solid ${id === n.theme ? 'var(--accent)' : 'var(--border)'};border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card)">
       <div style="height:52px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div><div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div></div>`;
   const mineHtml = (Array.isArray(mine) && mine.length)
-    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map((t) => tile('recipe:' + t.id, t.name, ThemeRecipe.swatchCss(t.recipe), t.source === 'photo' ? '🖼️' : t.source === 'library' ? '🌐' : t.source === 'ai' || t.source === 'ai-key' ? '✨' : '🎨')).join('')
+    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map((t) => tile('recipe:' + t.id, t.name, ThemeRecipe.swatchCss(t.recipe), t.source === 'photo' ? phqIco('photo') : t.source === 'library' ? phqIco('globe') : t.source === 'ai' || t.source === 'ai-key' ? phqIco('spark') : phqIco('palette'))).join('')
       + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">Ready-made</div>` : '';
-  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', '🚫') + (Array.isArray(list) ? list : []).filter((t) => !THEME_PICKER_SKIP.has(t.id)).map((t) => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '🎨')).join('');
+  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + (Array.isArray(list) ? list : []).filter((t) => !THEME_PICKER_SKIP.has(t.id)).map((t) => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '')).join('');
 }
 
 async function nlwCreate() {
@@ -106,7 +106,7 @@ async function nlwCreate() {
   showToast(plan.skipped && plan.skipped.length ? `“${n.name}” is ready. Some widgets did not fit and were left out.` : `“${n.name}” is ready.`);
   currentDisplaySlug = made.slug; localStorage.setItem('lastEditedDisplay', made.slug);
   layoutSubTab = 'editor';
-  if (typeof renderLayoutTab === 'function') renderLayoutTab();
+  document.querySelector('.tab[data-tab="layout"]').click();      // the wizard can be opened from the Screens page too
 }
 
 (function wireLayoutWizard() {

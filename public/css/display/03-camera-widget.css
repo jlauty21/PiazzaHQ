@@ -320,6 +320,7 @@
     .w-minical[data-today-style="none"] .mc-cell.today .mc-daynum { background:none; color:inherit; font-weight:500; }
     .mc-span-spacer { flex-shrink:0; width:1px; }
     .mc-events { flex:1; overflow:hidden; display:flex; flex-direction:column; gap:1px; margin-top:1px; }
+    .widget.card .mc-events > * { flex-shrink:0; }           /* a full day in a card hides what does not fit ("+N more", fitCalendarCells) instead of squashing every line */
     .mc-ev-pill {
       font-size:var(--cal-font); line-height:1.35; padding:1px 4px; border-radius:3px;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -388,6 +389,25 @@
       white-space:normal; word-break:break-word; overflow:hidden; text-overflow:ellipsis;
       display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-clamp:2;
     }
+
+    /* Event Look (calEventStyle): names on their color, or dots in the month and the coming days in a list beside or under it. */
+    .w-minical.cal-blocks .mc-ev-pill { padding:2px 6px; border-radius:6px; margin-bottom:2px; }
+    .w-minical.cal-list { flex-direction:row !important; gap:calc(var(--cal-font) * 1.3); }
+    .w-minical.cal-list .mc-main { flex:1.75; min-width:0; min-height:0; display:flex; flex-direction:column; }
+    .w-minical.cal-list .mc-day-toprow { justify-content:center; }
+    .mc-dots { flex:1; min-height:0; overflow:hidden; display:flex; flex-wrap:wrap; align-items:center; align-content:center; justify-content:center; gap:calc(var(--cal-font) * 0.32); }
+    .mc-dot { width:calc(var(--cal-font) * 0.75); height:calc(var(--cal-font) * 0.75); border-radius:50%; background:var(--text2); }
+    .mc-dot-more { font-size:calc(var(--cal-font) * 0.85); color:var(--text2); }
+    .w-minical.cal-list .mc-cell.mc-picked { box-shadow:inset 0 0 0 2px var(--accent); }
+    .mc-list { flex:1; min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:calc(var(--cal-font) * 0.75); padding-left:calc(var(--cal-font) * 1.3); border-left:1px solid var(--border); text-align:left; }
+    .mc-list > div { flex:none; }
+    .mc-list-day { font-size:calc(var(--cal-font) * 1.15); font-weight:700; color:var(--text2); }
+    .mc-list-day:not(:first-child) { margin-top:calc(var(--cal-font) * 0.35); }
+    .mc-list-ev { border-left:calc(var(--cal-font) * 0.35) solid var(--border); padding-left:calc(var(--cal-font) * 0.8); }
+    .mc-list-name { font-size:calc(var(--cal-font) * 1.55); line-height:1.2; color:var(--text); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    .mc-list-time, .mc-list-none { font-size:calc(var(--cal-font) * 1.15); color:var(--text2); }
+    .w-minical.cal-list.cal-list-below { flex-direction:column !important; }
+    .cal-list-below .mc-list { flex:1; padding:calc(var(--cal-font) * 0.8) 0 0; border-left:none; border-top:1px solid var(--border); }
 
     /* ── Calendar decoration: themed icon leading each event line (replaces the
        usual colored dot) ── */

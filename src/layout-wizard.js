@@ -44,7 +44,7 @@ function plan(types, style) {
     const { placed, skipped } = pack(types, o);
     if (!placed.length) throw new PlanError('None of those widgets fit. Pick fewer.');
     let widgets = cardsToWidgets(PlanError, placed.map((p) => ({ type: p.type, col: p.col, row: p.row, cols: p.cols, rows: p.rows, look: 'light' })), o);
-    widgets = widgets.map((w, k) => { w.id = 'w' + (k + 1); if (style !== 'cards') { delete w.card; delete w.cardTint; } return w; });
+    widgets = widgets.map((w, k) => { w.id = 'w' + (k + 1); if (style !== 'cards') { delete w.card; delete w.cardTint; } else w.cardSet = 'pastel'; return w; });
     out[o] = widgets;
     for (const s of skipped) if (!out.skipped.includes(s)) out.skipped.push(s);
   }

@@ -5,7 +5,7 @@ function screenRotationSectionHtml(s) {
   return `
         <div class="acc-section${open ? ' open' : ''}" data-acc="screensub-${id}-rot">
           <button class="acc-head" data-acc-toggle="screensub-${id}-rot">
-            <span class="acc-ic">🔄</span>
+            <span class="acc-ic">${phqIco('refresh')}</span>
             <span class="acc-text"><span class="acc-label">Screen Rotation</span></span>
             <span class="acc-caret">${open ? '▾' : '▸'}</span>
           </button>
@@ -40,7 +40,7 @@ function screenPointerSectionHtml(s) {
   return `
         <div class="acc-section${open ? ' open' : ''}" data-acc="screensub-${id}-ptr">
           <button class="acc-head" data-acc-toggle="screensub-${id}-ptr">
-            <span class="acc-ic">🖱️</span>
+            <span class="acc-ic">${phqIco('mouse')}</span>
             <span class="acc-text"><span class="acc-label">Mouse Pointer</span></span>
             <span class="acc-caret">${open ? '▾' : '▸'}</span>
           </button>

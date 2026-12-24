@@ -149,7 +149,7 @@ function renderSettings_wireCustomTheme() {
     if ($('custom-bg-upload')) $('custom-bg-upload').addEventListener('click', triggerBgUpload);
     if ($('custom-bg-replace')) $('custom-bg-replace').addEventListener('click', triggerBgUpload);
     if ($('custom-bg-remove')) $('custom-bg-remove').addEventListener('click', async () => {
-      if (!confirm('Remove the custom background?')) return;
+      if (!await appConfirm('Remove the custom background?')) return;
       await apiFetch('/api/custom-theme/background', { method: 'DELETE' });
       showToast('Background removed');
       renderSettings();
@@ -189,7 +189,7 @@ function renderSettings_wireCustomTheme() {
     });
     document.querySelectorAll('.custom-deco-remove').forEach(btn => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Remove this decoration?')) return;
+        if (!await appConfirm('Remove this decoration?')) return;
         await apiFetch(`/api/custom-theme/decoration/${btn.dataset.slot}`, { method: 'DELETE' });
         showToast('Decoration removed');
         renderSettings();
@@ -223,31 +223,31 @@ function renderSettings_wireSavedThemes() {
           ${t.bg_file ? `<img src="${t.bg_file}" style="width:44px;height:30px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0">` : `<div style="width:44px;height:30px;border-radius:6px;background:var(--card);border:1px solid var(--border);flex-shrink:0"></div>`}
           <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.name)}</div>${t.made_by ? `<div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Made by ${escapeHtml(t.made_by)}</div>` : ''}</div>
           <button type="button" class="ghost small theme-load" data-id="${t.id}">Load</button>
-          <button type="button" class="icon-btn theme-rename" data-id="${t.id}" data-name="${escapeHtml(t.name)}" title="Rename">✏️</button>
-          <button type="button" class="icon-btn del theme-delete" data-id="${t.id}" title="Delete">🗑️</button>
+          <button type="button" class="icon-btn theme-rename" data-id="${t.id}" data-name="${escapeHtml(t.name)}" title="Rename">${phqIco('pencil')}</button>
+          <button type="button" class="icon-btn del theme-delete" data-id="${t.id}" title="Delete">${phqIco('trash')}</button>
         </div>`).join('');
 
       listEl.querySelectorAll('.theme-load').forEach(b => b.addEventListener('click', async () => {
-        if (!confirm('Load this theme? It will replace the background/decorations above — save your current edits first if you want to keep them.')) return;
+        if (!await appConfirm('Load this theme? It will replace the background/decorations above — save your current edits first if you want to keep them.')) return;
         const r = await apiFetch(`/api/custom-themes/${b.dataset.id}/load`, { method: 'POST' });
         if (r && r.ok) { showToast(`✓ Loaded "${r.loadedThemeName}"`); renderSettings(); }
         else showToast('❌ ' + ((r && r.error) || 'Could not load theme'));
       }));
       listEl.querySelectorAll('.theme-rename').forEach(b => b.addEventListener('click', async () => {
-        const name = prompt('Rename theme:', b.dataset.name);
+        const name = await appPrompt('Rename theme:', b.dataset.name);
         if (!name || !name.trim() || name.trim() === b.dataset.name) return;
         await apiFetch(`/api/custom-themes/${b.dataset.id}`, { method: 'PUT', body: JSON.stringify({ name: name.trim() }) });
         loadSavedThemes();
       }));
       listEl.querySelectorAll('.theme-delete').forEach(b => b.addEventListener('click', async () => {
-        if (!confirm('Delete this saved theme? This only removes the saved copy — it won\'t change what\'s currently active above.')) return;
+        if (!await appConfirm('Delete this saved theme? This only removes the saved copy — it won\'t change what\'s currently active above.')) return;
         await apiFetch(`/api/custom-themes/${b.dataset.id}`, { method: 'DELETE' });
         loadSavedThemes();
       }));
     }
 
     if ($('save-theme-btn')) $('save-theme-btn').addEventListener('click', async () => {
-      const name = prompt('Save the current background + decorations as a theme named:');
+      const name = await appPrompt('Save the current background + decorations as a theme named:');
       if (!name || !name.trim()) return;
       const r = await apiFetch('/api/custom-themes', { method: 'POST', body: JSON.stringify({ name: name.trim() }) });
       if (r && r.id) { showToast(`✓ Saved "${r.name}"`); loadSavedThemes(); }
@@ -292,7 +292,7 @@ function renderSettings_wireBetaChecklist(_c) {
           li.style.opacity = wasDone ? '' : '.55';
           li.style.textDecoration = wasDone ? '' : 'line-through';
           const mark = li.querySelector('.beta-checklist-mark');
-          if (mark) mark.textContent = wasDone ? '☐' : '✅';
+          if (mark) mark.innerHTML = phqIco(wasDone ? 'boxoff' : 'boxon');
           const r = await apiFetch('/api/beta-checklist/toggle', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ index }) });
           if (!r || !r.ok) { showToast('❌ Could not save — reloading'); load(); }
         });
@@ -334,7 +334,7 @@ function renderSettings_wireSupportLog() {
     status.textContent = 'Preparing the log…';
     try {
       const resp = await fetch('/api/diagnostics/log');
-      if (!resp.ok) { status.textContent = '❌ The log could not be created.'; btn.disabled = false; return; }
+      if (!resp.ok) { status.textContent = 'The log could not be created.'; btn.disabled = false; return; }
       const blob = await resp.blob();
       const cd = resp.headers.get('Content-Disposition') || '';
       const match = cd.match(/filename="?([^"]+)"?/);
@@ -345,7 +345,7 @@ function renderSettings_wireSupportLog() {
       URL.revokeObjectURL(url);
       status.textContent = 'Log downloaded ✓';
       setTimeout(() => { if (status.textContent === 'Log downloaded ✓') status.textContent = ''; }, 4000);
-    } catch { status.textContent = '❌ The log could not be created. Check your connection and try again.'; }
+    } catch { status.textContent = 'The log could not be created. Check your connection and try again.'; }
     btn.disabled = false;
   });
 }
@@ -363,7 +363,7 @@ function renderSettings_wireBackup() {
         if (!resp.ok) {
           let msg = 'Backup failed.';
           try { const j = await resp.json(); if (j.error) msg = j.error; } catch {}
-          status.textContent = '❌ ' + msg;
+          phqSay(status, '❌ ' + msg);
           btn.disabled = false;
           return;
         }
@@ -379,7 +379,7 @@ function renderSettings_wireBackup() {
         status.textContent = 'Backup downloaded ✓';
         setTimeout(() => { if (status.textContent === 'Backup downloaded ✓') status.textContent = ''; }, 4000);
       } catch (e) {
-        status.textContent = '❌ Backup failed — check your connection and try again.';
+        status.textContent = 'Backup failed — check your connection and try again.';
       }
       btn.disabled = false;
     });
@@ -404,7 +404,7 @@ function renderSettings_wireRestore() {
 
     goBtn.addEventListener('click', async () => {
       if (!selectedFile) return;
-      if (!confirm(
+      if (!await appConfirm(
         'This replaces EVERYTHING currently on this device — every event, layout, chore, photo, and setting — ' +
         'with what\'s in this backup file. A safety copy of the current data is kept automatically, but this ' +
         'cannot be undone from within the app. Continue?'
@@ -418,7 +418,7 @@ function renderSettings_wireRestore() {
         const resp = await fetch('/api/backup/restore', { method: 'POST', body: formData });
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok) {
-          status.textContent = '❌ ' + (j.error || 'Restore failed.');
+          phqSay(status, '❌ ' + (j.error || 'Restore failed.'));
           goBtn.disabled = false; pickBtn.disabled = false;
           return;
         }
@@ -429,7 +429,7 @@ function renderSettings_wireRestore() {
         // needing to notice the disconnect and refresh by hand themselves.
         setTimeout(() => { location.reload(); }, 4000);
       } catch (e) {
-        status.textContent = '❌ Restore failed — check your connection and try again.';
+        status.textContent = 'Restore failed — check your connection and try again.';
         goBtn.disabled = false; pickBtn.disabled = false;
       }
     });
@@ -472,11 +472,11 @@ function renderSettings_wireFeedback(_c) {
       // style conversation view (openFeedbackThread) — replying inline in the
       // long Settings page meant the on-screen keyboard shoved the original
       // message off-screen and the page kept scrolling behind it.
-      box.innerHTML = `<div style="font-weight:700;font-size:14px;margin-bottom:8px;color:var(--accent)">💬 ${showAll ? 'Your conversations' : 'Replies from the developer'}</div>` +
+      box.innerHTML = `<div style="font-weight:700;font-size:14px;margin-bottom:8px;color:var(--accent)">${phqIco('chat')} ${showAll ? 'Your conversations' : 'Replies from the developer'}</div>` +
         threads.map(t => {
           const msgs = t.thread || [];
           const last = msgs[msgs.length - 1] || {};
-          const preview = ((last.text || '') || (last.image ? '📷 Photo' : '')).replace(/\s+/g, ' ').slice(0, 90);
+          const preview = ((last.text || '') || (last.image ? 'Photo' : '')).replace(/\s+/g, ' ').slice(0, 90);
           return `
           <button class="fb-thread-open" data-id="${t.id}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card);color:var(--text);cursor:pointer">
             <div style="flex:1;min-width:0">
@@ -554,7 +554,7 @@ function renderSettings_wireFeedback(_c) {
           <input type="file" id="fbt-file" accept="image/*" hidden>
           <div class="fbt-field">
             <textarea id="fbt-text" rows="1" placeholder="Message…" autocomplete="off"></textarea>
-            <button type="button" id="fbt-photo" class="fbt-photo" aria-label="Add a photo">📷</button>
+            <button type="button" id="fbt-photo" class="fbt-photo" aria-label="Add a photo">${phqIco('camera')}</button>
           </div>
           <button id="fbt-send" aria-label="Send">➤</button>
         </div>`;
@@ -595,15 +595,15 @@ function renderSettings_wireFeedback(_c) {
         bodyEl.querySelectorAll('img.fbt-img').forEach(im => {
           // Loading a photo changes the height of the conversation; stay at the bottom.
           im.addEventListener('load', toBottom, { once: true });
-          if (im.dataset.file) loadPhoto(im.dataset.file).then(u => { im.src = u; }).catch(() => { im.replaceWith(Object.assign(document.createElement('span'), { textContent: '📷 Photo unavailable' })); });
+          if (im.dataset.file) loadPhoto(im.dataset.file).then(u => { im.src = u; }).catch(() => { im.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Photo unavailable' })); });
         });
       };
       const showAttach = () => {
-        if (!pendingFile) { attachEl.style.display = 'none'; attachEl.innerHTML = ''; photoBtn2.textContent = '📷'; return; }
+        if (!pendingFile) { attachEl.style.display = 'none'; attachEl.innerHTML = ''; photoBtn2.innerHTML = phqIco('camera'); return; }
         attachEl.style.display = 'flex';
         attachEl.innerHTML = `<img src="${pendingUrl}" alt=""><span>${escapeHtml(pendingFile.name || 'Photo')}</span><button type="button" id="fbt-attach-clear" aria-label="Remove photo">✕</button>`;
         attachEl.querySelector('#fbt-attach-clear').addEventListener('click', () => { clearPending(); fit(); });
-        photoBtn2.textContent = '🔄';
+        photoBtn2.innerHTML = phqIco('refresh');
       };
       const clearPending = () => { pendingFile = null; pendingUrl = ''; fileEl.value = ''; showAttach(); };
       photoBtn2.addEventListener('click', () => fileEl.click());
@@ -748,9 +748,9 @@ function renderSettings_wireFeedback(_c) {
             <img src="${url}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">
             <span style="font-size:13px;color:var(--muted);flex:1">${escapeHtml(fbImageFile.name)}</span>
             <button type="button" id="fb-image-clear" class="icon-btn">✕</button></div>`;
-          photoBtn.textContent = '📷 Change photo';
+          photoBtn.textContent = 'Change photo';
           const clr = $('fb-image-clear');
-          if (clr) clr.addEventListener('click', () => { fbImageFile = null; imageInput.value=''; preview.innerHTML=''; photoBtn.textContent='📷 Add a photo (optional)'; });
+          if (clr) clr.addEventListener('click', () => { fbImageFile = null; imageInput.value=''; preview.innerHTML=''; photoBtn.textContent='Add a photo (optional)'; });
         }
       });
     }
@@ -771,7 +771,7 @@ function renderSettings_wireFeedback(_c) {
           status.style.color = 'var(--accent)'; status.textContent = '✓ Thanks — your note was sent.';
           $('fb-message').value = '';
           fbImageFile = null; if (imageInput) imageInput.value=''; if (preview) preview.innerHTML='';
-          if (photoBtn) photoBtn.textContent = '📷 Add a photo (optional)';
+          if (photoBtn) photoBtn.textContent = 'Add a photo (optional)';
         } else {
           status.style.color = 'var(--danger,#ff5d5d)'; status.textContent = (r && r.error) || 'Could not send.';
         }
@@ -861,7 +861,7 @@ function renderSettings_wireMultiDevice(_c) {
     });
 
     if ($('md-promote-btn')) $('md-promote-btn').addEventListener('click', async () => {
-      if (!confirm('Make THIS display the host?\n\nIt will serve its last-synced content as the new source of truth. You must then point your other displays at this device. Continue?')) return;
+      if (!await appConfirm('Make THIS display the host?\n\nIt will serve its last-synced content as the new source of truth. You must then point your other displays at this device. Continue?')) return;
       try {
         await apiFetch('/api/sync/promote', { method:'POST' });
         showToast('This device is now the host');
@@ -985,7 +985,7 @@ function renderSettings_wireUpdate() {
           const warning = isHost
             ? 'Remove this license key? After 7 days without one, the wall display will stop working until a valid key is entered again.'
             : 'Remove this license key? This mirror won\u2019t be able to sync with the main device until a valid key is entered again.';
-          if (!confirm(warning)) {
+          if (!await appConfirm(warning)) {
             licenseKeyInput.value = (s0 && s0.update_license_key) || '';
             return;
           }
@@ -1119,7 +1119,7 @@ function renderSettings_wireUpdate() {
       updateNowBtn.addEventListener('click', async () => {
         updateNowBtn.disabled = true;
         updateNowBtn.textContent = 'Installing…';
-        setStatus('⏳ Downloading and installing the update…', 'var(--muted)');
+        setStatus('Downloading and installing the update…', 'var(--muted)');
         let resp = null, networkError = false;
         try {
           resp = await apiFetch('/api/update-from-server', { method: 'POST' });
@@ -1135,7 +1135,7 @@ function renderSettings_wireUpdate() {
               const d = await apiFetch('/api/version', { cache: 'no-store' });
               if (d && !d.__authFailed) {
                 clearInterval(iv);
-                setStatus(`✅ Updated to v${d.version}.`, 'var(--good, #3ec97a)');
+                setStatus(`${phqIco('check')} Updated to v${d.version}.`, 'var(--good, #3ec97a)');
                 updateNowBtn.style.display = 'none';
                 updateNowBtn.disabled = false;
                 updateNowBtn.textContent = 'Update Now';
@@ -1144,14 +1144,14 @@ function renderSettings_wireUpdate() {
             } catch { /* still restarting — keep polling */ }
             if (tries > 60) {
               clearInterval(iv);
-              setStatus('⚠️ Taking longer than expected — check back in a minute.', 'var(--muted)');
+              setStatus(phqIco('warn') + ' Taking longer than expected — check back in a minute.', 'var(--muted)');
               updateNowBtn.disabled = false;
               updateNowBtn.textContent = 'Update Now';
             }
           }, 1000);
         } else {
           const reason = (resp && resp.error) ? resp.error : 'Unknown error.';
-          setStatus(`❌ Update failed: ${reason}`, 'var(--danger, #ff5d5d)');
+          setStatus(`${phqIco('x')} Update failed: ${reason}`, 'var(--danger, #ff5d5d)');
           updateNowBtn.disabled = false;
           updateNowBtn.textContent = 'Update Now';
         }
@@ -1241,7 +1241,7 @@ function renderSettings_Wire_loadUpdateBackupsList() {
       btn.addEventListener('click', async () => {
         const row = btn.closest('.backup-row');
         const { type, name, version } = row.dataset;
-        if (!confirm(`Restore to v${version}? This replaces the app's current code with this backup and restarts the server. Your calendar data, photos, and other content are never touched — only the app itself.`)) return;
+        if (!await appConfirm(`Restore to v${version}? This replaces the app's current code with this backup and restarts the server. Your calendar data, photos, and other content are never touched — only the app itself.`)) return;
         btn.disabled = true;
         btn.textContent = 'Restoring…';
         try {
@@ -1288,7 +1288,7 @@ function renderSettings_Wire_sIcloudDiscoverBtn() {
       } catch (e) {
         statusEl.textContent = 'Request failed — check your connection.';
       }
-      btn.disabled = false; btn.textContent = '🔍 Find my calendars';
+      btn.disabled = false; btn.textContent = 'Find my calendars';
     });
 }
 

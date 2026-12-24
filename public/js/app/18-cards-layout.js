@@ -17,10 +17,40 @@ function cardSettleApp(w) {
 }
 function cardBoxesOf(list, except) { return list.filter((o) => o !== except && o.card && cardEligible(o)).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h })); }
 
+// ── Card look: the colors, the background and "dark at night" of the whole layout ──
+// The same four fields sit on every card (js/display/27-cards-rich.js), so saving, copying and templates carry them. A layout made before this has none of them: it keeps its
+// plain look until someone picks a color set here.
+const CARD_SETS_APP = [['', 'Classic', ['#fbfaf7', '#fbfaf7', '#fbfaf7', '#fbfaf7'], '#20242c'], ['pastel', 'Soft Pastel', ['#4f82e8', '#33a874', '#ea8238', '#e0608f'], '#ffffff'], ['warm', 'Warm', ['#cf6b2c', '#6f8d47', '#bd8618', '#c45c62'], '#fdf7ec'], ['ocean', 'Ocean', ['#2b74c4', '#128fa3', '#1f9a7c', '#5269c9'], '#f5fbfe'], ['evening', 'Evening', ['#7fabff', '#b9a3ff', '#ff9abb', '#fbcf5e'], '#211d3a']];
+const CARD_BGS_APP = [['', 'Theme', 'var(--bg)'], ['dawn', 'Dawn', 'linear-gradient(135deg,#ffd9c0,#f8c4d4 45%,#cfc3f2)'], ['sky', 'Sky', 'linear-gradient(160deg,#a9d1f7,#dcecf9 60%,#f2f1e6)'], ['sage', 'Sage', 'linear-gradient(145deg,#c6d8bf,#e3e6cf 55%,#d3ddd8)'], ['dusk', 'Dusk', 'linear-gradient(150deg,#3b2f66,#7a4a7c 55%,#c4746d)'], ['night', 'Night', 'linear-gradient(155deg,#0d1330,#1d2650 60%,#33305e)'], ['photo', 'Your photos, blurred', 'linear-gradient(150deg,#6c8a6a,#b98e63 55%,#4b5a78)']];
+const CARD_LOOK_KEYS = ['cardSet', 'cardAuto', 'cardBg'];
+function cardLookOf() { const w = (layoutWidgets || []).find((x) => x && x.card && cardEligible(x)); return w ? { cardSet: w.cardSet || '', cardAuto: !!w.cardAuto, cardBg: w.cardBg || '' } : { cardSet: 'pastel', cardAuto: false, cardBg: '' }; }
+function cardLookPut(w, look) { CARD_LOOK_KEYS.forEach((k) => { if (look[k]) w[k] = look[k]; else delete w[k]; }); }
+function cardLookSet(part) { const look = { ...cardLookOf(), ...part }; layoutWidgets.filter((x) => x.card && cardEligible(x)).forEach((x) => cardLookPut(x, look)); }
+function openCardLook() {
+  const draw = () => {
+    const l = cardLookOf();
+    showSheet(`<div class="card-look"><div class="card-look-top"><h3>Card look</h3><button type="button" class="card-look-done" id="card-look-done">Done</button></div>
+      <div class="card-look-lbl">Colors</div>
+      <div class="card-look-grid">${CARD_SETS_APP.map(([k, name, dots, base]) => `<button type="button" class="card-look-opt${l.cardSet === k ? ' on' : ''}" data-set="${k}" aria-pressed="${l.cardSet === k}"><span class="card-look-pic" style="background:${base}">${k ? dots.map((c) => `<i style="background:${c}"></i>`).join('') : '<i style="background:#c9ccd3"></i>'}</span><span>${name}</span></button>`).join('')}</div>
+      <div class="card-look-more${l.cardSet ? '' : ' off'}">
+        <div class="card-look-lbl">Background</div>
+        <div class="card-look-grid">${CARD_BGS_APP.map(([k, name, css]) => `<button type="button" class="card-look-opt${l.cardBg === k ? ' on' : ''}" data-bg="${k}" aria-pressed="${l.cardBg === k}"><span class="card-look-pic" style="background:${css}"></span><span>${name}</span></button>`).join('')}</div>
+        <label class="card-look-row"><span><b>Dark at night</b><small>Light by day, dark from sunset to sunrise.</small></span><input type="checkbox" class="sw" id="card-look-auto" ${l.cardAuto ? 'checked' : ''} ${l.cardSet === 'evening' ? 'disabled' : ''}></label>
+      </div></div>`);
+    const change = (part) => { snapshotLayout(); cardLookSet(part); autoSaveLayout(); const box = $('chore-sheet').firstElementChild, y = box.scrollTop; draw(); $('chore-sheet').firstElementChild.scrollTop = y; };
+    $('card-look-done').addEventListener('click', closeSheet);
+    document.querySelectorAll('.card-look [data-set]').forEach((b) => b.addEventListener('click', () => change({ cardSet: b.dataset.set, ...(b.dataset.set ? {} : { cardBg: '', cardAuto: false }) })));
+    document.querySelectorAll('.card-look [data-bg]').forEach((b) => b.addEventListener('click', () => change({ cardBg: b.dataset.bg })));
+    $('card-look-auto').addEventListener('change', (e) => change({ cardAuto: e.target.checked }));
+  };
+  draw();
+}
+
 // A new widget in a Cards layout: a card, in the first free place.
 function cardPlaceNew(nw) {
   if (!layoutIsCards() || !cardEligible(nw)) return;
   const [W, H] = cardStageSize();
+  cardLookPut(nw, cardLookOf());
   nw.card = 'light';
   Object.assign(nw, CardGrid.findFree({ w: nw.w, h: nw.h }, cardBoxesOf(layoutWidgets, nw), W, H));
 }
@@ -30,8 +60,9 @@ function cardPlaceNew(nw) {
 function cardsTurnOn() {
   _cardsStash = []; cardsStashSave();      // a fresh conversion starts from the widgets that are here now
   const [W, H] = cardStageSize();
-  const list = layoutWidgets.filter(cardEligible).sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  const list = layoutWidgets.filter(cardEligible).sort((a, b) => (a.y - b.y) || (a.x - b.x)), look = cardLookOf();      // a new Cards layout starts in Soft Pastel
   list.forEach((w) => {
+    cardLookPut(w, look);
     if (!w.card && !w.preCards) w.preCards = { x: w.x, y: w.y, w: w.w, h: w.h };      // where it was, for turning Cards off again
     w.card = w.card || 'light';
   });
@@ -43,14 +74,14 @@ function cardsTurnOn() {
 function cardsTurnOff() {
   layoutWidgets.forEach((w) => {
     if (w.preCards && [w.preCards.x, w.preCards.y, w.preCards.w, w.preCards.h].every(Number.isFinite)) Object.assign(w, w.preCards);
-    delete w.preCards; delete w.card; delete w.cardTint;
+    delete w.preCards; delete w.card; delete w.cardTint; cardLookPut(w, {});
   });
   // Widgets taken out while Cards was on come back where they were in Freeform (unless Undo already brought one back).
   _cardsStash.forEach((s) => {
     if (!s || layoutWidgets.some((x) => x.id === s.id)) return;
     const w = { ...s };
     if (w.preCards && [w.preCards.x, w.preCards.y, w.preCards.w, w.preCards.h].every(Number.isFinite)) Object.assign(w, w.preCards);
-    delete w.preCards; delete w.card; delete w.cardTint;
+    delete w.preCards; delete w.card; delete w.cardTint; cardLookPut(w, {});
     layoutWidgets.push(w);
   });
   _cardsStash = []; cardsStashSave();
@@ -188,12 +219,14 @@ function syncCardsButtons() {
   if (b) { b.textContent = on ? 'Cards ✓' : 'Cards ○'; b.classList.toggle('on', on); }
   const hint = $('layout-hint');
   if (hint) hint.textContent = on ? 'Tap a card to select it · Drag it to another square, the others step aside · Drag its corner to resize' : 'Tap to select · Tap again to reach a widget underneath · Drag to move · Drag corner to resize';
+  const lk = $('card-look-btn'); if (lk) lk.hidden = !on;
   const s = $('snap-btn');
   if (s) { s.disabled = on; s.title = on ? 'A Cards layout always snaps to its grid' : ''; s.style.opacity = on ? '0.45' : ''; }
 }
 function wireCardsToggle() {
   const b = $('cards-btn');
   if (!b) return;
+  $('card-look-btn').addEventListener('click', openCardLook);
   _cardsEditorOn = false;
   b.addEventListener('click', () => {
     snapshotLayout();
@@ -208,13 +241,14 @@ function wireCardsToggle() {
 
 // ── Card settings in a widget's panel (only in a Cards layout) ──
 const CARD_TINT_SWATCHES = [['', 'None', '#ffffff'], ['sun', 'Yellow', '#fff0bd'], ['sky', 'Blue', '#d9e8ff'], ['rose', 'Pink', '#fde0ea'], ['lilac', 'Purple', '#e7defb'], ['mint', 'Green', '#d6f1e1'], ['peach', 'Orange', '#fde1d1']];
-function cardSettingsHtml(w) {
+// part 'size' = the Width / Height / Move steppers (Position tab), 'look' = the card's style and tint (Style tab)
+function cardSettingsHtml(w, part) {
   if (!layoutIsCards() || !cardEligible(w)) return '';
   const look = (w.card === 'dark' || w.card === 'glass') ? w.card : 'light';
   const [W, H] = cardStageSize(), g = CardGrid.grid(W, H), me = CardGrid.cellOf(w, g);
   const stepBtn = 'width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:16px;cursor:pointer;padding:0';
   const stepper = (label, key, val, unit) => `<div style="display:flex;align-items:center;gap:6px"><span style="font-size:12px;color:var(--muted);min-width:44px">${label}</span><button type="button" class="card-step" data-step="${key}-" style="${stepBtn}" aria-label="Smaller">−</button><span style="min-width:60px;text-align:center;font-size:13px">${val} ${unit}</span><button type="button" class="card-step" data-step="${key}+" style="${stepBtn}" aria-label="Bigger">+</button></div>`;
-  return `<div class="settings-row" id="card-size-row">
+  if (part === 'size') return `<div class="settings-row" id="card-size-row">
       <label>Size and place ${infoBtn("A card sits on the grid, one tile per square. Drag it to another place or use the arrows, and use the size buttons or the corner of the card to change how many squares it covers. Cards never overlap: the ones in the way step aside.")}</label>
       <div style="display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center">
         ${stepper('Width', 'w', me.cs, me.cs === 1 ? 'column' : 'columns')}
@@ -222,8 +256,8 @@ function cardSettingsHtml(w) {
         <div style="display:flex;align-items:center;gap:6px"><span style="font-size:12px;color:var(--muted);min-width:44px">Move</span>
           <button type="button" class="card-step" data-step="left" style="${stepBtn}" aria-label="Left">←</button><button type="button" class="card-step" data-step="up" style="${stepBtn}" aria-label="Up">↑</button><button type="button" class="card-step" data-step="down" style="${stepBtn}" aria-label="Down">↓</button><button type="button" class="card-step" data-step="right" style="${stepBtn}" aria-label="Right">→</button></div>
       </div>
-    </div>
-    <div class="settings-row" id="card-settings-row">
+    </div>`;
+  return `<div class="settings-row" id="card-settings-row">
       <label>Card</label>
       <select class="form-input" id="card-look-select">
         <option value="light" ${look === 'light' ? 'selected' : ''}>Light</option>
@@ -257,18 +291,9 @@ function wireCardSettings(w) {
 // ── Day card settings ──
 function drawWidgetSettingsPanel_Build_daycard(_c) {
   const { w, _st } = _c;
-  const fontPx = w.dcFontPx || 16;
-  const fmt = w.clockTimeFormat || 'default';
-  _st.typeSpecificHtml = `
-    <div class="settings-row"><label>Heading</label><input class="form-input" id="dc-title" type="text" maxlength="24" placeholder="Day" value="${String(w.dcTitle || '').replace(/"/g, '&quot;')}"></div>
-    <div class="settings-row"><label>Text Size (px)</label><div class="range-row"><input type="range" id="dc-font-range" min="10" max="40" step="1" value="${fontPx}"><span class="range-val" id="dc-font-val">${fontPx}px</span></div></div>
-    <div class="settings-row"><label>Time Format</label>
-      <select class="form-input" id="dc-time-format">
-        <option value="default" ${fmt === 'default' ? 'selected' : ''}>Use display setting</option>
-        <option value="12" ${fmt === '12' ? 'selected' : ''}>12-hour (2:30 PM)</option>
-        <option value="24" ${fmt === '24' ? 'selected' : ''}>24-hour (14:30)</option>
-      </select>
-    </div>`;
+  _st.typeSpecificHtml = wsGroup('', wsField('Heading', `<input class="form-input" id="dc-title" type="text" maxlength="24" placeholder="Day" value="${escapeHtml(w.dcTitle || '')}">`)
+    + wsSlider('dc-font-range', 'Text Size', w.dcFontPx || 16, { min: 10, max: 40 })
+    + wsTimeFormat('dc-time-format', w.clockTimeFormat));
 }
 function drawWidgetSettingsPanel_Wire_daycard(_c) {
   const { w } = _c;

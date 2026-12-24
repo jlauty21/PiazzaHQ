@@ -82,7 +82,7 @@ function appRotName(w) {
   if (w.type === 'text' && (w.textContent || '').trim()) label = (w.textContent).trim().slice(0, 24);
   const same = layoutWidgets.filter((x) => x.type === w.type);
   if (same.length > 1 && !(w.type === 'text' && (w.textContent || '').trim())) label += ' (' + (same.indexOf(w) + 1) + ')';
-  return def.icon + ' ' + label;
+  return label;
 }
 function appRotEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -94,7 +94,7 @@ function appRotBadge(el, w) {
   const i = list.indexOf(w);
   const badge = document.createElement('div');
   badge.className = 'w-rot-badge';
-  badge.innerHTML = '<button type="button" class="w-rot-prev"></button><span class="w-rot-count">🔄 ' + (i + 1) + '/' + list.length + '</span><button type="button" class="w-rot-next"></button>';
+  badge.innerHTML = '<button type="button" class="w-rot-prev"></button><span class="w-rot-count">' + phqIco('refresh') + ' ' + (i + 1) + '/' + list.length + '</span><button type="button" class="w-rot-next"></button>';
   const prev = badge.querySelector('.w-rot-prev'), next = badge.querySelector('.w-rot-next');
   prev.textContent = '‹'; next.textContent = '›';
   prev.setAttribute('aria-label', 'Previous'); next.setAttribute('aria-label', 'Next');
@@ -110,14 +110,14 @@ function appRotBadge(el, w) {
 function rotationSectionHtml(w) {
   const list = w.rotGroup ? appRotMembers(w.rotGroup) : [];
   const rotating = list.length > 1;
-  const typeOpts = '<option value="">Choose a widget…</option>' + WIDGET_DEFS.filter((d) => d.type !== 'sports').map((d) => '<option value="' + appRotEsc(d.type) + '">' + appRotEsc(d.icon + ' ' + d.label) + '</option>').join('');
-  let html = '<div class="settings-row" id="rot-section"><label>🔄 Rotation</label>'
+  const typeOpts = '<option value="">Choose a widget…</option>' + WIDGET_DEFS.filter((d) => d.type !== 'sports').map((d) => '<option value="' + appRotEsc(d.type) + '">' + appRotEsc(d.label) + '</option>').join('');
+  let html = '<div class="settings-row" id="rot-section"><label>' + phqIco('refresh') + ' Rotation</label>'
     + '<div class="rot-hint">Show this widget and other widgets one at a time in the same space, changing every few seconds.</div>';
   if (rotating) {
-    const rows = list.map((m, i) => '<div class="rot-member' + (m === w ? ' current' : '') + '" data-id="' + appRotEsc(m.id) + '"><button type="button" class="rot-member-name">' + (i + 1) + '. ' + appRotEsc(appRotName(m)) + '</button>'
-      + '<button type="button" class="rot-up"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" class="rot-down"' + (i === list.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('');
+    const rows = list.map((m, i) => '<div class="rot-member' + (m === w ? ' current' : '') + '" data-i="' + i + '" data-id="' + appRotEsc(m.id) + '"><button type="button" class="rot-member-name">' + (i + 1) + '. ' + appRotEsc(appRotName(m)) + '</button>'
+      + holdGripHtml() + '</div>').join('');
     const fx = list[0].rotFx === 'slide' || list[0].rotFx === 'none' ? list[0].rotFx : 'fade';
-    html += '<div class="rot-sub">In this rotation</div>' + rows
+    html += '<div class="rot-sub">In this rotation</div><div class="rot-list" data-hold="rot">' + rows + '</div>'
       + '<div class="rot-line"><span>Seconds each</span><input class="form-input" id="app-rot-every" type="number" min="' + APP_ROT_MIN_SECONDS + '" max="' + APP_ROT_MAX_SECONDS + '" value="' + (Number(list[0].rotEvery) || APP_ROT_DEFAULT_SECONDS) + '"></div>'
       + '<div class="rot-line"><span>Effect</span><select class="form-input" id="app-rot-fx"><option value="fade"' + (fx === 'fade' ? ' selected' : '') + '>Fade</option><option value="slide"' + (fx === 'slide' ? ' selected' : '') + '>Slide</option><option value="none"' + (fx === 'none' ? ' selected' : '') + '>None</option></select></div>'
       + '<label class="rot-check"><span>Skip ones with nothing to show</span><input type="checkbox" id="app-rot-skip"' + (list[0].rotSkipEmpty === false ? '' : ' checked') + '></label>'
@@ -173,12 +173,11 @@ function wireRotationSection(w) {
     commit(w.id);
   });
   if (out) out.addEventListener('click', () => { snapshotLayout(); appRotLeave(w); commit(w.id); });
+  const order = document.querySelector('#rot-section .rot-list');
+  if (order) wireHoldDrag(order, { items: () => [...order.children], drop: () => { snapshotLayout(); appRotRenumber(holdOrder(order.children, members())); commit(w.id); } });
   document.querySelectorAll('#rot-section .rot-member').forEach((row) => {
-    const m = byId(row.dataset.id), l = members();
-    const move = (d) => { const i = l.indexOf(m), j = i + d; if (j < 0 || j >= l.length) return; snapshotLayout(); [l[i], l[j]] = [l[j], l[i]]; appRotRenumber(l); commit(w.id); };
+    const m = byId(row.dataset.id);
     row.querySelector('.rot-member-name').addEventListener('click', () => { if (m && m !== w) selectWidget(m.id); });
-    row.querySelector('.rot-up').addEventListener('click', () => move(-1));
-    row.querySelector('.rot-down').addEventListener('click', () => move(1));
   });
   const addBtn = $r('app-rot-new-btn'), addType = $r('app-rot-new');
   if (addBtn) addBtn.addEventListener('click', () => {
@@ -236,7 +235,7 @@ function conditionSectionHtml(w) {
   const ent = c && typeof cachedHaEntities !== 'undefined' && Array.isArray(cachedHaEntities) ? cachedHaEntities.find((e) => e.entity_id === c.entityId) : null;
   const label = c ? appCondName(c.entityId) : 'Choose an entity…';
   const also = c && Array.isArray(c.also) ? c.also : [];
-  let html = '<div class="settings-row" id="cond-section"><label>🏠 Show only when</label>'
+  let html = '<div class="settings-row" id="cond-section"><label>' + phqIco('home') + ' Show only when</label>'
     + '<div class="rot-hint">Show this widget only while a Home Assistant device is in a certain state, for example a camera only while the doorbell is on. The rest of the time it is hidden (Live Edit shows it dimmed).</div>'
     + '<div class="cond-quick" id="cond-presets-wrap" style="display:none"><span class="rot-hint">Quick set</span><div class="cond-chips" id="cond-presets"></div></div>'
     + '<button type="button" class="form-input" id="app-cond-entity" style="text-align:left;cursor:pointer;margin-bottom:8px;' + (c ? '' : 'color:var(--muted)') + '">' + appRotEsc(label) + '</button>';
@@ -260,7 +259,7 @@ function conditionSectionHtml(w) {
   html += '</div>';
   // the time schedule works with or without a condition above; when both are set, both have to hold
   const days = Array.isArray(w.showDays) ? w.showDays : [];
-  html += '<div class="settings-row" id="sched-section"><label>🕒 Show only at certain times</label>'
+  html += '<div class="settings-row" id="sched-section"><label>' + phqIco('clock') + ' Show only at certain times</label>'
     + '<div class="rot-hint">Show this widget only between these times and on these days. If it also has a "Show only when" condition, both have to be true. Live Edit shows it dimmed outside its times.</div>'
     + '<div class="cond-quick"><span class="rot-hint">Quick set</span><div class="cond-chips" id="sched-presets">' + appPresetChips(APP_SCHED_PRESETS, 'data-sp') + '</div></div>'
     + '<div class="rot-line"><span>From</span><input class="form-input" id="app-show-from" type="time" value="' + appRotEsc(w.showFrom || '') + '"></div>'

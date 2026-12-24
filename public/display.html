@@ -12,6 +12,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <title>Piazza HQ Display</title>
 <script src="/js/shared/i18n.js"></script>
+<script src="/js/shared/icons.js"></script>
+<script src="/js/shared/dialogs.js"></script>
+<script src="/js/shared/hold-drag.js"></script>
 <script src="/js/shared/ha-template-builder.js"></script>
 <script src="/js/shared/draw-ui.js"></script>
 <script src="/js/shared/card-grid.js"></script>
@@ -45,6 +48,7 @@
   <!-- Minimal TopoJSON decoder (see the file header). Powers the Flight Map
        widget's self-drawn world basemap. -->
   <script src="/vendor/topojson-lite.js" defer></script>
+  <link rel="stylesheet" href="/css/shared/ui.css">
   <link rel="stylesheet" href="/css/display/01-base-rotation-wrapper.css">
   <link rel="stylesheet" href="/css/display/02-widget-canvas.css">
   <link rel="stylesheet" href="/css/display/03-camera-widget.css">
@@ -54,7 +58,9 @@
   <link rel="stylesheet" href="/css/display/07-actions-widget.css">
   <link rel="stylesheet" href="/css/display/08-gamehub.css">
   <link rel="stylesheet" href="/css/display/09-wall-popup.css">
+  <link rel="stylesheet" href="/css/display/11-wall-sheets.css">
   <link rel="stylesheet" href="/css/display/10-cards.css">
+  <link rel="stylesheet" href="/css/display/12-cards-rich.css">
 </head>
 <body>
 <div id="rotate-wrap">
@@ -62,6 +68,7 @@
 <div id="photo-bg"></div>
 <div id="photo-fade-overlays"></div>
 <div id="photo-overlay"></div>
+<div id="card-bg"></div>
 <div id="theme-fx"></div>
 <div id="canvas"></div>
 <div id="info-overlay" style="display:none"></div>
@@ -83,14 +90,14 @@
      icon; tap that to turn on Live Editing, where widgets on the actual
      rendered display become directly selectable/draggable/resizable/
      deletable/editable. See wireDirectEditMode() below. -->
-<button id="edit-mode-trigger" aria-label="Live Editing">✏️</button>
+<button id="edit-mode-trigger" aria-label="Live Editing"><i data-ico="pencil"></i></button>
 <div id="edit-mode-bar" style="display:none">
   <div id="edit-mode-label-group">
     <button id="edit-mode-collapse-btn" title="Minimize" aria-label="Minimize edit bar">–</button>
     <span id="edit-mode-label">Live Editing — tap a widget to select it</span>
   </div>
-  <button id="edit-mode-screen-settings-btn" title="Screen settings">⚙️</button>
-  <button id="edit-mode-add-btn" title="Add a widget">➕</button>
+  <button id="edit-mode-screen-settings-btn" title="Screen settings"><i data-ico="gear"></i></button>
+  <button id="edit-mode-add-btn" title="Add a widget"><i data-ico="plus"></i></button>
   <button id="edit-mode-done">Done</button>
 </div>
 <!-- Add-widget picker: full-screen category → type grid, opened from the
@@ -127,50 +134,61 @@
      "quick info about one event." Deliberately NOT scoped to edit mode —
      available any time, since looking up what an event actually is isn't
      an editing action. See openEventDetail()/wireEventDetailTaps() below. -->
-<div id="event-detail-overlay" style="display:none">
-  <div id="event-detail-card">
-    <button id="event-detail-close" aria-label="Close">✕</button>
+<div id="event-detail-overlay" class="wsh" style="display:none">
+  <div id="event-detail-card" class="wsh-card">
+    <button id="event-detail-close" class="wsh-x" aria-label="Close">✕</button>
     <div id="event-detail-colorbar"></div>
     <div id="event-detail-title"></div>
     <div id="event-detail-time"></div>
     <div id="event-detail-location"></div>
     <div id="event-detail-source"></div>
     <div id="event-detail-notes"></div>
-    <button id="event-detail-delete" type="button" hidden>Delete event</button>
-    <button id="event-detail-hide" type="button" hidden>Hide from display</button>
-    <button id="event-detail-hide-series" type="button" hidden></button>
+    <button id="event-detail-delete" class="wsh-btn danger" type="button" hidden>Delete event</button>
+    <button id="event-detail-hide" class="wsh-btn" type="button" hidden>Hide from display</button>
+    <button id="event-detail-hide-series" class="wsh-btn quiet" type="button" hidden></button>
   </div>
 </div>
 <!-- Add-event sheet: opened by long-pressing a day cell on a calendar
      widget (wireCalCellLongPress -> openEventAddSheet). Plain typed form;
      saving POSTs /api/events, which on a slave display is proxied to the
      host, which then pushes the new event out to iCloud/Google. -->
-<div id="event-add-overlay" style="display:none">
-  <div id="event-add-card">
-    <button id="event-add-close" aria-label="Close">✕</button>
-    <div id="event-add-heading">New event</div>
+<div id="event-add-overlay" class="wsh" style="display:none">
+  <div id="event-add-card" class="wsh-card">
+    <button id="event-add-close" class="wsh-x" aria-label="Close">✕</button>
+    <div id="event-add-heading" class="wsh-h">New event</div>
     <div class="ea-row">
       <label for="ea-title">Title</label>
       <div class="ea-title-wrap">
         <input type="text" id="ea-title" maxlength="200" placeholder="What's happening?" autocomplete="off">
-        <button type="button" id="ea-write-btn" title="Write it" hidden>✍️</button>
+        <button type="button" id="ea-write-btn" title="Write it" hidden><i data-ico="write"></i></button>
       </div>
     </div>
     <div class="ea-row" id="ea-pad-row" hidden>
       <label>Write the title <button type="button" id="ea-pad-clear" class="ea-pad-mini">Clear</button></label>
       <canvas id="ea-pad"></canvas>
       <div class="ea-pad-actions">
-        <button type="button" id="ea-pad-cancel">Back to typing</button>
-        <button type="button" id="ea-pad-done">Use this</button>
+        <button type="button" id="ea-pad-cancel" class="wsh-btn">Back to typing</button>
+        <button type="button" id="ea-pad-done" class="wsh-btn primary">Use this</button>
       </div>
       <div class="ea-hint" id="ea-pad-hint">Print a few words, then "Use this".</div>
     </div>
     <div class="ea-row">
-      <label for="ea-date">Date</label>
-      <input type="date" id="ea-date">
+      <label for="ea-location">Location</label>
+      <input type="text" id="ea-location" placeholder="Optional — e.g. which rink" maxlength="300">
+    </div>
+    <div class="ea-two">
+      <div class="ea-row">
+        <label for="ea-date">Date</label>
+        <input type="date" id="ea-date">
+      </div>
+      <div class="ea-row">
+        <label for="ea-enddate">Ends</label>
+        <input type="date" id="ea-enddate">
+        <div class="ea-hint">Leave blank for a single-day event.</div>
+      </div>
     </div>
     <div class="ea-row ea-inline">
-      <label><input type="checkbox" id="ea-allday" checked> All day</label>
+      <label class="wsh-switch"><span>All day</span><input type="checkbox" id="ea-allday" checked></label>
     </div>
     <div class="ea-row" id="ea-time-row" style="display:none">
       <label>Time</label>
@@ -180,11 +198,6 @@
         <input type="time" id="ea-end" step="300">
       </div>
     </div>
-    <div class="ea-row">
-      <label for="ea-enddate">Ends</label>
-      <input type="date" id="ea-enddate">
-      <div class="ea-hint">Leave blank for a single-day event.</div>
-    </div>
     <div class="ea-row" id="ea-target-row" hidden>
       <label for="ea-target">Add to</label>
       <select id="ea-target"></select>
@@ -193,14 +206,10 @@
       <label for="ea-owner">For</label>
       <select id="ea-owner"></select>
     </div>
-    <div class="ea-row">
-      <label for="ea-location">Location</label>
-      <input type="text" id="ea-location" placeholder="Optional — e.g. which rink" maxlength="300">
-    </div>
     <div id="ea-error" class="ea-error" style="display:none"></div>
     <div class="ea-actions">
-      <button id="ea-cancel" type="button">Cancel</button>
-      <button id="ea-save" type="button">Add event</button>
+      <button id="ea-cancel" class="wsh-btn" type="button">Cancel</button>
+      <button id="ea-save" class="wsh-btn primary" type="button">Add event</button>
     </div>
   </div>
 </div>
@@ -233,9 +242,9 @@
     <span class="wep-noopts-text">More settings available in the app.</span>
   </div>
   <div class="wep-row wep-actions">
-    <button id="wep-rotation-btn" type="button">🔄 Rotation</button>
-    <button id="wep-advanced-btn" type="button" style="display:none">⚙️ More Settings</button>
-    <button id="wep-delete-btn" type="button">🗑️ Delete Widget</button>
+    <button id="wep-rotation-btn" type="button"><i data-ico="refresh"></i> Rotation</button>
+    <button id="wep-advanced-btn" type="button" style="display:none"><i data-ico="gear"></i> More Settings</button>
+    <button id="wep-delete-btn" type="button"><i data-ico="trash"></i> Delete Widget</button>
   </div>
 </div>
 <!-- Full-featured settings panel for widget types with more going on than
@@ -350,9 +359,13 @@
 <script src="/js/display/21-wall-popup.js"></script>
 <script src="/js/display/22-appointment-alert.js"></script>
 <script src="/js/display/23-cards.js"></script>
+<script src="/js/display/27-cards-rich.js"></script>
+<script src="/js/display/25-calendar-days.js"></script>
 <script src="/js/display/24-theme-recipe.js"></script>
 <script src="/js/shared/gamehub-options.js"></script>
 <script src="/js/display/20-gamehub-edit.js"></script>
+<script src="/js/shared/widget-pics.js"></script>
+<script src="/js/display/26-live-edit-look.js"></script>
 <script src="/js/display/13-clock-tick.js"></script>
 <script>/* On-screen keyboard (Settings > Display): idle until a text field is touched on a screen that has no keyboard, see js/shared/osk.js */
 if (window.PhqOsk) PhqOsk.init({ mode: function () { return (state.settings && state.settings.onscreen_keyboard) || "auto"; } });</script>

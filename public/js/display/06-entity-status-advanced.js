@@ -693,7 +693,7 @@ function wireGroupControlAdvancedSettings(w) {
 function renderCalendarAdvancedSettings(w) {
   const view = w.calView || 'month';
   const fontPx = w.calFontPx || 11;
-  const wrapMode = (w.calWrap === 'clamp2') ? 'clamp2' : (w.calWrap === true || w.calWrap === 'on') ? 'on' : 'off';
+  const wrapMode = CardGrid.calWrapMode(w), eventStyle = CardGrid.calEventStyle(w);
   const calLayout = w.calLayout || 'grid';
   const agendaDays = w.calAgendaDays || 14;
   const stripDays = w.calStripDays || 7;
@@ -714,15 +714,16 @@ function renderCalendarAdvancedSettings(w) {
         <option value="grid"   ${calLayout==='grid'?'selected':''}>Grid (month/week)</option>
         <option value="agenda" ${calLayout==='agenda'?'selected':''}>Agenda (list)</option>
         <option value="strip"  ${calLayout==='strip'?'selected':''}>Strip (single row)</option>
+          <option value="days"   ${calLayout==='days'?'selected':''}>Days with hours</option>
       </select>
     </div>
     ${dateFormatOverrideRowHtml('cal-date-format-select', w.calDateFormat)}
     ${ampmCaseOverrideRowHtml('cal-ampm-case-select', w.calAmpmCase)}
-    <div class="was-toggle-row" id="cal-show-end-time-row" style="${calLayout==='strip'?'display:none':''}">
+    <div class="was-toggle-row" id="cal-show-end-time-row" style="${calLayout==='strip'||calLayout==='days'?'display:none':''}">
       <label>Show End Times ${infoBtn("Shows \"9:00 – 10:00 AM\" instead of just the start time, for events that aren't all-day or multi-day. Strip layout always shows both regardless of this setting.")}</label>
       <input type="checkbox" id="cal-show-end-time-toggle" ${showEndTime?'checked':''}>
     </div>
-    <div class="was-toggle-row" id="cal-adaptive-font-row" style="${calLayout==='strip'?'display:none':''}">
+    <div class="was-toggle-row" id="cal-adaptive-font-row" style="${calLayout==='strip'||calLayout==='days'?'display:none':''}">
       <label>Adaptive Font Sizing ${infoBtn(`For an event that just barely wraps to a second line (e.g. "🎂Name🎂" tipping over because of the trailing emoji), shrinks that one event's text by up to ${ADAPTIVE_FONT_MAX_SHRINK_PX}px — only if that's enough to bring it back to one line. A title that's genuinely too long to fit is left wrapped exactly as before, at full size. ${wrapActiveForCurrentLayout ? '' : 'Requires Wrap Event Text to be on — grayed out until then, since text truncates with "…" instead of wrapping while it\'s off.'}`)}</label>
       <input type="checkbox" id="cal-adaptive-font-toggle" ${w.calAdaptiveFontSizing?'checked':''} ${wrapActiveForCurrentLayout?'':'disabled'}>
     </div>
@@ -737,6 +738,15 @@ function renderCalendarAdvancedSettings(w) {
       </select>
     </div>
     <div class="was-row" style="${calLayout==='grid'?'':'display:none'}">
+      <label>Event Look ${infoBtn("\"Names first\" gives the name up to two lines; tap an event for its time. \"Dots and a list\" shows a dot for each event and writes the coming days out beside the month (under it on a tall calendar); tap a day to start the list there. \"Color blocks\" puts each name on its color.")}</label>
+      <select id="cal-event-style-select">
+        <option value="names"  ${eventStyle==='names'?'selected':''}>Names first, no times</option>
+        <option value="list"   ${eventStyle==='list'?'selected':''}>Dots and a list</option>
+        <option value="blocks" ${eventStyle==='blocks'?'selected':''}>Color blocks</option>
+        <option value="times"  ${eventStyle==='times'?'selected':''}>Time, then name</option>
+      </select>
+    </div>
+    <div class="was-row" style="${calLayout==='grid'?'':'display:none'}">
       <label>Week Starts On</label>
       <select id="cal-week-start-select">
         <option value="default" ${(w.calWeekStart||'default')==='default'?'selected':''}>Use display setting</option>
@@ -744,6 +754,32 @@ function renderCalendarAdvancedSettings(w) {
         <option value="1" ${w.calWeekStart==='1'?'selected':''}>Monday</option>
       </select>
     </div>
+      <div class="was-row" style="${calLayout==='days'?'':'display:none'}">
+        <label>Days to Show</label>
+        <div class="was-range-row">
+          <input type="range" id="cal-days-count-range" min="1" max="7" step="1" value="${w.calDaysCount || 5}">
+          <span class="was-range-val" id="cal-days-count-val">${w.calDaysCount || 5}</span>
+        </div>
+      </div>
+      <div class="was-row" id="cal-days-start-row" style="${calLayout==='days' && Number(w.calDaysCount)===7?'':'display:none'}">
+        <label>First Day</label>
+        <select id="cal-days-start-select">
+          <option value="today" ${w.calDaysStart!=='week'?'selected':''}>Today</option>
+          <option value="week"  ${w.calDaysStart==='week'?'selected':''}>Start of the week</option>
+        </select>
+      </div>
+      <div class="was-row" style="${calLayout==='days'?'':'display:none'}">
+        <label>Hours From ${infoBtn("The hours that are always shown. A day with an earlier or later event stretches to fit it, so nothing is left out.")}</label>
+        <select id="cal-days-from-select">${CardGrid.calHourOptions(0, 23, w.calDaysFrom ?? 8)}</select>
+      </div>
+      <div class="was-row" style="${calLayout==='days'?'':'display:none'}">
+        <label>Hours To</label>
+        <select id="cal-days-to-select">${CardGrid.calHourOptions(1, 24, w.calDaysTo ?? 20)}</select>
+      </div>
+      <div class="was-toggle-row" style="${calLayout==='days'?'':'display:none'}">
+        <label>Show Family ${infoBtn("A row with everyone in the family in their color. Someone with chores today also shows how many are done.")}</label>
+        <input type="checkbox" id="cal-days-people-toggle" ${w.calDaysPeople!==false?'checked':''}>
+      </div>
     <div class="was-row" style="${calLayout==='agenda'?'':'display:none'}">
       <label>Days to Show Ahead</label>
       <div class="was-range-row">
@@ -843,13 +879,13 @@ function renderCalendarAdvancedSettings(w) {
       <select id="cal-decor-select">
         <option value="none"          ${(!w.calDecor||w.calDecor==='none')?'selected':''}>None (normal)</option>
         <option value="postit"        ${w.calDecor==='postit'?'selected':''}>Post-it notes</option>
-        <option value="icon:star"     ${w.calDecor==='icon:star'?'selected':''}>Stars ⭐</option>
-        <option value="icon:sparkle"  ${w.calDecor==='icon:sparkle'?'selected':''}>Sparkles ✨</option>
-        <option value="icon:ornament" ${w.calDecor==='icon:ornament'?'selected':''}>Ornaments 🎄</option>
-        <option value="icon:egg"      ${w.calDecor==='icon:egg'?'selected':''}>Easter eggs 🥚</option>
-        <option value="icon:pumpkin"  ${w.calDecor==='icon:pumpkin'?'selected':''}>Pumpkins 🎃</option>
-        <option value="icon:leaf"     ${w.calDecor==='icon:leaf'?'selected':''}>Leaves 🍁</option>
-        <option value="icon:balloon"  ${w.calDecor==='icon:balloon'?'selected':''}>Balloons 🎈</option>
+        <option value="icon:star"     ${w.calDecor==='icon:star'?'selected':''}>Stars</option>
+        <option value="icon:sparkle"  ${w.calDecor==='icon:sparkle'?'selected':''}>Sparkles</option>
+        <option value="icon:ornament" ${w.calDecor==='icon:ornament'?'selected':''}>Ornaments</option>
+        <option value="icon:egg"      ${w.calDecor==='icon:egg'?'selected':''}>Easter eggs</option>
+        <option value="icon:pumpkin"  ${w.calDecor==='icon:pumpkin'?'selected':''}>Pumpkins</option>
+        <option value="icon:leaf"     ${w.calDecor==='icon:leaf'?'selected':''}>Leaves</option>
+        <option value="icon:balloon"  ${w.calDecor==='icon:balloon'?'selected':''}>Balloons</option>
       </select>
     </div>
   `;
@@ -906,10 +942,10 @@ function renderCalendarAdvancedSettings(w) {
   `;
   return `
     <div id="minical-settings-acc">
-      ${accordionSection({ id: 'layout', icon: '📐', label: 'Layout', sub: 'View, days shown, font sizing', inner: layoutInner }, _calSettingsOpenSection === 'layout')}
-      ${accordionSection({ id: 'colors', icon: '🎨', label: 'Event Colors & Style', sub: 'Color coding, today indicator, decorations', inner: colorsInner }, _calSettingsOpenSection === 'colors')}
-      ${accordionSection({ id: 'reminders', icon: '🗑️', label: 'Reminder Badges', sub: 'Show on calendar, position, size', inner: remindersInner, hidden: calLayout !== 'grid' }, _calSettingsOpenSection === 'reminders')}
-      ${accordionSection({ id: 'stickers', icon: '⭐', label: 'Sticker Badges', sub: 'Show on calendar, position, size', inner: stickersInner, hidden: calLayout !== 'grid' }, _calSettingsOpenSection === 'stickers')}
+      ${accordionSection({ id: 'layout', icon: phqIco('layout'), label: 'Layout', sub: 'View, days shown, font sizing', inner: layoutInner }, _calSettingsOpenSection === 'layout')}
+      ${accordionSection({ id: 'colors', icon: phqIco('palette'), label: 'Event Colors & Style', sub: 'Color coding, today indicator, decorations', inner: colorsInner }, _calSettingsOpenSection === 'colors')}
+      ${accordionSection({ id: 'reminders', icon: phqIco('bell'), label: 'Reminder Badges', sub: 'Show on calendar, position, size', inner: remindersInner, hidden: calLayout !== 'grid' }, _calSettingsOpenSection === 'reminders')}
+      ${accordionSection({ id: 'stickers', icon: phqIco('star'), label: 'Sticker Badges', sub: 'Show on calendar, position, size', inner: stickersInner, hidden: calLayout !== 'grid' }, _calSettingsOpenSection === 'stickers')}
     </div>
     ${renderFeedOpacityOverrideSection(w)}
     ${renderFeedLocationOverrideSection(w)}
@@ -954,6 +990,13 @@ function wireCalendarAdvancedSettings(w) {
   onLiveField('cal-font-range', 'input', (el) => {
     w.calFontPx = parseInt(el.value, 10);
     document.getElementById('cal-font-val').textContent = w.calFontPx + 'px';
+  });
+  document.getElementById('cal-event-style-select').addEventListener('change', (e) => {
+    w.calEventStyle = e.target.value;
+    rerenderSingleWidget(w.id);
+    scheduleLayoutSave();
+    _calSettingsOpenSection = 'layout';
+    openWidgetAdvancedPanel(w.id);                       // Wrap Event Text follows the look until it is chosen
   });
   document.getElementById('cal-wrap-mode').addEventListener('change', (e) => {
     w.calWrap = e.target.value;
@@ -1020,6 +1063,15 @@ function wireCalendarAdvancedSettings(w) {
     w.calAgendaDays = parseInt(el.value, 10);
     document.getElementById('cal-agenda-days-val').textContent = w.calAgendaDays;
   });
+  onLiveField('cal-days-count-range', 'input', (el) => {
+    w.calDaysCount = parseInt(el.value, 10);
+    document.getElementById('cal-days-count-val').textContent = w.calDaysCount;
+    document.getElementById('cal-days-start-row').style.display = w.calDaysCount === 7 ? '' : 'none';
+  });
+  onLiveField('cal-days-start-select', 'change', (el) => { w.calDaysStart = el.value; });
+  onLiveField('cal-days-from-select', 'change', (el) => { w.calDaysFrom = Number(el.value); });
+  onLiveField('cal-days-to-select', 'change', (el) => { w.calDaysTo = Number(el.value); });
+  onLiveField('cal-days-people-toggle', 'change', (el) => { w.calDaysPeople = el.checked; });
   onLiveField('cal-strip-days-range', 'input', (el) => {
     w.calStripDays = parseInt(el.value, 10);
     document.getElementById('cal-strip-days-val').textContent = w.calStripDays;
@@ -1208,7 +1260,7 @@ function renderWeatherAdvancedSettings(w, wxSettings) {
         </div>
         <label style="font-size:12px;color:rgba(255,255,255,0.6);display:block;margin-bottom:6px">Label (shown on the widget)</label>
         <input type="text" id="wx-loc-label" value="${w.wxLabel || ''}" placeholder="e.g. Lake House" style="margin-bottom:10px">
-        <div id="wx-loc-status" class="was-hint">${(w.wxLat && w.wxLon) ? `📍 ${w.wxLat}, ${w.wxLon}` : 'No location set yet.'}</div>
+        <div id="wx-loc-status" class="was-hint">${(w.wxLat && w.wxLon) ? `${w.wxLat}, ${w.wxLon}` : 'No location set yet.'}</div>
       </div>
     </div>
     <div class="was-row">
@@ -1230,7 +1282,7 @@ function renderWeatherAdvancedSettings(w, wxSettings) {
       ${(w.wxLat && w.wxLon) ? `
       ` : `
       <p style="margin:0">${locationVal || '(not set)'}</p>
-      <p class="was-hint">This is the device-wide default (Settings → Weather → Location Name), shown here for reference only — it's no longer editable from inside a widget's own settings. That used to be possible, and it was a real, confirmed source of confusion: editing it from one widget's panel silently changed every OTHER weather widget across every layout too. Turn on "Override location for this widget" above if you want this one widget to show somewhere else.</p>
+      <p class="was-hint">From Settings, Weather. Turn on "Override location for this widget" above to show another place here.</p>
       `}
     </div>
     <div class="was-row">
@@ -1414,7 +1466,7 @@ function wireWeatherAdvancedSettings(w, wxSettings) {
         if (r && r.lat && r.lon) {
           w.wxLat = String(r.lat); w.wxLon = String(r.lon);
           if (!w.wxLabel && r.label) { w.wxLabel = r.label; document.getElementById('wx-loc-label').value = r.label; }
-          status.textContent = `📍 ${r.label || (r.lat + ', ' + r.lon)}`;
+          status.textContent = `${r.label || (r.lat + ', ' + r.lon)}`;
           rerenderSingleWidget(w.id);
           scheduleLayoutSave();
           showDisplayToast('Location set ✓');
@@ -1438,7 +1490,7 @@ function wireWeatherAdvancedSettings(w, wxSettings) {
       if (r && r.lat != null && r.lon != null) {
         w.wxLat = String(r.lat); w.wxLon = String(r.lon);
         if (!w.wxLabel && r.label) { w.wxLabel = r.label; document.getElementById('wx-loc-label').value = r.label; }
-        status.textContent = `📍 ${r.label || (r.lat + ', ' + r.lon)}`;
+        status.textContent = `${r.label || (r.lat + ', ' + r.lon)}`;
         rerenderSingleWidget(w.id);
         scheduleLayoutSave();
         showDisplayToast('Location set ✓');

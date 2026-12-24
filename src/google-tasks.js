@@ -23,7 +23,7 @@ module.exports = function registerGoogleTasks({ crypto, app, broadcastUpdate, re
   function announce() {
     if (!lostAt() || typeof raiseNotification !== 'function' || IS_DEMO || (typeof isSlave === 'function' && isSlave())) return;
     raiseNotification({ kind: 'google-connection', key: NOTICE_KEY, title: 'Google Tasks disconnected',
-      body: 'Google Tasks is disconnected, so the Tasks widget cannot reach your tasks. Reconnect in Settings > Data Sources.' });
+      body: 'Google Tasks is disconnected, so the Tasks widget cannot reach your tasks. Reconnect in Settings > Lists & Tasks.' });
   }
   function loseLogin(detail) {
     for (const k of ['gtasks_refresh_token', 'gtasks_access_token', 'gtasks_access_token_expiry']) setSetting(k, '');

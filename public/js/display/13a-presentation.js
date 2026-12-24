@@ -25,8 +25,8 @@
     const el = document.createElement('div');
     el.id = 'presentation';
     el.innerHTML = '<div class="pres-stage"></div><div class="pres-note"></div>'
-      + '<div class="pres-controls"><button class="pres-prev" aria-label="Previous page">◀</button><button class="pres-play" aria-label="Play or pause"></button>'
-      + '<button class="pres-next" aria-label="Next page">▶</button><button class="pres-rot" aria-label="Turn the page">⟳</button><span class="pres-count"></span><button class="pres-stop" aria-label="Stop the presentation">■</button></div>';
+      + '<div class="pres-controls"><button class="pres-prev" aria-label="Previous page">' + phqIco('left') + '</button><button class="pres-play" aria-label="Play or pause"></button>'
+      + '<button class="pres-next" aria-label="Next page">' + phqIco('play') + '</button><button class="pres-rot" aria-label="Turn the page">⟳</button><span class="pres-count"></span><button class="pres-stop" aria-label="Stop the presentation">■</button></div>';
     // inside the rotating wrapper, so a screen turned 90, 180 or 270 degrees shows the pages the right way up (position:fixed is then relative to the wrapper)
     (document.getElementById('rotate-wrap') || document.body).appendChild(el);
     S.layer = el; S.stage = el.querySelector('.pres-stage'); S.controls = el.querySelector('.pres-controls'); S.note = el.querySelector('.pres-note');
@@ -131,7 +131,7 @@
       inner.appendChild(tx('div', 'rt-body', page.body));
       if (page.timer_sec > 0) {
         const b = tx('button', 'rt-timer'); b.type = 'button';
-        b.appendChild(document.createTextNode('⏱ ')); b.appendChild(tx('span', '', t('Start timer'))); b.appendChild(document.createTextNode(' ' + clock(page.timer_sec)));
+        b.appendChild(tx('span', '', t('Start timer'))); b.appendChild(document.createTextNode(' ' + clock(page.timer_sec)));
         b.addEventListener('pointerdown', stopTap); b.addEventListener('pointerup', stopTap);
         b.addEventListener('click', (e) => { e.stopPropagation(); startRecipeTimer(page.timer_sec, page.n); });
         inner.appendChild(b);
@@ -162,7 +162,7 @@
     try { if (S.audio && S.audio.resume) S.audio.resume(); else { const C = window.AudioContext || window.webkitAudioContext; if (C) { S.audio = new C(); S.audio.resume(); } } } catch { /* ignore */ }   // a tap lets the browser play the beep later
     const chip = tx('button', 'rt-chip'); chip.type = 'button';
     const time = tx('span', 'rt-chip-time'), label = tx('span', 'rt-chip-label');
-    chip.appendChild(tx('span', '', '⏱ ')); chip.appendChild(time); chip.appendChild(label);
+    chip.appendChild(time); chip.appendChild(label);
     chip.addEventListener('pointerdown', stopTap); chip.addEventListener('pointerup', stopTap);
     chip.addEventListener('click', (e) => { e.stopPropagation(); clearRecipeTimer(); });
     S.layer.appendChild(chip);
@@ -306,7 +306,7 @@
       const body = tx('div', 'rc-text'); body.appendChild(tx('div', '', p.body));
       if (p.timer_sec > 0) {
         const tb = tx('button', 'rc-timer'); tb.type = 'button';
-        tb.appendChild(document.createTextNode('⏱ ')); tb.appendChild(tx('span', '', t('Start timer'))); tb.appendChild(document.createTextNode(' ' + clock(p.timer_sec)));
+        tb.appendChild(tx('span', '', t('Start timer'))); tb.appendChild(document.createTextNode(' ' + clock(p.timer_sec)));
         tb.addEventListener('click', (e) => { e.stopPropagation(); startRecipeTimer(p.timer_sec, p.n); });
         body.appendChild(tb);
       }
@@ -324,7 +324,7 @@
     const zg = tx('div', 'rc-grp');
     zg.appendChild(btn('rc-zout', 'A−', t('Smaller text'))); zg.appendChild(tx('span', 'rc-zval')); zg.appendChild(btn('rc-zin', 'A+', t('Larger text')));
     const sg = tx('div', 'rc-grp');
-    sg.appendChild(btn('rc-prev', '◀', t('Previous step'))); sg.appendChild(tx('span', 'rc-pos')); sg.appendChild(btn('rc-next', '▶', t('Next step')));
+    sg.appendChild(btn('rc-prev', '◀\uFE0E', t('Previous step'))); sg.appendChild(tx('span', 'rc-pos')); sg.appendChild(btn('rc-next', '▶\uFE0E', t('Next step')));
     const vg = tx('div', 'rc-grp rc-views');
     for (const [v, label] of [['both', 'Both'], ['ing', 'Ingredients'], ['steps', 'Steps']]) { const vb = tx('button', 'rc-view', t(label)); vb.type = 'button'; vb.dataset.v = v; vg.appendChild(vb); }
     const close = tx('button', 'rc-close', '✕ ' + t('Close')); close.type = 'button';
@@ -409,7 +409,7 @@
   const t = (s) => (window.i18n && typeof i18n.t === 'function' ? i18n.t(s) : s);
   function updateControls() {
     if (!S.controls) return;
-    S.controls.querySelector('.pres-play').textContent = S.mode === 'auto' ? '❚❚' : '▶▶';
+    S.controls.querySelector('.pres-play').innerHTML = phqIco(S.mode === 'auto' ? 'pause' : 'play');
     S.controls.querySelector('.pres-play').title = S.mode === 'auto' ? t('Pause') : t('Play');
     S.controls.querySelector('.pres-count').textContent = `${S.index + 1} / ${S.pages.length}`;
   }

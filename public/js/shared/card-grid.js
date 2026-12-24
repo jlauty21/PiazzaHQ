@@ -111,7 +111,25 @@
     return out;
   }
 
-  const api = { grid, settle, findFree, cellOf, boxOf, overlaps, place, tidy };
+  // How a grid calendar shows its events: 'names' (name on up to two lines, no time), 'list' (dots, with the coming days written out beside or under the month), 'blocks'
+  // (each name on its color) or 'times' (time, then name). A card starts with names, a Freeform calendar with times; so does a card that was told to show end times.
+  function calEventStyle(w) {
+    if (w && ['names', 'list', 'blocks', 'times'].includes(w.calEventStyle)) return w.calEventStyle;
+    return w && w.card && !w.photoFullscreenBg && !w.calShowEndTime ? 'names' : 'times';
+  }
+  // Wrapping of those names: what was chosen, else two lines for 'names' and one for the rest.
+  function calWrapMode(w) {
+    const v = w && w.calWrap;
+    if (v === 'clamp2' || v === 'off') return v;
+    if (v === true || v === 'on') return 'on';
+    return calEventStyle(w) === 'names' ? 'clamp2' : 'off';
+  }
+
+  // Hours to choose from, for the calendar's "Days with hours".
+  const hourName = (h) => (h === 0 || h === 24 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? h + ' am' : h - 12 + ' pm');
+  const calHourOptions = (a, b, now) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map((h) => `<option value="${h}" ${Number(now) === h ? 'selected' : ''}>${hourName(h)}</option>`).join('');
+
+  const api = { calHourOptions, calEventStyle, calWrapMode, grid, settle, findFree, cellOf, boxOf, overlaps, place, tidy };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CardGrid = api;
 })(typeof window !== 'undefined' ? window : globalThis);

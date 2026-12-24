@@ -6,7 +6,7 @@ function renderSettings_Build_contentMarkup(_c) {
   const { s, bs, ps, cs, gs, gtk, hs, phoneAlerts, haAlerts, notifKinds, notifPrefs, isBeta, hasSupportLinks, supportButtonsHtml, tzOptions } = _c;
   $('content').innerHTML = `
     <div class="settings-search-wrap">
-      <input type="text" id="settings-search-input" class="form-input" placeholder="🔍 Search settings — try “time”, “pin”, “weather”…" autocomplete="off">
+      <input type="text" id="settings-search-input" class="form-input" placeholder="Search settings" autocomplete="off">
       <button type="button" id="settings-search-clear-btn" class="settings-search-clear" aria-label="Clear search">✕</button>
       <div id="settings-search-results"></div>
     </div>
@@ -19,8 +19,8 @@ function renderSettings_Build_contentMarkup(_c) {
           <input class="form-input" id="s-zip" value="${s.weather_zip||''}" placeholder="e.g. 66215 or Kiel, Germany" style="flex:1">
           <button id="zip-lookup-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap">Look up</button>
         </div>
-        <div id="zip-result" style="font-size:12px;color:var(--muted);margin-top:6px;min-height:18px">${s.weather_zip && s.weather_lat ? '📍 Location saved for ' + s.weather_zip : ''}</div>
-        ${s.ha_base_url ? '<button type="button" id="zip-ha-btn" style="margin-top:8px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">🏠 Use my Home Assistant home location</button>' : ''}
+        <div id="zip-result" style="font-size:12px;color:var(--muted);margin-top:6px;min-height:18px">${s.weather_zip && s.weather_lat ? 'Location saved for ' + s.weather_zip : ''}</div>
+        ${s.ha_base_url ? '<button type="button" id="zip-ha-btn" style="margin-top:8px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer">' + phqIco('home') + ' Use my Home Assistant home location</button>' : ''}
       </div>
       <div class="settings-row">
         <label>Location Name <span class="info-btn" onclick="showInfoPopup('location-name-help')">ⓘ</span></label>
@@ -59,7 +59,7 @@ function renderSettings_Build_contentMarkup(_c) {
 
     <div class="section-header">Travel Time</div>
     <div class="settings-card">
-      <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 10px">Applies to every Travel Time widget. Set each widget's own origin/destination in Layout — this just controls how the drive time is calculated.</p>
+      <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 10px">Applies to every Travel Time widget. Set each widget's own origin/destination in the layout editor — this just controls how the drive time is calculated.</p>
       <div class="settings-row">
         <label>Travel Source</label>
         <select class="form-input" id="s-travel-provider">
@@ -131,13 +131,15 @@ function renderSettings_Build_contentMarkup(_c) {
         <input type="checkbox" id="s-flightmap-enabled" ${s.flightmap_enabled==='1'?'checked':''} style="width:20px;height:20px;accent-color:var(--accent);flex:0 0 auto">
       </div>
     </div>
+
+    <div class="section-header">Get the app</div>
     <div class="settings-card">
-      <p style="font-size:13px;color:var(--muted);padding:14px 16px 0;margin:0 0 14px">Whichever of the features above are turned on also show up together in <b>Family Hub</b> — one installable app for Chores/To-Do/Shopping, no need to open the full calendar app. A feature switched off up there is hidden from the Hub too, not just the full app. Scan the code or visit the link below on any phone, then "Add to Home Screen" for a real app icon and full-screen launch.</p>
+      <p style="font-size:13px;color:var(--muted);padding:14px 16px 0;margin:0 0 14px"><b>Family Hub</b> is a small app for the rest of the family, with just the chores, lists and other features you turned on. Scan the code or open the link on a phone, then choose "Add to Home Screen".</p>
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:0 16px 16px">
         <div id="hub-qr-container" style="background:#fff;padding:10px;border-radius:12px;line-height:0;flex-shrink:0;width:140px;height:140px;display:flex;align-items:center;justify-content:center"></div>
         <div style="flex:1;min-width:180px">
           <div id="hub-link-text" style="font-size:14px;font-weight:600;word-break:break-all;margin-bottom:8px"></div>
-          <button type="button" id="hub-copy-btn" class="ghost small">📋 Copy Link</button>
+          <button type="button" id="hub-copy-btn" class="ghost small">${phqIco('copy')} Copy Link</button>
         </div>
       </div>
     </div>
@@ -155,7 +157,7 @@ function renderSettings_Build_contentMarkup(_c) {
             <button type="button" class="ghost small" id="custom-bg-replace">Replace</button>
           </div>
         ` : `
-          <button type="button" class="settings-save" id="custom-bg-upload" style="background:var(--card);border:1px solid var(--border);color:var(--text);margin-top:6px">⬆️ Upload background image</button>
+          <button type="button" class="settings-save" id="custom-bg-upload" style="background:var(--card);border:1px solid var(--border);color:var(--text);margin-top:6px">${phqIco('upload')} Upload background image</button>
         `}
         <input type="file" id="custom-bg-file" accept="image/jpeg,image/png,image/webp" style="display:none">
       </div>
@@ -180,7 +182,7 @@ function renderSettings_Build_contentMarkup(_c) {
             <button type="button" class="ghost small custom-deco-replace" data-slot="${slot}">Replace</button>
           </div>
         ` : `
-          <button type="button" class="settings-save custom-deco-upload" data-slot="${slot}" style="background:var(--card);border:1px solid var(--border);color:var(--text);margin-top:6px">⬆️ Upload PNG decoration</button>
+          <button type="button" class="settings-save custom-deco-upload" data-slot="${slot}" style="background:var(--card);border:1px solid var(--border);color:var(--text);margin-top:6px">${phqIco('upload')} Upload PNG decoration</button>
         `}
         <input type="file" class="custom-deco-file" data-slot="${slot}" accept="image/png" style="display:none">
       </div>`;
@@ -189,7 +191,7 @@ function renderSettings_Build_contentMarkup(_c) {
       <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
         <label class="lbl" style="margin:0 0 8px">Saved Themes ${infoBtn("Save the background + decorations above as a named theme so you can switch between looks later. Loading a saved theme replaces what's above — save first if you want to keep your current edits.")}</label>
         <div id="saved-themes-list"><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
-        <button type="button" class="btn" id="save-theme-btn" style="background:var(--card);border:1px solid var(--border);margin-top:10px;width:100%">💾 Save current as…</button>
+        <button type="button" class="btn" id="save-theme-btn" style="background:var(--card);border:1px solid var(--border);margin-top:10px;width:100%">${phqIco('save')} Save current as…</button>
       </div>
     </div>
 
@@ -330,7 +332,7 @@ function renderSettings_Build_contentMarkup(_c) {
 
     <div class="section-header">Photo Widget Defaults</div>
     <div class="settings-card">
-      <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 10px">The starting values any Photo widget or screen's ambient mode uses unless it has its own override set (Layout tab / Devices tab). <span class="info-btn" onclick="showInfoPopup('photo-defaults-help')">ⓘ</span></p>
+      <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 10px">The starting values any Photo widget or screen's ambient mode uses unless it has its own override set (in a layout, or under Screens). <span class="info-btn" onclick="showInfoPopup('photo-defaults-help')">ⓘ</span></p>
       <div class="settings-row">
         <label>Brightness</label>
         <div class="range-row">
@@ -367,7 +369,7 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="section-header">Calendar Sync</div>
     <div class="settings-card">
       <div class="settings-row">
-        <label>iCal Sync Frequency ${infoBtn("How often Google/Apple subscribed calendars auto-refresh. You can also tap 🔄 on a calendar in the Calendars tab to sync it instantly.")}</label>
+        <label>iCal Sync Frequency ${infoBtn("How often Google/Apple subscribed calendars auto-refresh. You can also tap Sync on a calendar in the Calendars tab to sync it instantly.")}</label>
         <select class="form-input" id="s-sync-interval">
           <option value="15"  ${s.ical_sync_minutes==='15' ?'selected':''}>Every 15 minutes</option>
           <option value="30"  ${(s.ical_sync_minutes==='30'||!s.ical_sync_minutes)?'selected':''}>Every 30 minutes</option>
@@ -416,7 +418,7 @@ function renderSettings_Build_contentMarkup(_c) {
         <input class="form-input" id="s-icloud-pass" type="password" placeholder="${cs.icloud_app_password_set ? '•••••••••••••••• (saved — leave blank to keep)' : 'xxxx-xxxx-xxxx-xxxx'}" autocomplete="off">
       </div>
       <div class="settings-row" style="display:flex;align-items:center;gap:10px">
-        <button id="s-icloud-discover-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">🔍 Find my calendars</button>
+        <button id="s-icloud-discover-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">${phqIco('search')} Find my calendars</button>
         <span id="s-icloud-discover-status" style="font-size:12px;color:var(--muted)"></span>
       </div>
       <div class="settings-row" id="s-icloud-calendar-row" style="${(cs.icloud_calendar_url||'') ? '' : 'display:none'}">
@@ -490,7 +492,7 @@ function renderSettings_Build_contentMarkup(_c) {
       <div class="settings-row">
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
           <input type="checkbox" id="s-hw-enabled" ${hs.handwriting_enabled==='1'?'checked':''} style="width:18px;height:18px;flex:0 0 auto">
-          <span>Let the display add events by handwriting ${infoBtn("On the wall display, long-press a day on a calendar widget to add an event. With this on, that sheet also gets a ✍️ button to print the title by hand. Strokes are sent to MyScript for recognition; the typed field always still works.")}</span>
+          <span>Let the display add events by handwriting ${infoBtn("On the wall display, long-press a day on a calendar widget to add an event. With this on, that sheet also gets a pen button to print the title by hand. Strokes are sent to MyScript for recognition; the typed field always still works.")}</span>
         </label>
       </div>
       <div class="settings-row">
@@ -545,7 +547,7 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="section-header">Home Assistant</div>
     <div class="settings-card">
       <div class="settings-row" style="display:flex;align-items:center;gap:10px">
-        <button id="s-ha-detect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">🔍 Detect automatically</button>
+        <button id="s-ha-detect-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">${phqIco('search')} Detect automatically</button>
         <span id="s-ha-detect-status" style="font-size:12px;color:var(--muted)"></span>
       </div>
       <div id="s-ha-detect-results" style="display:none;margin:2px 0 12px;flex-direction:column;gap:6px"></div>
@@ -571,20 +573,20 @@ function renderSettings_Build_contentMarkup(_c) {
           <span>Also send alerts to my phone ${infoBtn("When an alert fires, push a notification to phones you've enabled below. The notification is relayed through piazzahq.com (the app on the Pi has no HTTPS of its own for push), so its title and text pass through that server in transit.")}</span>
         </label>
         <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
-          <button id="s-phone-alerts-setup" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer"${(phoneAlerts && phoneAlerts.setup_url) ? '' : ' disabled'}>📱 Enable on this phone</button>
+          <button id="s-phone-alerts-setup" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer"${(phoneAlerts && phoneAlerts.setup_url) ? '' : ' disabled'}>${phqIco('phone')} Enable on this phone</button>
           <span style="font-size:12px;color:var(--muted)">${(phoneAlerts && phoneAlerts.setup_url) ? 'Opens a one-time permission page.' : 'This device has no license key yet.'}</span>
         </div>
       </div>
 
       <div class="settings-row" style="border-top:1px solid var(--border);padding-top:14px;margin-top:6px">
-        <label>Notification delivery ${infoBtn("Choose where each kind of notification goes. 📺 = the banner on the wall display. 📱 = a push to phones you've enabled above. A per-alert override lives on each alert rule below.")}</label>
+        <label>Notification delivery ${infoBtn("Choose where each kind of notification goes. Screen is the banner on the wall display. Phone is a push to phones you've enabled above. A per-alert override lives on each alert rule below.")}</label>
         <div id="s-notifprefs" style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
           ${notifKinds.length ? notifKinds.map(k => {
             const p = notifPrefs[k.id] || { screen: true, phone: true };
             return `<div class="s-notifpref-row" data-kind="${(k.id||'').replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 12px">
               <span style="flex:1;font-size:12.5px;font-weight:600">${escapeHtml(k.label || k.id)}</span>
-              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-screen" ${p.screen !== false ? 'checked' : ''} style="width:15px;height:15px">📺 Screen</label>
-              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-phone" ${p.phone !== false ? 'checked' : ''} style="width:15px;height:15px">📱 Phone</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-screen" ${p.screen !== false ? 'checked' : ''} style="width:15px;height:15px">${phqIco('screen')} Screen</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-phone" ${p.phone !== false ? 'checked' : ''} style="width:15px;height:15px">${phqIco('phone')} Phone</label>
             </div>`;
           }).join('') : `<div style="font-size:12px;color:var(--muted)">No notification types yet.</div>`}
         </div>
@@ -600,10 +602,10 @@ function renderSettings_Build_contentMarkup(_c) {
               <input type="checkbox" class="s-haalert-enabled" ${a.enabled!==false?'checked':''} style="width:16px;height:16px;flex:0 0 auto">
               <div style="flex:1;min-width:0">
                 <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.name || a.entityId)} · ${escapeHtml(opText)}${a.dwellMin ? ` for ${a.dwellMin}m` : ''}</div>
-                <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.entityId || '')}${a.message ? ' · ' + escapeHtml(a.message) : ''}${a.popupCamera ? ' · 📹 ' + escapeHtml(a.popupCamera) : ''}${a.showLayout ? ' · 🖥 ' + escapeHtml(a.showLayout) : ''}</div>
+                <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(a.entityId || '')}${a.message ? ' · ' + escapeHtml(a.message) : ''}${a.popupCamera ? ' · ' + phqIco('video') + ' ' + escapeHtml(a.popupCamera) : ''}${a.showLayout ? ' · ' + phqIco('screen') + ' ' + escapeHtml(a.showLayout) : ''}</div>
               </div>
-              <label title="Show on the display" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-screen" ${a.screen!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">📺</label>
-              <label title="Send to phone" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-phone" ${a.phone!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">📱</label>
+              <label title="Show on the display" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-screen" ${a.screen!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">${phqIco('screen')}</label>
+              <label title="Send to phone" style="flex:0 0 auto;cursor:pointer;font-size:13px"><input type="checkbox" class="s-haalert-phone" ${a.phone!==false?'checked':''} style="width:14px;height:14px;vertical-align:middle">${phqIco('phone')}</label>
               <button type="button" class="s-haalert-edit" title="Edit this alert" style="flex:0 0 auto;background:none;border:none;color:var(--muted);font-size:14px;cursor:pointer">✎</button>
               <button type="button" class="s-haalert-del" title="Delete this alert" style="flex:0 0 auto;background:none;border:none;color:var(--danger,#e85454);font-size:16px;cursor:pointer">✕</button>
             </div>`;
@@ -663,7 +665,7 @@ function renderSettings_Build_contentMarkup(_c) {
         <label>Automation Token ${infoBtn("Regenerating immediately breaks any Home Assistant automation already using the old token — update it there too. This token only allows TV/monitor power, layout switching, showing a message on the wall, reloading a display, and reading the status of the screens and today's events and reminders; it can't change any other setting.")}</label>
         <div style="display:flex;gap:10px;align-items:center">
           <input class="form-input" id="s-automation-token" type="password" value="${s.automation_token||''}" placeholder="Not generated yet" readonly style="opacity:.8">
-          <button id="s-automation-token-show-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:13px;cursor:pointer;white-space:nowrap">👁</button>
+          <button id="s-automation-token-show-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:13px;cursor:pointer;white-space:nowrap">${phqIco('eye')}</button>
         </div>
         <div style="display:flex;gap:10px;margin-top:12px">
           <button id="s-automation-token-gen-btn" type="button" style="background:var(--accent);border:none;border-radius:10px;color:#fff;padding:12px 18px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">${s.automation_token ? 'Regenerate' : 'Generate Token'}</button>
@@ -673,7 +675,7 @@ function renderSettings_Build_contentMarkup(_c) {
       <div class="settings-row" id="s-automation-instructions" style="display:${s.automation_token ? 'block' : 'none'}">
         <div class="acc-section" data-acc="ha-rest-setup">
           <button class="acc-head" data-acc-toggle="ha-rest-setup">
-            <span class="acc-ic">📋</span>
+            <span class="acc-ic">${phqIco('tasks')}</span>
             <span class="acc-text"><span class="acc-label">Setting this up in Home Assistant</span><span class="acc-sub">4 steps — rest_command: YAML</span></span>
             <span class="acc-caret">▸</span>
           </button>
@@ -692,7 +694,7 @@ function renderSettings_Build_contentMarkup(_c) {
     headers:
       Authorization: "Bearer ${escapeHtml(s.automation_token||'YOUR_TOKEN')}"</div>
               <p style="margin:14px 0 6px"><b>2.</b> Call it from any automation — a Person entity leaving home, a sleep-tracker sensor, a time trigger — via the <code>rest_command.piazzahq_screen_off</code> / <code>_on</code> action. This example targets <b>this screen</b> (device id shown below); use a different screen's own device id from Settings → Multi-Device to target it instead.</p>
-              <p style="margin:14px 0 6px"><b>3.</b> To switch layouts (and theme) instead: same idea, but POST to <code>/api/saved-layouts/&lt;layout-id&gt;/apply</code> with a JSON body of <code>{"display": "&lt;display-slug&gt;"}</code> and the same Authorization header. Find each saved layout's id and a display's slug from the Layout tab's Layout Library and Multi-Device screen list.</p>
+              <p style="margin:14px 0 6px"><b>3.</b> To switch layouts (and theme) instead: same idea, but POST to <code>/api/saved-layouts/&lt;layout-id&gt;/apply</code> with a JSON body of <code>{"display": "&lt;display-slug&gt;"}</code> and the same Authorization header. Find each saved layout's id and a display's slug from Screens → Templates and the Multi-Device screen list.</p>
               <p style="margin:14px 0 6px">Send a POST to <code>/api/automation/notify</code> with a JSON body like <code>{"title": "Garage", "message": "Door open", "tag": "garage", "seconds": 300}</code> to show a message on the wall (the same tag again replaces it; <code>/api/automation/notify/clear</code> with <code>{"tag": "garage"}</code> takes it down). GET <code>/api/automation/status</code> and <code>/api/automation/agenda</code> read the screens and today's events. The Home Assistant integration (HACS) does all of this for you, with sensors, a calendar and a Show a message action.</p>
               <p style="margin:14px 0 6px"><b>4.</b> Restart Home Assistant (Settings → System → Restart) — a new <code>rest_command:</code> block doesn't take effect until it does.</p>
               <p style="margin:14px 0 0;font-size:12px;color:var(--muted)">This screen's own device id (used in the example above): <code>${escapeHtml(s.screen_device_id_cache||'(not set yet)')}</code></p>
@@ -732,7 +734,7 @@ function renderSettings_Build_contentMarkup(_c) {
           </div>
           <div class="acc-section" data-acc="ha-mqtt-setup">
             <button class="acc-head" data-acc-toggle="ha-mqtt-setup">
-              <span class="acc-ic">💡</span>
+              <span class="acc-ic">${phqIco('bulb')}</span>
               <span class="acc-text"><span class="acc-label">Setup tips</span><span class="acc-sub">getting a broker, finding the entities</span></span>
               <span class="acc-caret">▸</span>
             </button>
@@ -784,7 +786,7 @@ function renderSettings_Build_contentMarkup(_c) {
         <label>Voice Token ${infoBtn("Regenerating immediately breaks any Shortcut already built with the old token — you'd need to update it there too. Only grants adding items, not reading or deleting anything, or any other access to this app.")}</label>
         <div style="display:flex;gap:10px;align-items:center">
           <input class="form-input" id="s-voice-token" type="password" value="${s.voice_token||''}" placeholder="Not generated yet" readonly style="opacity:.8">
-          <button id="s-voice-token-show-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:13px;cursor:pointer;white-space:nowrap">👁</button>
+          <button id="s-voice-token-show-btn" type="button" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:13px;cursor:pointer;white-space:nowrap">${phqIco('eye')}</button>
         </div>
         <div style="display:flex;gap:10px;margin-top:12px">
           <button id="s-voice-token-gen-btn" type="button" style="background:var(--accent);border:none;border-radius:10px;color:#fff;padding:12px 18px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">${s.voice_token ? 'Regenerate' : 'Generate Token'}</button>
@@ -808,7 +810,7 @@ function renderSettings_Build_contentMarkup(_c) {
 
           <p style="margin:14px 0 4px"><b>6.</b> Now go back to the URL field from step 4. Your cursor should be right after <code>text=</code> at the very end. Tap the variable-picker icon and choose the <b>result of "Replace Text"</b> (not "Ask for Input" directly this time — you want the encoded version). It should drop in as a gray rounded chip right there in the URL.</p>
 
-          <p style="margin:14px 0 6px"><b>7.</b> Tap the ▶ play button at the bottom of the screen to test it right now — answer with something that has a space in it, like "paper towels," specifically to confirm step 5 actually worked. Check your real shopping list for the full phrase, not just the first word. Fix anything that errors before moving on.</p>
+          <p style="margin:14px 0 6px"><b>7.</b> Tap the play button at the bottom of the screen to test it right now — answer with something that has a space in it, like "paper towels," specifically to confirm step 5 actually worked. Check your real shopping list for the full phrase, not just the first word. Fix anything that errors before moving on.</p>
 
           <p style="margin:14px 0 0"><b>8.</b> Tap the Shortcut's name/settings at the top → <b>Add to Siri</b> → record a trigger phrase, e.g. "add to shopping list." When Siri asks what to add, answering with just the item name (not a full sentence) keeps your list entries clean — whatever you say is exactly what gets added, word for word.</p>
         </div>
@@ -903,7 +905,7 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="section-header">Daily Briefing</div>
     <div class="settings-card" id="briefing-card">
       <div id="briefing-slave-note" style="display:none;background:#222;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:var(--muted)">
-        📡 The daily email is sent by your host device, so it's disabled here to avoid duplicate emails. Manage the briefing on the host.
+        ${phqIco('signal')} The daily email is sent by your host device, so it's disabled here to avoid duplicate emails. Manage the briefing on the host.
       </div>
       <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
         <label style="margin-bottom:0">Enable Daily Email</label>
@@ -915,7 +917,7 @@ function renderSettings_Build_contentMarkup(_c) {
           <!-- Schedule & Recipients -->
           <div class="acc-section open" data-acc="bf-schedule">
             <button class="acc-head" data-acc-toggle="bf-schedule">
-              <span class="acc-ic">🕗</span>
+              <span class="acc-ic">${phqIco('clock')}</span>
               <span class="acc-text"><span class="acc-label">Schedule &amp; Recipients</span></span>
               <span class="acc-caret">▾</span>
             </button>
@@ -939,7 +941,7 @@ function renderSettings_Build_contentMarkup(_c) {
           <!-- What to Include -->
           <div class="acc-section" data-acc="bf-content">
             <button class="acc-head" data-acc-toggle="bf-content">
-              <span class="acc-ic">📋</span>
+              <span class="acc-ic">${phqIco('tasks')}</span>
               <span class="acc-text"><span class="acc-label">What to Include</span></span>
               <span class="acc-caret">▸</span>
             </button>
@@ -988,7 +990,7 @@ function renderSettings_Build_contentMarkup(_c) {
           <!-- Email Account -->
           <div class="acc-section" data-acc="bf-account">
             <button class="acc-head" data-acc-toggle="bf-account">
-              <span class="acc-ic">✉️</span>
+              <span class="acc-ic">${phqIco('mail')}</span>
               <span class="acc-text"><span class="acc-label">Email Account</span></span>
               <span class="acc-caret">▸</span>
             </button>
@@ -1013,7 +1015,7 @@ function renderSettings_Build_contentMarkup(_c) {
           <!-- Test & Preview -->
           <div class="acc-section" data-acc="bf-test">
             <button class="acc-head" data-acc-toggle="bf-test">
-              <span class="acc-ic">🧪</span>
+              <span class="acc-ic">${phqIco('flask')}</span>
               <span class="acc-text"><span class="acc-label">Test &amp; Preview</span></span>
               <span class="acc-caret">▸</span>
             </button>
@@ -1021,10 +1023,10 @@ function renderSettings_Build_contentMarkup(_c) {
               <div class="settings-row">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   <button class="icon-btn" id="bf-preview-btn" style="width:100%;font-size:13px;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px">
-                    👁️ Preview
+                    ${phqIco('eye')} Preview
                   </button>
                   <button class="icon-btn" id="bf-send-now-btn" style="width:100%;font-size:13px;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px">
-                    📤 Send Now
+                    ${phqIco('send')} Send Now
                   </button>
                 </div>
                 <div style="display:flex;gap:8px;margin-top:8px">
@@ -1088,13 +1090,13 @@ function renderSettings_Build_contentMarkup(_c) {
       <div class="settings-row">
         <label>Send feedback, a bug report, or an idea ${infoBtn("Your note is sent to the team. Thanks for helping make this better.")}</label>
         <select class="form-input" id="fb-kind" style="margin-bottom:8px">
-          <option value="feedback">💬 General feedback</option>
-          <option value="bug">🐞 Something's broken</option>
-          <option value="feature">💡 Feature idea</option>
+          <option value="feedback">General feedback</option>
+          <option value="bug">Something's broken</option>
+          <option value="feature">Feature idea</option>
         </select>
         <textarea class="form-input" id="fb-message" rows="4" placeholder="Tell us what's on your mind…" style="resize:vertical"></textarea>
         <input type="file" id="fb-image" accept="image/*" style="display:none">
-        <button type="button" class="btn" id="fb-photo-btn" style="background:var(--card);border:1px solid var(--border);margin-top:8px;width:100%">📷 Add a photo (optional)</button>
+        <button type="button" class="btn" id="fb-photo-btn" style="background:var(--card);border:1px solid var(--border);margin-top:8px;width:100%">${phqIco('camera')} Add a photo (optional)</button>
         <div id="fb-image-preview" style="margin-top:8px"></div>
         <button class="settings-save" id="fb-submit-btn" style="margin-top:10px">Send</button>
         <div id="fb-status" style="font-size:13px;margin-top:8px"></div>
@@ -1181,7 +1183,7 @@ function renderSettings_Build_contentMarkup(_c) {
         <p style="font-size:11px;color:var(--muted);margin-top:6px;cursor:pointer" onclick="showInfoPopup('autopush-help')">
           How update push works ⓘ
         </p>
-        <p style="font-size:11px;color:var(--muted);margin-top:10px;border-top:1px solid var(--border);padding-top:10px;padding-bottom:14px">This device is the host. Connected displays appear in the <b>Devices</b> tab, where you can assign each one a layout profile.</p>
+        <p style="font-size:11px;color:var(--muted);margin-top:10px;border-top:1px solid var(--border);padding-top:10px;padding-bottom:14px">This device is the host. Connected displays appear in <b>Screens</b>, where you can choose a layout for each one.</p>
       </div>
 
       <div style="border-top:1px solid var(--border);margin-top:4px">
@@ -1195,18 +1197,18 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="settings-card">
       <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center">
         <div style="flex:1;padding-right:12px">
-          <label style="margin-bottom:2px">Default tab ${infoBtn("Which tab the app opens to. Favorites by default.")}</label>
+          <label style="margin-bottom:2px">Default tab ${infoBtn("Which page the app opens to. Home by default.")}</label>
         </div>
         <select class="form-input" id="s-default-tab" style="width:auto">
-          ${['favorites','calendars','photos','layout','displays','family','settings'].map(v => {
-            const labels = { favorites:'Favorites', calendars:'Calendar', photos:'Photos', layout:'Layout', displays:'Devices', family:'Family Hub', settings:'Settings' };
+          ${['favorites','calendars','family','displays','layout','photos','settings'].map(v => {
+            const labels = { favorites:'Home page', calendars:'Calendar', photos:'Photos', layout:'Layouts', displays:'Screens', family:'Family', settings:'Settings' };
             return `<option value="${v}" ${getDefaultTab()===v?'selected':''}>${labels[v]}</option>`;
           }).join('')}
         </select>
       </div>
       <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
         <div style="flex:1;padding-right:12px">
-          <label style="margin-bottom:2px">Auto-hide tab bar when scrolling ${infoBtn("Hides the top tabs on scroll-down, reveals them on scroll-up. Off by default — tabs stay pinned in place.")}</label>
+          <label style="margin-bottom:2px">Hide the bars while scrolling ${infoBtn("On a phone, the bars at the top and bottom go away as you scroll down and come back as you scroll up. Off by default.")}</label>
         </div>
         <input type="checkbox" id="s-tabs-autohide" ${tabsAutohideEnabled() ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0">
       </div>
@@ -1280,7 +1282,7 @@ function renderSettings_Build_contentMarkup(_c) {
     <div class="settings-card">
       <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 12px">A complete download of everything on this device — every event, layout, chore, photo, and setting. <span class="info-btn" onclick="showInfoPopup('backup-help')">ⓘ</span></p>
       <div style="padding:0 16px 14px">
-        <button type="button" id="backup-download-btn" class="settings-save">⬇️ Download Backup</button>
+        <button type="button" id="backup-download-btn" class="settings-save">${phqIco('down')} Download Backup</button>
         <div id="backup-status" style="margin-top:10px;font-size:13px;color:var(--muted)"></div>
       </div>
     </div>
@@ -1288,14 +1290,14 @@ function renderSettings_Build_contentMarkup(_c) {
       <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 12px">Restore a backup downloaded from here (or another Piazza HQ device) — <b>this replaces everything currently on this device</b> with what's in the backup. A safety copy of your current data is kept automatically in case you need to undo it, but treat this as a real, mostly-irreversible-in-the-app action.</p>
       <div style="padding:0 16px 14px">
         <input type="file" id="restore-file-input" accept=".zip" style="display:none">
-        <button type="button" id="restore-pick-btn" class="settings-save" style="background:var(--card);border:1px solid var(--border);color:var(--text)">⬆️ Choose Backup File…</button>
+        <button type="button" id="restore-pick-btn" class="settings-save" style="background:var(--card);border:1px solid var(--border);color:var(--text)">${phqIco('upload')} Choose Backup File…</button>
         <div id="restore-filename" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
-        <button type="button" id="restore-go-btn" class="settings-save" style="margin-top:10px;display:none;background:#d9534f">🔄 Restore This Backup</button>
+        <button type="button" id="restore-go-btn" class="settings-save" style="margin-top:10px;display:none;background:#d9534f">${phqIco('refresh')} Restore This Backup</button>
         <div id="restore-status" style="margin-top:10px;font-size:13px;color:var(--muted)"></div>
       </div>
     </div>
 
-    <button class="settings-save" id="settings-save-btn">Save Settings</button>
+    <p style="text-align:center;font-size:12px;color:var(--muted);margin:4px 0 10px">Changes save on their own.</p>
     <button class="settings-save" id="logout-btn"
       style="background:var(--card);border:1px solid var(--border);color:var(--muted);margin-top:10px">
       Sign Out

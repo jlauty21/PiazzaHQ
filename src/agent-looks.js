@@ -22,7 +22,7 @@ const WIDGETS = {
   clock:          { label: 'Clock', size: [3, 2], defaults: {}, settings: {} },
   date:           { label: 'Date', size: [3, 1], defaults: {}, settings: {} },
   datetime:       { label: 'Date and time together', size: [4, 3], defaults: { dtStyle: 'classic', dtFontPx: 70, dtShowSeconds: true, dtShowDate: true, dtShowTemp: true }, settings: { dtShowSeconds: BOOL, dtShowDate: BOOL, dtShowTemp: BOOL } },
-  minical:        { label: 'Month calendar', size: [8, 5], defaults: { calView: 'month' }, settings: {} },
+  minical:        { label: 'Month calendar', size: [8, 5], defaults: { calView: 'month', calFontPx: 14 }, settings: {} },
   upcoming:       { label: 'Upcoming events', size: [4, 4], defaults: {}, settings: {} },
   today:          { label: 'Today\'s events', size: [4, 4], defaults: {}, settings: {} },
   agenda:         { label: 'Agenda for the coming days', size: [4, 5], defaults: { agDays: 7 }, settings: { agDays: NUM(1, 14) } },
@@ -78,6 +78,7 @@ function cardsToWidgets(ToolError, cards, orientation) {
     const w = { id: 'ai' + (i + 1), type: c.type, x: box.x, y: box.y, w: box.w, h: box.h, ...JSON.parse(JSON.stringify(spec.defaults)) };
     if (!spec.noCard) {
       w.card = TR.CARD_LOOKS.includes(c.look) ? c.look : 'light';
+      w.cardSet = 'pastel';                          // the colors a new Cards layout starts with
       if (TR.CARD_TINTS.includes(c.tint)) w.cardTint = c.tint;
     }
     const s = c.settings && typeof c.settings === 'object' && !Array.isArray(c.settings) ? c.settings : {};
@@ -166,7 +167,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
     },
     {
       name: 'create_theme', level: 'write', areas: ['looks'],
-      description: 'Design a new theme and save it as a DRAFT. Nothing on any wall changes: the household sees it under "My themes" in Layout, Theme, marked new, and taps it to use it (apply_theme can do that too if you may). ' +
+      description: 'Design a new theme and save it as a DRAFT. Nothing on any wall changes: the household sees it under "My themes" in the app (Screens, a layout, Theme), marked new, and taps it to use it (apply_theme can do that too if you may). ' +
         'A theme is only data: 1 to 3 background colors, a highlight color, optional text color, a background style, a font, and up to 3 falling or floating decorations (an emoji or a simple shape). ' +
         'Piazza HQ keeps text readable: if your text or highlight color is hard to read on your background it is changed, and the answer lists what was changed. Use original ideas (colors, emoji, shapes) and do not copy a film, brand or character; ' +
         'a "space adventure" look is fine, a copy of a particular franchise is not.',
@@ -197,7 +198,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
         const r = await h.send('POST', '/api/theme-recipes', { recipe, name: a.name, source: 'ai', status: 'draft', made_by: ctx.keyName });
         return {
           saved_as_draft: true, name: r.name, fixes_for_readability: r.fixes,
-          next: 'Nothing on any wall has changed. Tell the person to open Layout, then Theme, and tap "' + r.name + '" under My themes. If you have control access you can call apply_theme.',
+          next: 'Nothing on any wall has changed. Tell the person to open a layout in Screens, then Theme, and tap "' + r.name + '" under My themes. If you have control access you can call apply_theme.',
         };
       },
     },
@@ -240,7 +241,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
         return {
           saved: true, updated: !!r.updated, name: r.name, background: !!r.bg_file, decorations: [r.deco1_file, r.deco2_file, r.deco3_file].filter(Boolean).length,
           ...(r.deco1_file || r.deco2_file || r.deco3_file ? {} : { suggestion: 'This theme has no moving decorations yet. Offer to make 1 to 3 custom decoration pictures that fit this theme (PNG with a see-through background, made for it, not stock emoji) and, if the person wants them, call this tool again with the same name and just the decorations.' }),
-          next: 'Nothing on any wall has changed. Tell the person to open Settings, Display & Appearance, Custom Theme, tap Load on "' + r.name + '" under Saved Themes, then pick Custom as a layout\'s theme (Layout, Theme). It loads into the one shared Custom slot, so it replaces whatever is in it now; after loading, the theme picker shows it under its own name.',
+          next: 'Nothing on any wall has changed. Tell the person to open Settings, Display & Appearance, Custom Theme, tap Load on "' + r.name + '" under Saved Themes, then pick Custom as a layout\'s theme (Screens, Edit, Theme). It loads into the one shared Custom slot, so it replaces whatever is in it now; after loading, the theme picker shows it under its own name.',
         };
       },
     },
@@ -320,7 +321,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
     },
     {
       name: 'create_layout', level: 'write', areas: ['looks'],
-      description: 'Design a NEW layout of cards for a wall screen. It is saved as a new layout that no screen is showing yet; an existing layout is never changed. The household picks it in Layout, or you can show it with switch_screen_layout if you may. ' +
+      description: 'Design a NEW layout of cards for a wall screen. It is saved as a new layout that no screen is showing yet; an existing layout is never changed. The household finds it under Screens, or you can show it with switch_screen_layout if you may. ' +
         'Place each card on the grid (see list_widget_types for the types, sizes and settings). Optionally give it a theme from list_themes. Example for a family kitchen: a daycard at col 0 row 0 (6 wide, 3 tall), weatherCurrent beside it, a minical below, a shoppinglist on the right.',
       schema: obj({
         name: str('A name for the new layout', { maxLength: 40 }),
@@ -331,7 +332,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
       async run(a, h, ctx) {
         const o = a.orientation || 'landscape';
         const widgets = cardsToWidgets(ToolError, a.cards, o);
-        if (ctx.store && ctx.store.countAgentLayouts() >= MAX_AGENT_LAYOUTS) throw new ToolError(`There are already ${MAX_AGENT_LAYOUTS} layouts made by assistants. Ask the person to delete some in Layout, then try again.`);
+        if (ctx.store && ctx.store.countAgentLayouts() >= MAX_AGENT_LAYOUTS) throw new ToolError(`There are already ${MAX_AGENT_LAYOUTS} layouts made by assistants. Ask the person to delete some under Screens, Manage layouts, then try again.`);
         const theme = a.theme ? await resolveTheme(h, a.theme) : null;
         let made = null, name = clean(a.name, 40) || 'New layout';
         for (let i = 0; i < 6 && !made; i++) {
@@ -341,7 +342,7 @@ module.exports = function looksTools({ ToolError, obj, str, clean }) {
         await h.send('PUT', `/api/layouts/${o}?display=${encodeURIComponent(made.slug)}`, { widgets });
         if (theme !== null) await h.send('POST', `/api/displays/${made.id}/theme`, { theme, matchCalendar: false });
         if (ctx.store) ctx.store.markAgentLayout(made.id, ctx.keyName);
-        return { created: true, layout: made.name, orientation: o, cards: widgets.length, next: 'No screen is showing it yet. Tell the person it is in Layout, or use switch_screen_layout to show it on a screen if you may.' };
+        return { created: true, layout: made.name, orientation: o, cards: widgets.length, next: 'No screen is showing it yet. Tell the person it is under Screens, Layouts, or use switch_screen_layout to show it on a screen if you may.' };
       },
     },
     {

@@ -934,6 +934,7 @@ function renderLayout() {
     if (el.parentNode !== canvas) canvas.appendChild(el);   // a kept web page frame is already in place: moving it would reload its page
   });
 
+  cardsBackground();   // a Cards layout can bring its own background (js/display/27-cards-rich.js)
   // Any radar element still left in preservedRadarEls at this point belongs
   // to a widget that's gone (deleted, or type changed) — its Leaflet
   // instance and animation timer would otherwise keep running forever
@@ -1039,6 +1040,17 @@ function renderLayout() {
 // fitCalendarCells would measure the still-wrapped (taller) height and could
 // hide an event that would actually have fit once un-wrapped.
 const ADAPTIVE_FONT_MAX_SHRINK_PX = 2;
+// "Dots and a list": the list goes beside the month on a wide calendar and under it on a tall one, and shows only whole events (and no day without one).
+function fitCalendarLists() {
+  document.querySelectorAll('.w-minical.cal-list').forEach((cal) => {
+    cal.classList.toggle('cal-list-below', cal.clientWidth < cal.clientHeight * 1.2);
+    const list = cal.querySelector('.mc-list'), rows = [...list.children];
+    rows.forEach((r) => { r.style.display = ''; });
+    let n = rows.length;
+    while (n > 1 && list.scrollHeight > list.clientHeight + 1) rows[--n].style.display = 'none';
+    if (n > 1 && rows[n - 1].classList.contains('mc-list-day')) rows[n - 1].style.display = 'none';
+  });
+}
 function adaptCalendarEventFontSizes() {
   const resetAndMeasure = (lineEl) => {
     // Always start from the widget's configured size, not whatever a prior
@@ -1061,7 +1073,7 @@ function adaptCalendarEventFontSizes() {
   document.querySelectorAll('.w-minical[data-widget-id]').forEach(calEl => {
     const w = state.layout.find(x => String(x.id) === String(calEl.dataset.widgetId));
     if (!w || !w.calAdaptiveFontSizing) return;
-    const wrapMode = w.calWrap === 'clamp2' ? 'clamp2' : (w.calWrap === true || w.calWrap === 'on') ? 'on' : 'off';
+    const wrapMode = CardGrid.calWrapMode(w);
     if (wrapMode === 'off') return; // default mode truncates instead of wrapping — nothing to adapt
     calEl.querySelectorAll('.mc-ev-text, .mc-ev-pill').forEach(resetAndMeasure);
   });
@@ -1073,6 +1085,8 @@ function adaptCalendarEventFontSizes() {
   });
 }
 function fitCalendarCells() {
+  fitCalendarLists();
+  fitCalendarDays();
   const containers = document.querySelectorAll('.mc-events[data-fit="1"]');
   containers.forEach(box => {
     const moreEl = box.querySelector('.mc-ev-more');
@@ -1116,7 +1130,7 @@ function fitCalendarCells() {
     // Quick exit: everything already fits both constraints and nothing was pre-capped.
     if (baseMore === 0 && fitsHeight() && fitsLines()) return;
 
-    if (moreEl) moreEl.style.display = '';
+    if (moreEl) { moreEl.style.display = ''; moreEl.textContent = `+${events.length} more`; }     // with its text, so it is measured at its real height
     // Binary search for the largest event count that still fits, instead of
     // peeling events off one at a time and re-measuring after each — a real
     // incident (2026-09-13) traced a genuine slowdown on Pi-class hardware

@@ -33,7 +33,7 @@ function renderCalendarFamilyFilterHtml(w, feeds) {
       <span style="font-size:13px">${escapeHtmlD(s.name)}</span>
     </label>`).join('');
   return `
-    <div class="was-section-label">📋 Content</div>
+    <div class="was-section-label">${phqIco('tasks')} Content</div>
     <div class="was-row">
       <label>Calendars to Show</label>
       <div id="cf-source-list" style="display:flex;flex-direction:column;gap:2px;margin-top:4px">${sourceRows}</div>
@@ -76,7 +76,7 @@ function renderUpcomingAdvancedSettings(w) {
   const fontPx = w.upFontPx || 14;
   const layout = w.upLayout || 'list';
   return `
-    <div class="was-section-label">🎨 Display</div>
+    <div class="was-section-label">${phqIco('palette')} Display</div>
     <div class="was-row">
       <label>Layout Style</label>
       <select id="up-layout-select">
@@ -139,7 +139,7 @@ function renderTodayAdvancedSettings(w) {
   const fontPx = w.tdFontPx || 15;
   const layout = w.tdLayout || 'list';
   return `
-    <div class="was-section-label">🎨 Display</div>
+    <div class="was-section-label">${phqIco('palette')} Display</div>
     <div class="was-row">
       <label>Layout Style</label>
       <select id="td2-layout-select">
@@ -215,7 +215,7 @@ function renderAgendaWidgetAdvancedSettings(w) {
   const layout = w.agLayout || 'list';
   const days = w.agDays || 7;
   return `
-    <div class="was-section-label">🎨 Display</div>
+    <div class="was-section-label">${phqIco('palette')} Display</div>
     <div class="was-row">
       <label>Layout Style</label>
       <select id="ag2-layout-select">
@@ -331,7 +331,7 @@ function renderPhotoAdvancedSettings(w, tags) {
   const mode = w.photoMode || 'all';
   const ivSec = w.photoInterval || null;
   return `
-    <div class="was-section-label">🖼️ Which Photos</div>
+    <div class="was-section-label">${phqIco('photo')} Which Photos</div>
     <div class="was-row">
       <label>Which Photos ${infoBtn("Choose a subset so this display shows different photos than another. Photos are uploaded in the app's Settings → Photos (shared library).")}</label>
       <select id="photo-mode-select">
@@ -352,7 +352,7 @@ function renderPhotoAdvancedSettings(w, tags) {
         <div class="was-hint">Loading photos…</div>
       </div>
     </div>
-    <div class="was-section-label">🎨 Appearance</div>
+    <div class="was-section-label">${phqIco('palette')} Appearance</div>
     <div class="was-toggle-row">
       <label>Full-Screen Background ${infoBtn("Fills the whole display and sits behind every other widget. Doesn't change this widget's own position/size — turn it off anytime to go right back to exactly where it was.")}</label>
       <input type="checkbox" id="photo-fullscreen-bg-toggle" ${w.photoFullscreenBg?'checked':''}>
@@ -393,7 +393,7 @@ function renderPhotoAdvancedSettings(w, tags) {
         <span class="was-range-val" id="pw-fade-right-val" style="width:46px">${w.fadeRight||0}px</span>
       </div>
     </div>
-    <div class="was-section-label">🔄 Slideshow</div>
+    <div class="was-section-label">${phqIco('refresh')} Slideshow</div>
     <div class="was-toggle-row">
       <label>Fade between photos</label>
       <input type="checkbox" id="photo-fadetransition" ${w.photoFadeTransition!==false?'checked':''}>
@@ -532,67 +532,67 @@ function wirePhotoAdvancedSettings(w, photos) {
 // If app.html's WIDGET_DEFS or its add-widget default chain ever changes,
 // this needs the matching update.
 const WIDGET_DEFS = [
-  { type:'clock',    label:'Clock',    icon:'🕐' },
-  { type:'date',     label:'Date',     icon:'📅' },
-  { type:'datetime', label:'Date & Time', icon:'🕰️' },
-  { type:'reminders', label:'Reminders', icon:'🗑️' },
-  { type:'weather',  label:'Weather',  icon:'☀️' },
-  { type:'weatherCurrent',  label:'Current Wx', icon:'🌡️' },
-  { type:'weatherForecast', label:'Forecast',   icon:'📆' },
-  { type:'weatherHourly', label:'Hourly Wx', icon:'🕘' },
-  { type:'weatherComboForecast', label:'Combo Forecast', icon:'🌦️' },
-  { type:'minical',  label:'Calendar', icon:'🗓️' },
-  { type:'upcoming', label:'Upcoming', icon:'📋' },
-  { type:'today',    label:'Today',    icon:'📍' },
-  { type:'agenda',   label:'Agenda',   icon:'🗒️' },
-  { type:'tasks',    label:'Tasks',    icon:'✅' },
-  { type:'tasksCombined', label:'Tasks (Combined)', icon:'📝' },
-  { type:'todo', label:'To-Do List', icon:'📝' },
-  { type:'news',     label:'News',     icon:'📰' },
-  { type:'stocks',   label:'Stocks',   icon:'📈' },
-  { type:'text',     label:'Text',     icon:'🅰️' },
-  { type:'photo',    label:'Photo',    icon:'🖼️' },
-  { type:'chorechart', label:'Chore Chart', icon:'🧹' },
-  { type:'chorelb', label:'Chore Leaderboard', icon:'🏆' },
-  { type:'shoppinglist', label:'Shopping List', icon:'🛒' },
-  { type:'messageboard', label:'Message Board', icon:'📝' },
-  { type:'mealplan', label:'Meal Plan', icon:'🍽️' },
-  { type:'recipe', label:'Recipe', icon:'🍳' },
-  { type:'whiteboard', label:'Whiteboard', icon:'🖍️' },
-  { type:'kiddrawing', label:"Kids' Drawing", icon:'🖼️' },
-  { type:'camera', label:'Camera', icon:'📹' },
-  { type:'flightmap', label:'Flight Map', icon:'✈️' },
-  { type:'countdown', label:'Countdown', icon:'⏳' },
-  { type:'moonphase', label:'Moon Phase', icon:'🌙' },
-  { type:'airquality', label:'Air Quality', icon:'🌬️' },
-  { type:'radar',    label:'Weather Radar', icon:'🌩️' },
-  { type:'travel', label:'Travel Time', icon:'🚗' },
-  { type:'qrcode', label:'QR Code', icon:'▦' },
-  { type:'webpage', label:'Web Page', icon:'🌐' },
-  { type:'timer', label:'Timer', icon:'⏱️' },
-  { type:'onthisday', label:'On This Day', icon:'📜' },
-  { type:'dailyquote', label:'Daily Quote', icon:'💬' },
-  { type:'version', label:'Version', icon:'🔖' },
-  { type:'gamehub', label:'Game Hub', icon:'🏟️' },
-  { type:'sports', label:'Sports Scores (replaced)', icon:'🏈' },   // not in any category: only here so a layout that still has one can name it and delete it
-  { type:'metar', label:'METAR/TAF', icon:'✈️' },
-  { type:'decoration', label:'Decoration', icon:'🌿' },
-  { type:'entitystatus', label:'Entity Status', icon:'🏠' },
-  { type:'smarthomeDashboard', label:'Smart Home Grid', icon:'🏘️' },
-  { type:'groupcontrol', label:'Group Control', icon:'🎚️' },
-  { type:'actions', label:'Actions', icon:'🎛️' },
+  { type:'clock',    label:'Clock',    icon:phqWidgetIco('clock') },
+  { type:'date',     label:'Date',     icon:phqWidgetIco('date') },
+  { type:'datetime', label:'Date & Time', icon:phqWidgetIco('datetime') },
+  { type:'reminders', label:'Reminders', icon:phqWidgetIco('reminders') },
+  { type:'weather',  label:'Weather',  icon:phqWidgetIco('weather') },
+  { type:'weatherCurrent',  label:'Current Wx', icon:phqWidgetIco('weatherCurrent') },
+  { type:'weatherForecast', label:'Forecast',   icon:phqWidgetIco('weatherForecast') },
+  { type:'weatherHourly', label:'Hourly Wx', icon:phqWidgetIco('weatherHourly') },
+  { type:'weatherComboForecast', label:'Combo Forecast', icon:phqWidgetIco('weatherComboForecast') },
+  { type:'minical',  label:'Calendar', icon:phqWidgetIco('minical') },
+  { type:'upcoming', label:'Upcoming', icon:phqWidgetIco('upcoming') },
+  { type:'today',    label:'Today',    icon:phqWidgetIco('today') },
+  { type:'agenda',   label:'Agenda',   icon:phqWidgetIco('agenda') },
+  { type:'tasks',    label:'Tasks',    icon:phqWidgetIco('tasks') },
+  { type:'tasksCombined', label:'Tasks (Combined)', icon:phqWidgetIco('tasksCombined') },
+  { type:'todo', label:'To-Do List', icon:phqWidgetIco('todo') },
+  { type:'news',     label:'News',     icon:phqWidgetIco('news') },
+  { type:'stocks',   label:'Stocks',   icon:phqWidgetIco('stocks') },
+  { type:'text',     label:'Text',     icon:phqWidgetIco('text') },
+  { type:'photo',    label:'Photo',    icon:phqWidgetIco('photo') },
+  { type:'chorechart', label:'Chore Chart', icon:phqWidgetIco('chorechart') },
+  { type:'chorelb', label:'Chore Leaderboard', icon:phqWidgetIco('chorelb') },
+  { type:'shoppinglist', label:'Shopping List', icon:phqWidgetIco('shoppinglist') },
+  { type:'messageboard', label:'Message Board', icon:phqWidgetIco('messageboard') },
+  { type:'mealplan', label:'Meal Plan', icon:phqWidgetIco('mealplan') },
+  { type:'recipe', label:'Recipe', icon:phqWidgetIco('recipe') },
+  { type:'whiteboard', label:'Whiteboard', icon:phqWidgetIco('whiteboard') },
+  { type:'kiddrawing', label:"Kids' Drawing", icon:phqWidgetIco('kiddrawing') },
+  { type:'camera', label:'Camera', icon:phqWidgetIco('camera') },
+  { type:'flightmap', label:'Flight Map', icon:phqWidgetIco('flightmap') },
+  { type:'countdown', label:'Countdown', icon:phqWidgetIco('countdown') },
+  { type:'moonphase', label:'Moon Phase', icon:phqWidgetIco('moonphase') },
+  { type:'airquality', label:'Air Quality', icon:phqWidgetIco('airquality') },
+  { type:'radar',    label:'Weather Radar', icon:phqWidgetIco('radar') },
+  { type:'travel', label:'Travel Time', icon:phqWidgetIco('travel') },
+  { type:'qrcode', label:'QR Code', icon:phqWidgetIco('qrcode') },
+  { type:'webpage', label:'Web Page', icon:phqWidgetIco('webpage') },
+  { type:'timer', label:'Timer', icon:phqWidgetIco('timer') },
+  { type:'onthisday', label:'On This Day', icon:phqWidgetIco('onthisday') },
+  { type:'dailyquote', label:'Daily Quote', icon:phqWidgetIco('dailyquote') },
+  { type:'version', label:'Version', icon:phqWidgetIco('version') },
+  { type:'gamehub', label:'Game Hub', icon:phqWidgetIco('gamehub') },
+  { type:'sports', label:'Sports Scores (replaced)', icon:phqWidgetIco('sports') },   // not in any category: only here so a layout that still has one can name it and delete it
+  { type:'metar', label:'METAR/TAF', icon:phqWidgetIco('metar') },
+  { type:'decoration', label:'Decoration', icon:phqWidgetIco('decoration') },
+  { type:'entitystatus', label:'Entity Status', icon:phqWidgetIco('entitystatus') },
+  { type:'smarthomeDashboard', label:'Smart Home Grid', icon:phqWidgetIco('smarthomeDashboard') },
+  { type:'groupcontrol', label:'Group Control', icon:phqWidgetIco('groupcontrol') },
+  { type:'actions', label:'Actions', icon:phqWidgetIco('actions') },
 ];
 const WIDGET_CATEGORIES = [
-  { id:'time',     label:'Time',     icon:'🕐', types:['clock','date','datetime','countdown','timer'] },
-  { id:'calendar', label:'Calendar', icon:'🗓️', types:['minical','upcoming','today','agenda'] },
-  { id:'weather',  label:'Weather',  icon:'☀️', types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
-  { id:'tasks',    label:'Tasks',    icon:'✅', types:['tasks','tasksCombined','todo'] },
-  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','sports','gamehub','travel','flightmap','version'] },
-  { id:'photos',   label:'Photos',   icon:'🖼️', types:['photo'] },
-  { id:'family',   label:'Family',   icon:'🧹', types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
-  { id:'utility',  label:'Utility',  icon:'▦', types:['qrcode','webpage'] },
-  { id:'decor',    label:'Decor',    icon:'🌿', types:['decoration'] },
-  { id:'smarthome', label:'Smart Home', icon:'🏠', types:['entitystatus','smarthomeDashboard','groupcontrol','actions','camera'] },
+  { id:'time',     label:'Time',     icon:phqIco('clock'), types:['clock','date','datetime','countdown','timer'] },
+  { id:'calendar', label:'Calendar', icon:phqIco('cal'), types:['minical','upcoming','today','agenda'] },
+  { id:'weather',  label:'Weather',  icon:phqIco('sun'), types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
+  { id:'tasks',    label:'Tasks',    icon:phqIco('tasks'), types:['tasks','tasksCombined','todo'] },
+  { id:'info',     label:'Info',     icon:phqIco('news'), types:['news','stocks','text','onthisday','dailyquote','sports','gamehub','travel','flightmap','version'] },
+  { id:'photos',   label:'Photos',   icon:phqIco('photo'), types:['photo'] },
+  { id:'family',   label:'Family',   icon:phqIco('broom'), types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
+  { id:'utility',  label:'Utility',  icon:phqIco('tiles'), types:['qrcode','webpage'] },
+  { id:'decor',    label:'Decor',    icon:phqIco('leaf'), types:['decoration'] },
+  { id:'smarthome', label:'Smart Home', icon:phqIco('home'), types:['entitystatus','smarthomeDashboard','groupcontrol','actions','camera'] },
 ];
 // Collision-safe without needing to track/sync a counter against whatever
 // IDs the server or the app's own editor have already handed out — app.html
@@ -610,7 +610,7 @@ function nextWidgetId() {
 // "a new Clock widget" existing depending on where it was added from.
 function buildNewWidgetDefaults(type) {
   const w = { id: nextWidgetId(), type, x: 10, y: 10, w: 30, h: 20 };
-  if (type === 'minical') { w.w = 60; w.h = 50; w.calView = 'month'; }
+  if (type === 'minical') { w.w = 60; w.h = 50; w.calView = 'month'; w.calFontPx = 14; }
   else if (type === 'datetime') { w.w = 34; w.h = 30; w.dtStyle = 'classic'; w.dtFontPx = 70; w.dtShowSeconds = true; w.dtShowDate = true; w.dtShowTemp = true; }
   else if (type === 'reminders') { w.w = 30; w.h = 20; w.remStyle = 'banner'; w.remFontPx = 22; }
   else if (type === 'messageboard') { w.w = 34; w.h = 26; w.mbFontPx = 14; }
@@ -694,49 +694,41 @@ async function openScreenSettingsPanel() {
     </div>
     <p class="was-hint" style="margin-top:-8px">An always-present button on top of whatever layout is showing — lets you switch layouts on this screen even when the current one has no Layout Switcher widget of its own.</p>
     <div id="ss-fls-presets" style="${state.floatingSwitcherEnabled ? '' : 'display:none'}">
-      <label class="was-hint" style="display:block;margin-bottom:6px">Position</label>
-      <div id="ss-fls-edge-picker" style="display:flex;gap:6px;margin-bottom:12px">
+      <label class="ss-lbl">Position</label>
+      <div id="ss-fls-edge-picker" class="was-seg" style="margin-bottom:18px">
         ${['top','bottom','left','right'].map(edge => `
-          <button type="button" class="ss-fls-edge-btn${(state.floatingSwitcherEdge||'bottom')===edge?' active':''}" data-edge="${edge}"
-            style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;text-transform:capitalize;color:#e8edf5;
-              background:${(state.floatingSwitcherEdge||'bottom')===edge?'rgba(74,144,217,0.5)':'rgba(255,255,255,0.08)'}">${edge}</button>
+          <button type="button" class="ss-fls-edge-btn${(state.floatingSwitcherEdge||'bottom')===edge?' active':''}" data-edge="${edge}">${edge}</button>
         `).join('')}
       </div>
-      <label class="was-hint" style="display:block;margin-bottom:6px">Style</label>
-      <div id="ss-fls-style-picker" style="display:flex;gap:6px;margin-bottom:12px">
+      <label class="ss-lbl">Style</label>
+      <div id="ss-fls-style-picker" class="was-seg" style="margin-bottom:18px">
         ${['circles','bar'].map(s => `
-          <button type="button" class="ss-fls-style-btn${(state.floatingSwitcherStyle||'circles')===s?' active':''}" data-style="${s}"
-            style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;text-transform:capitalize;color:#e8edf5;
-              background:${(state.floatingSwitcherStyle||'circles')===s?'rgba(74,144,217,0.5)':'rgba(255,255,255,0.08)'}">${s === 'circles' ? 'Circles' : 'Bar'}</button>
+          <button type="button" class="ss-fls-style-btn${(state.floatingSwitcherStyle||'circles')===s?' active':''}" data-style="${s}">${s === 'circles' ? 'Circles' : 'Bar'}</button>
         `).join('')}
       </div>
       <div id="ss-fls-barmode-row" style="${(state.floatingSwitcherStyle||'circles')==='bar'?'':'display:none'};margin-bottom:12px">
-        <label class="was-hint" style="display:block;margin-bottom:6px">Display</label>
-        <div id="ss-fls-barmode-picker" style="display:flex;gap:6px">
+        <label class="ss-lbl">Display</label>
+        <div id="ss-fls-barmode-picker" class="was-seg">
           ${['icons','names'].map(m => `
-            <button type="button" class="ss-fls-barmode-btn${(state.floatingSwitcherBarMode||'icons')===m?' active':''}" data-barmode="${m}"
-              style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;text-transform:capitalize;color:#e8edf5;
-                background:${(state.floatingSwitcherBarMode||'icons')===m?'rgba(74,144,217,0.5)':'rgba(255,255,255,0.08)'}">${m === 'icons' ? 'Icons' : 'Names'}</button>
+            <button type="button" class="ss-fls-barmode-btn${(state.floatingSwitcherBarMode||'icons')===m?' active':''}" data-barmode="${m}">${m === 'icons' ? 'Icons' : 'Names'}</button>
           `).join('')}
         </div>
       </div>
-      <label class="was-hint" style="display:block;margin-bottom:6px">Visibility</label>
-      <div id="ss-fls-reveal-picker" style="display:flex;gap:6px;margin-bottom:14px">
+      <label class="ss-lbl">Visibility</label>
+      <div id="ss-fls-reveal-picker" class="was-seg" style="margin-bottom:18px">
         ${['always','tap'].map(r => `
-          <button type="button" class="ss-fls-reveal-btn${(state.floatingSwitcherReveal||'always')===r?' active':''}" data-reveal="${r}"
-            style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;color:#e8edf5;
-              background:${(state.floatingSwitcherReveal||'always')===r?'rgba(74,144,217,0.5)':'rgba(255,255,255,0.08)'}">${r === 'always' ? 'Always visible' : 'Tap to reveal'}</button>
+          <button type="button" class="ss-fls-reveal-btn${(state.floatingSwitcherReveal||'always')===r?' active':''}" data-reveal="${r}">${r === 'always' ? 'Always visible' : 'Tap to reveal'}</button>
         `).join('')}
       </div>
-      <label class="was-hint" style="display:block;margin-bottom:6px">Bar Color</label>
+      <label class="ss-lbl">Bar Color</label>
       <div style="margin-bottom:14px">
         <input type="color" id="ss-fls-color" value="${state.floatingSwitcherColor||'#0a0e1a'}" style="width:60px;height:44px;padding:2px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08)">
       </div>
-      <label class="was-hint" style="display:block;margin-bottom:6px">Live Displays</label>
+      <label class="ss-lbl">Live Displays</label>
       <div id="ss-fls-display-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
         <div class="was-hint">Loading…</div>
       </div>
-      <label class="was-hint" style="display:block;margin-bottom:6px">Saved Templates</label>
+      <label class="ss-lbl">Saved Templates</label>
       <div id="ss-fls-preset-list" style="display:flex;flex-direction:column;gap:8px">
         <div class="was-hint">Loading…</div>
       </div>
@@ -745,15 +737,13 @@ async function openScreenSettingsPanel() {
   const scheduleSectionInner = `
     <p class="was-hint" style="margin:0 0 8px">Automatically switch at set times, whether or not the screen switcher button above is turned on.</p>
     <div id="ss-fls-schedule-list" style="display:flex;flex-direction:column;gap:10px"></div>
-    <button type="button" class="btn" id="ss-fls-schedule-add-btn" style="width:100%;margin-top:8px;background:var(--card);border:1px solid var(--border)">+ Add a scheduled switch</button>
+    <button type="button" class="wsh-btn soft" id="ss-fls-schedule-add-btn" style="width:100%;margin-top:12px">+ Add a scheduled switch</button>
   `;
   const editBarSectionInner = `
-    <label class="was-hint" style="display:block;margin-bottom:6px">Position</label>
-    <div id="ss-editbar-position-picker" style="display:flex;gap:6px">
+    <label class="ss-lbl">Position</label>
+    <div id="ss-editbar-position-picker" class="was-seg">
       ${['top','bottom'].map(pos => `
-        <button type="button" class="ss-editbar-position-btn${(state.editBarPosition||'top')===pos?' active':''}" data-position="${pos}"
-          style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;text-transform:capitalize;color:#e8edf5;
-            background:${(state.editBarPosition||'top')===pos?'rgba(74,144,217,0.5)':'rgba(255,255,255,0.08)'}">${pos}</button>
+        <button type="button" class="ss-editbar-position-btn${(state.editBarPosition||'top')===pos?' active':''}" data-position="${pos}">${pos}</button>
       `).join('')}
     </div>
     <p class="was-hint" style="margin-top:8px">Where the "Live Editing" bar sits while editing a layout. It can also be minimized down to a small button at any time by tapping the – on the bar itself, if a widget near that edge is still in the way.</p>
@@ -772,7 +762,6 @@ async function openScreenSettingsPanel() {
       document.querySelectorAll('.ss-editbar-position-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)';
       });
       state.editBarPosition = btn.dataset.position;
       document.getElementById('edit-mode-bar').classList.toggle('edit-bar-bottom', btn.dataset.position === 'bottom');
@@ -812,7 +801,6 @@ async function openScreenSettingsPanel() {
       document.querySelectorAll('.ss-fls-edge-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)';
       });
       state.floatingSwitcherEdge = btn.dataset.edge;
       saveAppearance('floating_switcher_edge', btn.dataset.edge);
@@ -823,7 +811,6 @@ async function openScreenSettingsPanel() {
       document.querySelectorAll('.ss-fls-style-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)';
       });
       state.floatingSwitcherStyle = btn.dataset.style;
       // This panel's own barmode row isn't rebuilt by saveAppearance()'s
@@ -840,7 +827,6 @@ async function openScreenSettingsPanel() {
       document.querySelectorAll('.ss-fls-barmode-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)';
       });
       state.floatingSwitcherBarMode = btn.dataset.barmode;
       saveAppearance('floating_switcher_bar_mode', btn.dataset.barmode);
@@ -851,7 +837,6 @@ async function openScreenSettingsPanel() {
       document.querySelectorAll('.ss-fls-reveal-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)';
       });
       state.floatingSwitcherReveal = btn.dataset.reveal;
       saveAppearance('floating_switcher_reveal', btn.dataset.reveal);
@@ -925,10 +910,10 @@ async function openScreenSettingsPanel() {
             ${escapeHtmlD(p.name)}
           </label>`;
         }).join('')
-      : `<div class="was-hint">No saved layouts yet.</div>`;
+      : `<div class="was-hint">No templates yet.</div>`;
     presetListEl.querySelectorAll('input').forEach(el => el.addEventListener('change', saveTargets));
   } catch {
-    presetListEl.innerHTML = `<div class="was-hint">Couldn't load saved layouts.</div>`;
+    presetListEl.innerHTML = `<div class="was-hint">Couldn't load templates.</div>`;
   }
 
   // Schedule — reuses ssDisplays/ssPresets already fetched above. Same
@@ -996,8 +981,8 @@ async function openScreenSettingsPanel() {
     listEl.innerHTML = rules.map((rule, idx) => {
       const mode = rule.mode === 'interval' ? 'interval' : rule.mode === 'rotation' ? 'rotation' : 'time';
       const intervalInputsHtml = `
-           <input type="number" class="ss-rule-interval-value" min="1" value="${rule.intervalValue || 30}" style="width:64px;flex-shrink:0;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#e8edf5;padding:9px">
-           <select class="ss-rule-interval-unit" style="width:96px;flex-shrink:0;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#e8edf5;padding:9px">
+           <input type="number" class="ss-rule-interval-value" min="1" value="${rule.intervalValue || 30}" style="width:96px;flex-shrink:0;">
+           <select class="ss-rule-interval-unit" style="width:140px;flex-shrink:0;">
              <option value="seconds"${rule.intervalUnit === 'seconds' ? ' selected' : ''}>Seconds</option>
              <option value="minutes"${(rule.intervalUnit || 'minutes') === 'minutes' ? ' selected' : ''}>Minutes</option>
              <option value="hours"${rule.intervalUnit === 'hours' ? ' selected' : ''}>Hours</option>
@@ -1007,49 +992,42 @@ async function openScreenSettingsPanel() {
              ${intervalInputsHtml}
              <span style="font-size:11px;color:#e8edf5;opacity:0.6">per display</span>
            </div>
-           <div class="ss-rotation-targets" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+           <div class="ss-rotation-targets" data-hold="ss-${idx}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
              ${(Array.isArray(rule.targets) ? rule.targets : []).map((t, tIdx) => `
-               <div class="ss-rotation-target-row" data-tidx="${tIdx}" style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:6px 8px">
+               <div class="ss-rotation-target-row fls-row" data-tidx="${tIdx}" data-i="${tIdx}" style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:6px 8px">
                  <span style="flex:1;font-size:12px;color:#e8edf5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtmlD(targetLabel(t))}</span>
-                 <button type="button" class="ss-rot-move-up" aria-label="Move up" ${tIdx === 0 ? 'disabled' : ''} style="background:none;border:none;color:#e8edf5;opacity:0.6;font-size:14px;padding:2px 6px;flex-shrink:0">↑</button>
-                 <button type="button" class="ss-rot-move-down" aria-label="Move down" ${tIdx === (rule.targets.length - 1) ? 'disabled' : ''} style="background:none;border:none;color:#e8edf5;opacity:0.6;font-size:14px;padding:2px 6px;flex-shrink:0">↓</button>
+                 ${holdGripHtml()}
                  <button type="button" class="ss-rot-remove-target" aria-label="Remove" ${rule.targets.length <= 2 ? 'disabled' : ''} style="background:none;border:none;color:#e8edf5;opacity:0.6;font-size:16px;padding:2px 6px;flex-shrink:0">✕</button>
                </div>
              `).join('')}
-             <select class="ss-rot-add-target" style="margin-top:2px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#e8edf5;padding:9px">
+             <select class="ss-rot-add-target" style="margin-top:2px;">
                <option value="">+ Add a display or template…</option>
                ${targetOptionsHtml(null)}
              </select>
            </div>`
-        : `<div style="display:flex;gap:8px;align-items:center">
-             ${mode === 'interval' ? intervalInputsHtml : `<input type="time" class="ss-rule-time" value="${rule.time || '08:00'}" style="width:110px;flex-shrink:0;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#e8edf5;padding:9px">`}
-             <select class="ss-rule-target" style="flex:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#e8edf5;padding:9px">${targetOptionsHtml(rule.target)}</select>
+        : `<div class="ss-when" style="display:flex;gap:8px;align-items:center">
+             ${mode === 'interval' ? intervalInputsHtml : `<input type="time" class="ss-rule-time" value="${rule.time || '08:00'}" style="width:150px;flex-shrink:0;">`}
+             <select class="ss-rule-target" style="flex:1;">${targetOptionsHtml(rule.target)}</select>
            </div>`;
       const enabled = rule.enabled !== false;
       const hasConflict = conflicted.has(idx);
       return `
       <div class="ss-schedule-rule" data-idx="${idx}" style="border:1px solid ${hasConflict ? 'rgba(255,176,32,0.6)' : 'rgba(255,255,255,0.15)'};border-radius:10px;padding:10px;opacity:${enabled ? '1' : '0.55'}">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#e8edf5;flex:1;cursor:pointer">
-            <input type="checkbox" class="ss-rule-enabled" ${enabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:#4a90d9">
-            Enabled
+          <label class="wsh-switch" style="flex:1;justify-content:flex-start">
+            <input type="checkbox" class="ss-rule-enabled" ${enabled ? 'checked' : ''}>
+            <span>Enabled</span>
           </label>
-          <button type="button" class="ss-rule-remove" aria-label="Remove" style="background:none;border:none;color:#e8edf5;opacity:0.6;font-size:18px;padding:4px 8px;flex-shrink:0">✕</button>
+          <button type="button" class="ss-rule-remove" aria-label="Remove">✕</button>
         </div>
-        ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">⚠️ Same time and day as another rule below — whichever fires last will win.</div>` : ''}
-        <div style="display:flex;gap:6px;margin-bottom:8px">
-          <button type="button" class="ss-rule-mode-btn${mode === 'time' ? ' active' : ''}" data-mode="time"
-            style="flex:1;padding:7px 0;border-radius:6px;border:1px solid rgba(255,255,255,0.18);font-size:11px;font-weight:600;color:#e8edf5;
-              background:${mode === 'time' ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)'}">At a time</button>
-          <button type="button" class="ss-rule-mode-btn${mode === 'rotation' ? ' active' : ''}" data-mode="rotation"
-            style="flex:1;padding:7px 0;border-radius:6px;border:1px solid rgba(255,255,255,0.18);font-size:11px;font-weight:600;color:#e8edf5;
-              background:${mode === 'rotation' ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)'}">Rotate</button>
+        ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">${phqIco('warn')} Same time and day as another rule below — whichever fires last will win.</div>` : ''}
+        <div class="was-seg" style="margin-bottom:12px">
+          <button type="button" class="ss-rule-mode-btn${mode === 'time' ? ' active' : ''}" data-mode="time">At a time</button>
+          <button type="button" class="ss-rule-mode-btn${mode === 'rotation' ? ' active' : ''}" data-mode="rotation">Rotate</button>
         </div>
         ${timingRowHtml}
-        <div style="display:flex;gap:4px;margin-top:8px">
-          ${dayNames.map((d, i) => `<button type="button" class="ss-rule-dow-btn${(rule.daysOfWeek || []).includes(i) ? ' active' : ''}" data-dow="${i}"
-            style="flex:1;padding:7px 0;border-radius:6px;border:1px solid rgba(255,255,255,0.18);font-size:11px;font-weight:700;
-              background:${(rule.daysOfWeek || []).includes(i) ? 'rgba(74,144,217,0.5)' : 'rgba(255,255,255,0.08)'};color:#e8edf5">${d}</button>`).join('')}
+        <div class="mr-dow-row" style="margin-top:12px">
+          ${dayNames.map((d, i) => `<button type="button" class="ss-rule-dow-btn${(rule.daysOfWeek || []).includes(i) ? ' active' : ''}" data-dow="${i}">${d}</button>`).join('')}
         </div>
       </div>
     `;
@@ -1149,22 +1127,10 @@ async function openScreenSettingsPanel() {
         if (state.floatingSwitcherSchedule[idx].targets.length < 2) return;
         saveSchedule();
       });
+      const order = rowEl.querySelector('.ss-rotation-targets'), orderRows = () => [...order.querySelectorAll('.ss-rotation-target-row')];
+      if (order) wireHoldDrag(order, { items: orderRows, drop: () => { holdOrder(orderRows(), state.floatingSwitcherSchedule[idx].targets); renderSchedule(); saveSchedule(); } });
       rowEl.querySelectorAll('.ss-rotation-target-row').forEach(trEl => {
         const tIdx = Number(trEl.dataset.tidx);
-        const upBtn = trEl.querySelector('.ss-rot-move-up');
-        if (upBtn) upBtn.addEventListener('click', () => {
-          const targets = state.floatingSwitcherSchedule[idx].targets;
-          [targets[tIdx - 1], targets[tIdx]] = [targets[tIdx], targets[tIdx - 1]];
-          renderSchedule();
-          saveSchedule();
-        });
-        const downBtn = trEl.querySelector('.ss-rot-move-down');
-        if (downBtn) downBtn.addEventListener('click', () => {
-          const targets = state.floatingSwitcherSchedule[idx].targets;
-          [targets[tIdx + 1], targets[tIdx]] = [targets[tIdx], targets[tIdx + 1]];
-          renderSchedule();
-          saveSchedule();
-        });
         trEl.querySelector('.ss-rot-remove-target').addEventListener('click', () => {
           // Mirrors the disabled state on this same button above — rotation
           // has a hard minimum of 2 targets (see checkSchedules()'s own
@@ -1319,7 +1285,7 @@ function showDisplayToast(message, opts) {
   const o = opts || {};
   const el = document.createElement('div');
   el.className = 'cc-toast';
-  el.textContent = message;
+  phqSay(el, message);
   // Optional inline "Undo" action (Family Message Board delete): keeps the
   // toast up a beat longer and self-dismisses once tapped or on timeout.
   let outAt = 2200, gone = 2600;
@@ -1339,7 +1305,7 @@ async function toggleChoreChartItem(el) {
   const instId = el.dataset.instanceId;
   const wasDone = el.classList.contains('done');
   if (!wasDone && el.dataset.photoRequired === '1') {
-    showDisplayToast('📷 This chore needs a photo — use the kid check-off page for it.');
+    showDisplayToast('This chore needs a photo — use the kid check-off page for it.');
     return;
   }
   // Optimistic flip, same pattern the kid page already uses.
@@ -1460,10 +1426,10 @@ function renderChoreLeaderboard(widget) {
   // non-jumpy order (otherwise same-score kids could swap positions randomly
   // between refreshes, which is a confusing thing for a kid to watch happen).
   const ranked = [...kidsList].sort((a, b) => statFor(b) - statFor(a) || String(a.name).localeCompare(String(b.name)));
-  const medals = ['🥇', '🥈', '🥉'];
+  const medals = ['#f2c14e', '#c3ccd8', '#cd8f5c'].map((c) => `<span style="color:${c}">${phqIco('medal')}</span>`);
   const rows = ranked.map((k, i) => {
     const stat = statFor(k);
-    const statLabel = rankBy === 'weekly' ? `${stat}/${k.weeklyTotal || 0}` : (stat > 0 ? `🔥${stat}` : '—');
+    const statLabel = rankBy === 'weekly' ? `${stat}/${k.weeklyTotal || 0}` : (stat > 0 ? `${phqIco('flame')} ${stat}` : '—');
     return `<div class="lb-row">
       <span class="lb-rank">${medals[i] || (i + 1)}</span>
       <span class="lb-avatar">${k.avatar || '🙂'}</span>
@@ -1488,7 +1454,7 @@ function renderTodoWidget(widget) {
   const allItems = (state.todoItems && state.todoItems[w.listId]) || [];
   const items = (w.todoShowDone === false) ? allItems.filter(it => !it.done) : allItems;
   if (!items.length) {
-    return `<div class="w-todo" style="${tdStyle}"><div class="td-head">${escapeHtmlD(title)}</div><div class="no-data">All done! 🎉</div></div>`;
+    return `<div class="w-todo" style="${tdStyle}"><div class="td-head">${escapeHtmlD(title)}</div><div class="no-data">All done!</div></div>`;
   }
   const rows = items.map(it => `
     <div class="td-item${it.done ? ' done' : ''}" data-item-id="${it.id}" data-interactive="1">
@@ -1496,7 +1462,7 @@ function renderTodoWidget(widget) {
       <span class="td-text">${escapeHtmlD(it.text)}</span>
     </div>`).join('');
   return `<div class="w-todo" style="${tdStyle}">
-    <div class="td-head">${escapeHtmlD(title)}</div>
+    <div class="td-head">${escapeHtmlD(title)}${cardCount(w, items)}</div>
     <div class="td-items">${rows}</div>
   </div>`;
 }
@@ -1553,7 +1519,7 @@ function renderShoppingListWidget(widget) {
   const allItems = (state.shoppingItems || []).filter(it => it.list_id == null || !list || Number(it.list_id) === list.id);
   const items = (w.shoppingShowDone === false) ? allItems.filter(it => !it.done) : allItems;
   if (!items.length) {
-    return `<div class="w-shopping" style="${slStyle}"><div class="sl-head">${escapeHtmlD(title)}</div><div class="no-data">List's empty 🎉</div></div>`;
+    return `<div class="w-shopping" style="${slStyle}"><div class="sl-head">${escapeHtmlD(title)}</div><div class="no-data">List's empty</div></div>`;
   }
   const rows = items.map(it => `
     <div class="sl-item${it.done ? ' done' : ''}" data-item-id="${it.id}" data-interactive="1">
@@ -1561,7 +1527,7 @@ function renderShoppingListWidget(widget) {
       <span class="sl-text">${escapeHtmlD(it.text)}</span>
     </div>`).join('');
   return `<div class="w-shopping" style="${slStyle}">
-    <div class="sl-head">${escapeHtmlD(title)}</div>
+    <div class="sl-head">${escapeHtmlD(title)}${cardCount(w, items)}</div>
     <div class="sl-items">${rows}</div>
   </div>`;
 }

@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Presentation Remote</title>
 <script src="/js/shared/i18n.js"></script>
+<script src="/js/shared/icons.js"></script>
 <meta name="theme-color" content="#1b2340">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,24 +16,24 @@
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
   body { padding:env(safe-area-inset-top) 14px 28px; max-width:560px; margin:0 auto; }
   .back { display:inline-block; margin-top:14px; padding:10px 14px 10px 0; color:var(--accent); font-weight:600; font-size:16px; text-decoration:none; }
-  h1 { font-size:20px; margin:4px 0 4px; }
-  .sub { font-size:13px; color:var(--muted); margin:0 0 16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-bottom:14px; }
-  .name { font-weight:700; font-size:16px; margin-bottom:2px; }
-  .state { font-size:13px; color:var(--muted); margin-bottom:12px; }
+  h1 { font-size:26px; line-height:1.2; margin:6px 0 6px; }
+  .sub { font-size:15px; line-height:1.4; color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px; margin-bottom:14px; }
+  .name { font-weight:700; font-size:20px; margin-bottom:2px; }
+  .state { font-size:15px; color:var(--muted); margin-bottom:12px; }
   .row { display:flex; gap:8px; }
-  button, select { font:inherit; color:var(--text); border:1px solid var(--line); background:#262d44; border-radius:12px; min-height:52px; padding:0 14px; }
+  button, select { font:inherit; color:var(--text); border:1px solid var(--line); background:#262d44; border-radius:14px; min-height:56px; padding:0 14px; }
   button { cursor:pointer; flex:1; font-size:20px; font-weight:700; }
   button:active { background:#323b5a; }
-  button.big { min-height:76px; font-size:30px; }
+  button.big { min-height:92px; border-radius:18px; font-size:30px; }
   button.go { background:var(--accent); border-color:var(--accent); color:#fff; }
   button.stop { color:var(--danger); }
   button[disabled] { opacity:.45; }
   select { width:100%; font-size:16px; margin-bottom:10px; }
-  .pill { display:inline-block; font-size:11px; font-weight:700; background:rgba(255,255,255,0.12); border-radius:999px; padding:2px 8px; margin-left:6px; vertical-align:middle; }
-  #msg { text-align:center; color:var(--muted); padding:26px 8px; font-size:14px; }
+  .pill { display:inline-block; font-size:13px; font-weight:700; background:rgba(255,255,255,0.12); border-radius:999px; padding:2px 8px; margin-left:6px; vertical-align:middle; }
+  #msg { text-align:center; color:var(--muted); padding:26px 8px; font-size:16px; }
   input[type=password], input[type=tel] { width:100%; font-size:22px; letter-spacing:6px; text-align:center; min-height:56px; border-radius:12px; border:1px solid var(--line); background:#262d44; color:var(--text); margin:10px 0; }
-  .err { color:var(--danger); font-size:13px; min-height:18px; text-align:center; }
+  .err { color:var(--danger); font-size:15px; min-height:18px; text-align:center; }
 </style>
 </head>
 <body>
@@ -117,12 +118,12 @@ function render(force) {
     else if (st.active) {
       const auto = st.mode === 'auto';
       body = `<div class="state"><span class="notranslate">${esc(st.name)}</span> · <span>page ${st.index + 1} of ${st.page_count}</span> · <span>${auto ? 'running by itself' : 'stepping by hand'}</span>${st.source === 'schedule' ? '<span class="pill">scheduled</span>' : ''}</div>
-        <div class="row" style="margin-bottom:8px"><button class="big" data-a="prev" data-id="${id}"${dis} aria-label="Previous page">◀</button><button class="big go" data-a="next" data-id="${id}"${dis} aria-label="Next page">▶</button></div>
-        <div class="row"><button data-a="${auto ? 'pause' : 'play'}" data-id="${id}"${dis}>${auto ? '❚❚ Pause' : '▶ Play'}</button><button data-a="rotate_left" data-id="${id}"${dis} aria-label="Turn left">⟲</button><button data-a="rotate" data-id="${id}"${dis} aria-label="Turn right">⟳</button><button class="stop" data-a="stop" data-id="${id}"${dis}>■ Stop</button></div>`;
+        <div class="row" style="margin-bottom:8px"><button class="big" data-a="prev" data-id="${id}"${dis} aria-label="Previous page">${phqIco('left')}</button><button class="big go" data-a="next" data-id="${id}"${dis} aria-label="Next page">${phqIco('play')}</button></div>
+        <div class="row"><button data-a="${auto ? 'pause' : 'play'}" data-id="${id}"${dis}>${auto ? phqIco('pause') + ' Pause' : phqIco('play') + ' Play'}</button><button data-a="rotate_left" data-id="${id}"${dis} aria-label="Turn left">⟲</button><button data-a="rotate" data-id="${id}"${dis} aria-label="Turn right">⟳</button><button class="stop" data-a="stop" data-id="${id}"${dis}>■ Stop</button></div>`;
     } else {
-      body = `<div class="state">Not presenting</div><select data-id="${id}"${dis} class="target">${options()}</select><button class="go" data-a="start" data-id="${id}"${dis} style="width:100%">▶ Start</button>`;
+      body = `<div class="state">Not presenting</div><select data-id="${id}"${dis} class="target">${options()}</select><button class="go" data-a="start" data-id="${id}"${dis} style="width:100%">${phqIco('play')} Start</button>`;
     }
-    return `<div class="card"><div class="name">🖥️ ${esc(s.name)}</div>${pend ? `<div class="state" style="color:var(--accent)">${pend}</div>` : ''}${body}</div>`;
+    return `<div class="card"><div class="name">${phqIco('screen')} ${esc(s.name)}</div>${pend ? `<div class="state" style="color:var(--accent)">${pend}</div>` : ''}${body}</div>`;
   }).join('');
   el.querySelectorAll('button[data-a]').forEach((b) => b.addEventListener('click', () => act(b.dataset.id, b.dataset.a, el)));
 }

@@ -1,0 +1,20 @@
+/* What the app, the wall, the tablet, the family hub and the kids page share: the questions they ask (js/shared/dialogs.js) and lists put in order by hand (js/shared/hold-drag.js).
+   Colors: --ui-* when a page sets them, else the app's own. */
+.app-dialog { --d-bg: var(--ui-bg, var(--surface, #1b2333)); --d-line: var(--ui-line, var(--border, rgba(255,255,255,.16))); --d-text: var(--ui-text, var(--text, #e8edf5)); --d-accent: var(--ui-accent, var(--accent, #4a90d9)); --d-field: var(--ui-field, var(--card, rgba(255,255,255,.08)));
+  position: fixed; inset: 0; z-index: 2147482000; box-sizing: border-box; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; padding: 20px; color: var(--d-text); }
+.app-dialog-box { box-sizing: border-box; width: 100%; max-width: 380px; max-height: 85vh; overflow-y: auto; margin: 0; background: var(--d-bg); border: 1px solid var(--d-line); border-radius: 18px; padding: 22px 20px 18px; text-align: left; }
+.app-dialog-msg { font-size: 15px; font-weight: 400; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.app-dialog-input { box-sizing: border-box; width: 100%; margin-top: 14px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--d-text); background: var(--d-field); border: 1px solid var(--d-line); border-radius: 10px; }
+.app-dialog-btns { display: flex; gap: 10px; margin-top: 18px; }
+.app-dialog-btns button { flex: 1; min-height: 46px; margin: 0; padding: 10px 14px; font: inherit; font-size: 15px; font-weight: 600; border-radius: 12px; cursor: pointer; border: 1px solid transparent; }
+.app-dialog-cancel { color: var(--d-text); background: none; border-color: var(--d-line) !important; }
+.app-dialog-ok { color: #fff; background: var(--d-accent); } .app-dialog-ok.btn-danger { background: #dc2626; }
+.app-dialog-btns button:focus-visible, .app-dialog-input:focus-visible, .hold-grip:focus-visible { outline: 2px solid var(--d-accent, var(--accent, #4a90d9)); outline-offset: 2px; }
+/* on the wall it grows with the screen, as the widgets do */
+#rotate-wrap .app-dialog-box { max-width: max(400px, calc(520px * var(--ui-scale, 1))); padding: max(22px, calc(28px * var(--ui-scale, 1))); }
+#rotate-wrap .app-dialog-msg { font-size: max(16px, calc(20px * var(--ui-scale, 1))); }
+#rotate-wrap .app-dialog-btns button { min-height: max(48px, calc(58px * var(--ui-scale, 1))); font-size: max(16px, calc(18px * var(--ui-scale, 1))); }
+
+.hold-grip { width: 34px; height: 40px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; background: none; color: var(--muted, currentColor); border-radius: 8px; cursor: grab; touch-action: none; }
+.hold-lift { position: relative; z-index: 30; box-shadow: 0 10px 28px rgba(0,0,0,.45); cursor: grabbing; }
+body.hold-dragging, body.hold-dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }

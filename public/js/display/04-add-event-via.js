@@ -53,7 +53,7 @@ function eaFillTimes() {
   en.value = eaEndFor(start);
   _eaEndAuto = true;
 }
-function openEventAddSheet(dateStr) {
+function openEventAddSheet(dateStr, timeStr) {
   const overlay = document.getElementById('event-add-overlay');
   if (!overlay) return;
   _eaSaving = false;
@@ -67,6 +67,12 @@ function openEventAddSheet(dateStr) {
   document.getElementById('ea-end').value = '';
   _eaEndAuto = true;
   document.getElementById('ea-time-row').style.display = 'none';
+  if (timeStr) { // pressed on an hour: that time, for an hour
+    document.getElementById('ea-allday').checked = false;
+    document.getElementById('ea-start').value = timeStr;
+    document.getElementById('ea-end').value = eaEndFor(eaHmToMins(timeStr));
+    document.getElementById('ea-time-row').style.display = '';
+  }
   eaClosePad(); // make sure the stroke pad is put away
   const err = document.getElementById('ea-error');
   err.style.display = 'none'; err.textContent = '';
@@ -304,20 +310,20 @@ function wireEventAddSheet() {
 // the read-only detail on tap.
 function wireCalCellLongPress() {
   if (typeof EMBEDDED_THUMBNAIL !== 'undefined' && EMBEDDED_THUMBNAIL) return;
-  document.querySelectorAll('.w-minical[data-widget-id]').forEach(cal => {
+  document.querySelectorAll('.w-minical[data-widget-id], .w-minical-days[data-widget-id]').forEach(cal => {
     if (cal._addWired) return;
     cal._addWired = true;
-    let timer = null, sx = 0, sy = 0, targetDate = null, fired = false;
+    let timer = null, sx = 0, sy = 0, targetDate = null, targetTime = '', fired = false;
     const reset = () => { clearTimeout(timer); timer = null; targetDate = null; fired = false; };
     cal.addEventListener('pointerdown', (e) => {
-      const cell = e.target.closest('.mc-cell[data-date]');
+      const cell = e.target.closest('.mc-cell[data-date], .cd-day[data-date]');
       if (!cell || e.target.closest('[data-event-key]')) { reset(); return; }
-      sx = e.clientX; sy = e.clientY; targetDate = cell.dataset.date; fired = false;
+      sx = e.clientX; sy = e.clientY; targetDate = cell.dataset.date; targetTime = cell.classList.contains('cd-day') ? calendarDaysPress(cell, sy) : ''; fired = false;
       clearTimeout(timer);
       timer = setTimeout(() => {
         fired = true;
         if (navigator.vibrate) { try { navigator.vibrate(15); } catch {} }
-        openEventAddSheet(targetDate);
+        openEventAddSheet(targetDate, targetTime);
       }, 500);
     });
     cal.addEventListener('pointermove', (e) => {
@@ -491,7 +497,7 @@ function renderFeedOpacityOverrideSection(w) {
       </div>`;
     }).join('')}
   `;
-  return `<div id="fop-accordion-wrap">${accordionSection({ id: 'fop', icon: '🎨', label: 'Per-Feed Opacity', sub: 'this display only', inner })}</div>`;
+  return `<div id="fop-accordion-wrap">${accordionSection({ id: 'fop', icon: phqIco('palette'), label: 'Per-Feed Opacity', sub: 'this display only', inner })}</div>`;
 }
 function wireFeedOpacityOverrideSection(w) {
   wireAccordion('fop-accordion-wrap');
@@ -568,7 +574,7 @@ function renderFeedLocationOverrideSection(w) {
       </div>`;
     }).join('')}
   `;
-  return `<div id="flo-accordion-wrap">${accordionSection({ id: 'flo', icon: '📍', label: 'Per-Feed Location', sub: 'this widget only', inner })}</div>`;
+  return `<div id="flo-accordion-wrap">${accordionSection({ id: 'flo', icon: phqIco('pin'), label: 'Per-Feed Location', sub: 'this widget only', inner })}</div>`;
 }
 function wireFeedLocationOverrideSection(w) {
   wireAccordion('flo-accordion-wrap');
@@ -642,7 +648,54 @@ function renderMiniCal(widget) {
   const layoutMode = (widget && widget.calLayout) || 'grid'; // 'grid'|'agenda'|'strip'
   if (layoutMode === 'agenda') return renderMiniCalAgenda(widget);
   if (layoutMode === 'strip')  return renderMiniCalStrip(widget);
+  if (layoutMode === 'days')   return renderMiniCalDays(widget);
   return renderMiniCalGrid(widget);
+}
+
+// Dark letters on a light color, for a calendar that puts names on colored blocks. A card only: elsewhere the theme says what color they are.
+function eventBlockInk(e, widget, always) {
+  if (!always && !cardLook(widget)) return '';
+  const m = /rgba?\(([^)]+)\)/.exec(eventPillColor(e, widget)), h = /^#([0-9a-f]{6})/i.exec(eventPillColor(e, widget));
+  const c = m ? m[1].split(',').map(Number) : h ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16)) : null;
+  if (!c) return '';
+  if (c[3] < 0.6) return ';color:var(--text)';           // see-through: what is behind it decides
+  const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return `;color:${0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? '#1b1f27' : '#fff'}`;
+}
+// "Dots and a list": the coming events by day. Tapping a day starts the list there, for a minute.
+const _calListDays = {};
+const calListDay = (id) => (id != null && _calListDays[id] ? _calListDays[id].day : '');
+function calListPick(id, day) {
+  const was = _calListDays[id];
+  if (was) { clearTimeout(was.timer); delete _calListDays[id]; }
+  if (day && !(was && was.day === day)) _calListDays[id] = { day, timer: setTimeout(() => calListPick(id, ''), 60000) };     // a second tap on the day goes back to today
+  rerenderSingleWidget(id);
+}
+function wireCalListDays() {
+  document.querySelectorAll('.w-minical.cal-list .mc-cell[data-date]').forEach((cell) => {
+    if (cell._pickWired) return;
+    cell._pickWired = true;
+    cell.addEventListener('click', () => { if (!editModeActive && cell.isConnected) calListPick(cell.closest('[data-widget-id]').dataset.widgetId, cell.dataset.date); });
+  });
+}
+function calListHtml(events, widget, from, to) {
+  const list = events.filter((e) => (e.end_date || e.date) >= from && e.date <= to)
+    .map((e) => ({ e, day: e.date < from ? from : e.date, t: e.end_date && e.end_date > e.date ? '' : e.start_time || '' }))
+    .sort((a, b) => (a.day + a.t < b.day + b.t ? -1 : a.day + a.t > b.day + b.t ? 1 : 0)).slice(0, 24);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const name = (day) => (day === todayStr() ? 'Today' : day === ymd(tomorrow) ? 'Tomorrow' : weekdayDateLabel(new Date(day + 'T00:00:00'), widget.calDateFormat || globalDateFormat()));
+  const color = widget.calColorCoding !== false, time = (t) => fmtTime(t, widget.calAmpmCase);
+  let last = '', out = '';
+  if (!list.length || (from !== todayStr() && list[0].day !== from && calListDay(widget.id))) { out += `<div class="mc-list-day">${name(from)}</div><div class="mc-list-none">Nothing scheduled</div>`; last = from; }
+  for (const { e, day, t } of list) {
+    if (day !== last) out += `<div class="mc-list-day">${name(day)}</div>`;
+    last = day;
+    const when = t ? (widget.calShowEndTime && e.end_time ? `${time(t)} – ${time(e.end_time)}` : time(t)) : 'All day';
+    const loc = widgetShowsLocation(e, widget, widget.calShowLocation !== false) ? `<span class="mc-list-loc"> · ${escapeHtmlD(e.location)}</span>` : '';
+    out += `<div class="mc-list-ev" data-event-key="${eventDetailKey(e)}" style="${color ? `border-color:${eventPillColor(e, widget)}` : ''}"><div class="mc-list-name">${escapeHtmlD(e.title)}</div><div class="mc-list-time"><span>${when}</span>${loc}</div></div>`;
+  }
+  return `<div class="mc-list">${out}</div>`;
 }
 
 function renderMiniCalGrid(widget) {
@@ -652,21 +705,20 @@ function renderMiniCalGrid(widget) {
   // value; '0'/'1' pins this specific calendar to Sunday/Monday regardless.
   const wsdOverride = (widget && widget.calWeekStart && widget.calWeekStart !== 'default') ? parseInt(widget.calWeekStart, 10) : undefined;
   // calWrap: false/'off' = single line; true/'on' = wrap unlimited; 'clamp2' = wrap, max 2 lines
-  const wrapMode = (widget && widget.calWrap === 'clamp2') ? 'clamp2'
-                 : (widget && (widget.calWrap === true || widget.calWrap === 'on')) ? 'on' : 'off';
-  const wrapText = wrapMode !== 'off';
+  const wrapMode = CardGrid.calWrapMode(widget);
+  const eventStyle = CardGrid.calEventStyle(widget);    // 'names'|'list'|'blocks'|'times'
   const wrapClass = wrapMode === 'clamp2' ? ' cal-wrap2' : wrapMode === 'on' ? ' cal-wrap' : '';
   const dimPastDays = !!(widget && widget.calDimPast);
   const calDecor = (widget && widget.calDecor) || 'none'; // 'none'|'postit'|'icon:NAME'
   const decorIcon = calDecor.startsWith('icon:') ? CAL_DECOR_ICONS[calDecor.slice(5)] : null;
-  const isPostit = calDecor === 'postit';
+  const isPostit = calDecor === 'postit' && eventStyle !== 'list';
   const widgetEvents = filterEventsForWidget(state.events, widget);
   // How multi-day (spanning) events are drawn — 'bar' is the original
   // Google-Calendar-style continuous bar; the other three are lighter-
   // weight alternatives for a calendar with lots of single-day entries
   // already competing for cell space. See each style's own comment further
   // down for what it actually does.
-  const multiDayStyle = (widget && widget.calMultiDayStyle) || 'bar';
+  const multiDayStyle = eventStyle === 'list' ? 'dot' : (widget && widget.calMultiDayStyle) || 'bar';
 
   const now = new Date();
   const todayStr2 = todayStr();
@@ -951,6 +1003,7 @@ function renderMiniCalGrid(widget) {
     const allDayEventsForDisplay = listsSpans ? [...spanDotEvents, ...allDayEvents] : allDayEvents;
     const hardCap = (widget && widget.calMaxEventsPerDay) ? widget.calMaxEventsPerDay : 0;
     const dayEvents = hardCap > 0 ? allDayEventsForDisplay.slice(0, hardCap) : allDayEventsForDisplay;
+    let evDots = '';
     const moreCount = allDayEventsForDisplay.length - dayEvents.length;
     const totalDayEvents = allDayEventsForDisplay.length;
 
@@ -988,6 +1041,9 @@ function renderMiniCalGrid(widget) {
     const gridShowLoc = !widget || widget.calShowLocation !== false;
     const gridLoc = (e) => widgetShowsLocation(e, widget, gridShowLoc) ? ` <span class="mc-ev-loc">· ${escapeHtmlD(e.location)}</span>` : '';
     const evHtml = dayEvents.map(e => {
+      if (eventStyle === 'blocks' && e.start_time && colorCodingOn) {
+        return `<div class="mc-ev-pill" data-event-key="${eventDetailKey(e)}" style="${eventPillBackgroundStyle(e, widget)}${eventBlockInk(e, widget)}">${decorIcon ? `<span class="mc-ev-decor-icon">${decorIcon}</span>` : ''}${escapeHtmlD(e.title)}${gridLoc(e)}</div>`;
+      }
       if (e.start_time) {
         // Timed events: when the calendar has color-coding for timed events enabled
         // (the default), prefix a colored dot in the calendar's color. iCal events
@@ -1001,10 +1057,10 @@ function renderMiniCalGrid(widget) {
         // since Grid cells are already tight on space; only applies to timed,
         // single-day events (an all-day/multi-day event never reaches this
         // branch at all, it has no start_time).
-        const timeStr = (widget && widget.calShowEndTime && e.end_time)
+        const timeStr = eventStyle !== 'times' ? '' : (widget && widget.calShowEndTime && e.end_time)
           ? `${fmtTime(e.start_time, widget && widget.calAmpmCase).replace(' ','')}–${fmtTime(e.end_time, widget && widget.calAmpmCase).replace(' ','')}`
           : fmtTime(e.start_time, widget && widget.calAmpmCase).replace(' ','');
-        return `<div class="mc-ev-text" data-event-key="${eventDetailKey(e)}">${marker}${timeStr} ${escapeHtmlD(e.title)}${gridLoc(e)}</div>`;
+        return `<div class="mc-ev-text" data-event-key="${eventDetailKey(e)}">${marker}${timeStr ? timeStr + ' ' : ''}${escapeHtmlD(e.title)}${gridLoc(e)}</div>`;
       }
       // A 'dot' multi-day event has no start_time — reuses this exact same
       // colored-dot-plus-text row single-day events use, so it's visually
@@ -1025,7 +1081,7 @@ function renderMiniCalGrid(widget) {
       // eventPillBackgroundStyle() (beta.11), and its title text now
       // correctly follows --pill-text (beta.12) instead of a hardcoded
       // color, so the pill alone carries enough contrast on its own.
-      return `<div class="mc-ev-pill" data-event-key="${eventDetailKey(e)}" style="${eventPillBackgroundStyle(e, widget)}">${prefix}${escapeHtmlD(e.title)}${gridLoc(e)}</div>`;
+      return `<div class="mc-ev-pill" data-event-key="${eventDetailKey(e)}" style="${eventPillBackgroundStyle(e, widget)}${eventStyle === 'blocks' ? eventBlockInk(e, widget) : ''}">${prefix}${escapeHtmlD(e.title)}${gridLoc(e)}</div>`;
     }).join('');
     const moreHtml = moreCount > 0 ? `<div class="mc-ev-more" data-base-more="${moreCount}">+${moreCount} more</div>` : `<div class="mc-ev-more" data-base-more="0" style="display:none"></div>`;
 
@@ -1086,7 +1142,13 @@ function renderMiniCalGrid(widget) {
       </div>`;
     }
 
-    return `<div class="mc-cell${isPast?' past':''}${isToday?' today':''}" style="${stripeStyle}" data-date="${ds}">
+    // 'list': a dot for each event; the names are in the list. More than fit in a day: four dots and how many more.
+    if (eventStyle === 'list') {
+      const n = allDayEventsForDisplay.length, shown = n > 5 ? 4 : n;
+      evDots = allDayEventsForDisplay.slice(0, shown).map(e => `<span class="mc-dot" style="${colorCodingOn ? `background:${eventPillColor(e, widget)}` : ''}"></span>`).join('') + (n > shown ? `<span class="mc-dot-more">+${n - shown}</span>` : '');
+    }
+
+    return `<div class="mc-cell${isPast?' past':''}${isToday?' today':''}${eventStyle === 'list' && ds === calListDay(widgetId) ? ' mc-picked' : ''}" style="${stripeStyle}" data-date="${ds}">
       <div class="mc-day-toprow">
         ${weatherIsTop && weatherPos === 'top-left' ? weatherContentHtml(ds) : ''}
         <div class="mc-daynum">${c.date.getDate()}</div>
@@ -1094,7 +1156,7 @@ function renderMiniCalGrid(widget) {
       </div>
       ${stripeLabelHtml}
       <div class="mc-span-spacer" style="height:${reservedHeight}"></div>
-      <div class="mc-events" data-fit="1" data-max-lines="${(widget && widget.calMaxLines) || 0}">${evHtml}${moreHtml}</div>
+      ${eventStyle === 'list' ? `<div class="mc-dots">${evDots}</div>` : `<div class="mc-events" data-fit="1" data-max-lines="${(widget && widget.calMaxLines) || 0}">${evHtml}${moreHtml}</div>`}
       ${weatherIsBottomLeft ? `<div class="mc-weather-bottom-row" style="justify-content:flex-start">${weatherContentHtml(ds)}</div>` : ''}
       ${weatherIsBottomRight ? `<div class="mc-weather-bottom-row" style="justify-content:flex-end">${weatherContentHtml(ds)}</div>` : ''}
       ${lineHtml}
@@ -1109,13 +1171,21 @@ function renderMiniCalGrid(widget) {
 
   const todayStyle = (widget && widget.calTodayStyle) || 'circle';
   const todayColorVar = (widget && widget.calTodayColor) ? `--today-color:${widget.calTodayColor};` : '';
-  return `<div class="w-minical${wrapClass}" data-today-style="${todayStyle}" style="display:flex;flex-direction:column;--cal-font:calc(${fontPx}px * var(--ui-scale,1));${todayColorVar}"${widgetId != null ? ` data-widget-id="${widgetId}" data-interactive="1"` : ''}>
-    <div class="mc-header">${headerLabel}</div>
+  let listHtml = '';
+  if (eventStyle === 'list') {
+    // From today; on another month or week from its first day and only as far as it goes; from the day that was tapped.
+    const own = dateStrs.filter((ds, i) => view !== 'month' || !cellDates[i].other);
+    const from = calListDay(widgetId) || (periodOffset === 0 ? todayStr2 : own[0]);
+    listHtml = calListHtml(widgetEvents, widget, from, periodOffset === 0 ? '9999' : own[own.length - 1]);
+  }
+  const listOpen = eventStyle === 'list' ? '<div class="mc-main">' : '', listClose = eventStyle === 'list' ? `</div>${listHtml}` : '';
+  return `<div class="w-minical${wrapClass}${eventStyle === 'list' ? ' cal-list' : eventStyle === 'blocks' ? ' cal-blocks' : ''}" data-today-style="${todayStyle}" style="display:flex;flex-direction:column;--cal-font:calc(${fontPx}px * var(--ui-scale,1));${todayColorVar}"${widgetId != null ? ` data-widget-id="${widgetId}" data-interactive="1"` : ''}>
+    ${listOpen}<div class="mc-header">${headerLabel}</div>
     <div class="mc-names">${dowHtml}</div>
     <div class="mc-body-wrap" style="position:relative;flex:1;min-height:0">
       <div class="mc-body" style="grid-template-rows:repeat(${numRows},1fr)">${cellsHtml}</div>
       ${(isPostit || multiDayStyle !== 'bar') ? '' : `<div class="mc-span-overlay" style="grid-template-rows:repeat(${numRows},1fr)">${barHtml}</div>`}
-    </div>
+    </div>${listClose}
   </div>`;
 }
 
@@ -1193,7 +1263,7 @@ function renderMiniCalAgenda(widget) {
         ? `<span class="ag-title" style="white-space:normal">${escapeHtmlD(e.title)}</span>`
         : `<span class="ag-title">${escapeHtmlD(e.title)}</span>`;
       const locHtml = widgetShowsLocation(e, widget, showLocation)
-        ? `<div class="ag-loc">📍 ${escapeHtmlD(e.location)}</div>` : '';
+        ? `<div class="ag-loc">${phqIco('pin')} ${escapeHtmlD(e.location)}</div>` : '';
       return `<div class="ag-ev" data-event-key="${eventDetailKey(e)}">
         ${colorCodingOn ? `<div class="ag-dot" style="background:${eventPillColor(e, widget)}"></div>` : ''}
         <div class="ag-time">${timeLabel}</div>
@@ -1282,7 +1352,7 @@ function buildEventRow(e, opts) {
   ) : '';
   const notesLabel = (showNotes && e.notes) ? `<div class="ev-notes">${escapeHtmlD(e.notes)}</div>` : '';
   const locLabel = widgetShowsLocation(e, widget, showLocation !== false)
-    ? `<div class="ev-loc">📍 ${escapeHtmlD(e.location)}</div>` : '';
+    ? `<div class="ev-loc">${phqIco('pin')} ${escapeHtmlD(e.location)}</div>` : '';
   const dateBadgeHtml = dateBadge ? (() => {
     const d = new Date(e.date+'T00:00:00');
     return `<div class="ev-date"><div class="ev-mo">${MONTHS_S[d.getMonth()]}</div><div class="ev-d">${d.getDate()}</div></div>`;
@@ -1939,9 +2009,12 @@ function renderChoreChart(widget) {
         <span class="cc-box">${c.done ? '✓' : ''}</span>
         <span class="cc-ic">${choreIconHtmlD(c.icon)}</span>
         <span class="cc-label">${escapeHtmlD(c.title)}</span>
-      </div>`).join('') : `<div class="cc-empty">All done! 🎉</div>`;
-    return `<div class="cc-col">
-      <div class="cc-kid" style="color:${k.color || 'inherit'}">${k.avatar || ''} ${escapeHtmlD(k.name)}${k.streak > 0 ? `<span class="cc-streak">🔥${k.streak}</span>` : ''}${(showStickers && k.stickerBalance > 0) ? `<span class="cc-streak" style="color:inherit">${stickerBadgeHtmlD(k, 'calc(var(--cc-font) * 1)')} ${k.stickerBalance}</span>` : ''}</div>
+      </div>`).join('') : `<div class="cc-empty">All done!</div>`;
+    // the new look: a panel in the child's color with a ring that fills as chores are done
+    const all = k.chores || [], nDone = all.filter((c) => c.done).length, rich = !!cardSet(w);
+    const ring = rich && all.length ? `<span class="cc-ring" style="--p:${Math.round(nDone / all.length * 100)}"><b>${nDone === all.length ? '✓' : `${nDone}/${all.length}`}</b></span>` : '';
+    return `<div class="cc-col${rich && all.length && nDone === all.length ? ' cc-alldone' : ''}"${rich ? ` data-kid="${k.id}" style="--kid:${/^#[0-9a-f]{3,8}$/i.test(k.color || '') ? k.color : 'var(--acc)'}"` : ''}>
+      ${ring}<div class="cc-kid" style="color:${k.color || 'inherit'}">${k.avatar || ''} ${escapeHtmlD(k.name)}${k.streak > 0 ? `<span class="cc-streak">${phqIco('flame')}${k.streak}</span>` : ''}${(showStickers && k.stickerBalance > 0) ? `<span class="cc-streak" style="color:inherit">${stickerBadgeHtmlD(k, 'calc(var(--cc-font) * 1)')} ${k.stickerBalance}</span>` : ''}</div>
       <div class="cc-items">${items}</div>
     </div>`;
   }).join('');
@@ -1959,7 +2032,7 @@ function renderChoreChart(widget) {
         <span class="cc-bonus-label">${escapeHtmlD(b.title)}</span>${pay}${who}
       </div>`;
     }).join('') : `<div class="cc-empty">No bonus chores right now</div>`;
-    bonusHtml = `<div class="cc-bonus"><div class="cc-bonus-head">⭐ Up for grabs</div><div class="cc-bonus-list">${chips}</div></div>`;
+    bonusHtml = `<div class="cc-bonus"><div class="cc-bonus-head">${phqIco('star')} Up for grabs</div><div class="cc-bonus-list">${chips}</div></div>`;
   }
   return `<div class="w-chorechart" style="${ccStyle}">
     <div class="cc-head">${escapeHtmlD(title)}</div>

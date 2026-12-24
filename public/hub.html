@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Family Hub</title>
 <script src="/js/shared/i18n.js"></script>
+<script src="/js/shared/icons.js"></script>
+<script src="/js/shared/dialogs.js"></script>
 <script src="/js/shared/recipes-ui.js"></script>
 <script src="/js/shared/pickem-ui.js"></script>
 <script src="/js/shared/pantry-ui.js"></script>
@@ -17,298 +19,43 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Family Hub">
 <meta name="mobile-web-app-capable" content="yes">
-<style>
-  :root { --bg:#0f1320; --card:#1b2133; --text:#eef2fb; --muted:#9aa6c0; --accent:#4A90D9; --done:#3ec97a; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; overflow:hidden; }
-  body { display:flex; flex-direction:column; padding-top:env(safe-area-inset-top); }
-
-  /* Tab bar */
-  #tabbar { display:flex; gap:0; background:var(--card); box-shadow:0 2px 10px rgba(0,0,0,0.3); flex-shrink:0; z-index:5; }
-  #tabbar button { flex:1; background:none; border:none; color:var(--muted); font-size:15px; font-weight:600;
-    padding:16px 8px 12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px;
-    border-bottom:3px solid transparent; }
-  #tabbar button .ic { font-size:22px; }
-  #tabbar button.active { color:var(--text); border-bottom-color:var(--accent); }
-  #hub-settings-btn { flex:0 0 auto !important; padding:16px 14px 12px !important; font-size:20px !important; }
-
-  #views { flex:1; min-height:0; position:relative; }
-
-  /* Info button + popup — same pattern/API as app.html's own version
-     (infoBtn/showInfoPopup/window._infoTexts), duplicated here since this
-     file and app.html don't share a module system. Uses the same
-     --card/--border/--muted/--accent variables this file already defines,
-     so it matches the Hub's own look without needing its own palette. */
-  .info-btn {
-    display:inline-block; color:var(--muted); font-size:15px; cursor:pointer;
-    margin-left:5px; vertical-align:middle; line-height:1; user-select:none;
-  }
-  .info-btn:active { color:var(--accent); }
-  #info-popup-modal {
-    position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999;
-    display:flex; align-items:center; justify-content:center; padding:24px;
-  }
-  #info-popup-content {
-    background:var(--card); border:1px solid rgba(255,255,255,0.1); border-radius:14px;
-    padding:18px; max-width:420px; max-height:70vh; overflow-y:auto;
-    font-size:13px; line-height:1.6; color:var(--text);
-  }
-  #info-popup-close {
-    background:var(--accent); border:none; border-radius:8px;
-    padding:8px 18px; color:#fff; font-weight:600; font-size:13px; cursor:pointer;
-  }
-  .view { position:absolute; inset:0; display:none; flex-direction:column; }
-  .view.active { display:flex; }
-
-  /* Home tab's own sub-tab bar (Chores/To-Dos/Shopping) — visually
-     secondary to the main #tabbar (smaller text, no icon-on-top layout,
-     thinner active indicator) so it reads as "inside Home" rather than a
-     second identical-weight tab row competing with the real one above it. */
-  #home-subtabbar { display:flex; gap:0; background:rgba(255,255,255,0.03);
-    border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0; }
-  #home-subtabbar button { flex:1; background:none; border:none; color:var(--muted);
-    font-size:13px; font-weight:600; padding:11px 8px; cursor:pointer;
-    display:flex; align-items:center; justify-content:center; gap:6px;
-    border-bottom:2px solid transparent; }
-  #home-subtabbar button .ic { font-size:15px; }
-  #home-subtabbar button.active { color:var(--text); border-bottom-color:var(--accent); }
-  #home-subviews { flex:1; min-height:0; position:relative; }
-  .subview { position:absolute; inset:0; display:none; flex-direction:column; }
-  .subview.active { display:flex; }
-
-  /* To-Dos view */
-  #todo-lists-row { display:flex; gap:8px; padding:14px 16px 10px; overflow-x:auto; flex-shrink:0; }
-  .todo-list-chip { background:var(--card); border:2px solid transparent; border-radius:14px; padding:10px 16px;
-    font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; color:var(--text); flex-shrink:0; }
-  .todo-list-chip.active { border-color:var(--accent); background:rgba(74,144,217,0.15); }
-  .todo-list-chip .count { color:var(--muted); font-weight:400; margin-left:5px; }
-  #todo-link-btn { background:transparent; border:2px dashed var(--muted); color:var(--muted); border-radius:14px; padding:10px 16px; font-size:14px; cursor:pointer; white-space:nowrap; flex-shrink:0; }
-  #todo-link-panel { padding:0 16px 10px; }
-  #todo-link-panel .hint { color:var(--muted); font-size:13px; margin-bottom:6px; }
-  .todo-link-opt { display:flex; justify-content:space-between; gap:10px; width:100%; text-align:left; background:var(--card); border:1px solid var(--muted); color:var(--text); border-radius:12px; padding:10px 14px; font-size:15px; cursor:pointer; margin-bottom:6px; }
-  .todo-link-opt .svc { color:var(--muted); }
-  #todo-add-list-btn { background:transparent; border:2px dashed var(--muted); color:var(--muted); border-radius:14px;
-    padding:10px 16px; font-size:14px; cursor:pointer; flex-shrink:0; }
-
-  #todo-items-wrap { flex:1; overflow-y:auto; padding:4px 16px 16px; }
-  #todo-empty-lists { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:24px; text-align:center; color:var(--muted); gap:14px; }
-  #todo-empty-lists .emoji { font-size:52px; }
-
-  .todo-item { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid rgba(255,255,255,0.06); }
-  .todo-item .check { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); flex-shrink:0;
-    display:flex; align-items:center; justify-content:center; font-size:16px; color:transparent; cursor:pointer; }
-  .todo-item.done .check { background:var(--done); border-color:var(--done); color:#062; }
-  .todo-item.done .txt { text-decoration:line-through; color:var(--muted); }
-  .todo-item .txt { flex:1; font-size:16px; word-break:break-word; }
-  .todo-item .del { background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:6px; flex-shrink:0; }
-
-  #todo-list-header { display:flex; align-items:center; gap:10px; padding:0 16px 10px; flex-shrink:0; }
-  #todo-list-header h2 { flex:1; font-size:18px; margin:0; }
-  #todo-list-header button { background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:4px 8px; }
-
-  #todo-add-item-row { display:flex; gap:8px; padding:12px 16px calc(16px + env(safe-area-inset-bottom));
-    background:var(--card); flex-shrink:0; }
-  #todo-add-item-row input { flex:1; background:var(--bg); border:1px solid var(--muted); color:var(--text);
-    border-radius:12px; padding:12px 14px; font-size:16px; }
-  #todo-add-item-row button { background:var(--accent); color:#fff; border:none; border-radius:12px;
-    padding:0 20px; font-size:20px; cursor:pointer; }
-
-  #install-hint { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom));
-    background:var(--card); border:1px solid var(--accent); border-radius:14px; padding:12px 14px;
-    display:none; align-items:center; gap:10px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,0.4); z-index:20; }
-  #install-hint button { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:8px 12px;
-    font-size:13px; cursor:pointer; flex-shrink:0; }
-  #install-hint .dismiss { background:none; color:var(--muted); padding:6px; }
-
-  /* Shopping List view */
-  #shopping-list-bar { display:flex; align-items:center; gap:8px; padding:12px 16px 0; flex-shrink:0; }
-  #shopping-list-select { flex:1; min-width:0; background:var(--card); color:var(--text); border:1px solid var(--muted);
-    border-radius:10px; padding:8px 10px; font-size:14px; }
-  #shopping-list-bar button { background:none; border:1px solid var(--muted); color:var(--muted); border-radius:10px;
-    padding:8px 10px; font-size:13px; cursor:pointer; flex-shrink:0; }
-  #shopping-toolbar { display:flex; align-items:center; gap:10px; padding:14px 16px 10px; flex-shrink:0; }
-  #shopping-toolbar .store-label { font-size:12px; color:var(--muted); flex-shrink:0; }
-  #shopping-store-select { flex:1; max-width:160px; background:var(--card); color:var(--text); border:1px solid var(--muted);
-    border-radius:10px; padding:8px 10px; font-size:13px; }
-  #shopping-pantry-btn { background:none; border:1px solid var(--muted); color:var(--muted); border-radius:10px; padding:6px 12px; font-size:13px; }
-  #shopping-clear-btn { background:none; border:1px solid var(--muted); color:var(--muted); border-radius:10px;
-    padding:8px 12px; font-size:12px; cursor:pointer; white-space:nowrap; }
-  #shopping-mode-btn { background:var(--accent); border:none; color:#fff; border-radius:10px;
-    padding:8px 14px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
-  #shopping-items-wrap { flex:1; overflow-y:auto; padding:4px 16px 16px; }
-  .shopping-item { display:flex; align-items:center; gap:10px; padding:12px 4px; border-bottom:1px solid rgba(255,255,255,0.06); }
-  .shopping-item .check { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); flex-shrink:0;
-    display:flex; align-items:center; justify-content:center; font-size:16px; color:transparent; cursor:pointer; }
-  .shopping-item.done .check { background:var(--done); border-color:var(--done); color:#062; }
-  .shopping-item.done .txt { text-decoration:line-through; color:var(--muted); }
-  .shopping-item .txt { flex:1; font-size:16px; word-break:break-word; }
-  .shopping-item .buy-link { background:var(--accent); color:#fff; text-decoration:none; border-radius:9px;
-    padding:6px 10px; font-size:16px; flex-shrink:0; }
-  .shopping-item .del { background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:6px; flex-shrink:0; }
-  #shopping-add-item-row { display:flex; gap:8px; padding:12px 16px calc(16px + env(safe-area-inset-bottom));
-    background:var(--card); flex-shrink:0; }
-  #shopping-add-item-row input { flex:1; background:var(--bg); border:1px solid var(--muted); color:var(--text);
-    border-radius:12px; padding:12px 14px; font-size:16px; }
-  #shopping-add-item-row button { background:var(--accent); color:#fff; border:none; border-radius:12px;
-    padding:0 20px; font-size:20px; cursor:pointer; }
-
-  /* Chores view (parent management — not the kid-facing /kids page) */
-  #chores-scroll { flex:1; overflow-y:auto; padding:14px 16px calc(16px + env(safe-area-inset-bottom)); }
-  .chores-section-head { display:flex; align-items:center; justify-content:space-between; margin:18px 0 10px; }
-  .chores-section-head:first-child { margin-top:0; }
-  .chores-section-head h2 { font-size:15px; margin:0; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); }
-  .chores-add-btn { background:var(--accent); color:#fff; border:none; border-radius:10px;
-    padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
-  .chore-row, .kid-row, .today-row { display:flex; align-items:center; gap:12px; background:var(--card);
-    border-radius:14px; padding:12px 14px; margin-bottom:8px; }
-  .chore-row .ic, .kid-row .ic { font-size:28px; width:34px; text-align:center; flex-shrink:0; }
-  .chore-row .info, .kid-row .info, .today-row .info { flex:1; min-width:0; }
-  .chore-row .title, .kid-row .name { font-weight:600; font-size:15px; }
-  .chore-row .meta, .kid-row .meta, .today-row .meta { font-size:12px; color:var(--muted); margin-top:2px;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .chore-row button, .kid-row button { background:none; border:none; color:var(--muted); font-size:18px;
-    cursor:pointer; padding:6px; flex-shrink:0; }
-  .today-row.done { opacity:0.5; }
-  .today-row select { background:var(--bg); color:var(--text); border:1px solid var(--muted); border-radius:8px;
-    padding:6px 8px; font-size:12px; flex-shrink:0; max-width:120px; }
-  .chores-empty { text-align:center; color:var(--muted); padding:20px; font-size:13px; }
-
-  /* Full-screen editor overlays (kid / chore) */
-  .editor-overlay { position:fixed; inset:0; background:var(--bg); z-index:30; display:none;
-    flex-direction:column; }
-  .editor-overlay.open { display:flex; }
-  .editor-head { display:flex; align-items:center; gap:12px; padding:16px; padding-top:calc(16px + env(safe-area-inset-top));
-    background:var(--card); flex-shrink:0; }
-  .editor-head h2 { flex:1; font-size:17px; margin:0; }
-  .editor-head button { background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; padding:4px; }
-  .editor-body { flex:1; overflow-y:auto; padding:16px; }
-  .editor-field { margin-bottom:16px; }
-  .editor-field label { display:block; font-size:12px; font-weight:600; color:var(--muted);
-    text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px; }
-  .editor-field input[type="text"], .editor-field input[type="number"], .editor-field input[type="time"],
-  .editor-field input[type="date"], .editor-field select, .editor-field textarea {
-    width:100%; background:var(--card); color:var(--text); border:1px solid var(--muted);
-    border-radius:10px; padding:11px 12px; font-size:15px; font-family:inherit;
-  }
-  .editor-field input[type="color"] { width:100%; height:44px; border:1px solid var(--muted); border-radius:10px;
-    background:var(--card); padding:4px; }
-  .editor-toggle-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; }
-  .editor-toggle-row span { font-size:14px; }
-  .editor-toggle-row input[type="checkbox"] { width:22px; height:22px; accent-color:var(--accent); }
-  .editor-chip-row { display:flex; flex-wrap:wrap; gap:8px; }
-  .editor-chip { background:var(--card); border:2px solid var(--muted); border-radius:10px; padding:8px 12px;
-    font-size:13px; cursor:pointer; color:var(--text); }
-  .editor-chip.active { border-color:var(--accent); background:rgba(74,144,217,0.18); }
-
-  /* ── Shopping Mode ── full-screen, one item at a time, big touch targets
-     since this runs on a wall-mounted touch device, not a phone held close
-     up. Deliberately larger text/buttons than the rest of the Hub's UI. */
-  #shopping-mode-overlay .editor-body { display:flex; flex-direction:column;
-    align-items:center; justify-content:center; text-align:center; padding:24px; }
-  .sm-progress { font-size:15px; font-weight:600; color:var(--muted); text-transform:uppercase;
-    letter-spacing:0.06em; margin-bottom:18px; }
-  .sm-item { font-size:44px; font-weight:700; line-height:1.25; max-width:90%;
-    word-break:break-word; margin-bottom:8px; }
-  .sm-buy-link { display:inline-block; background:var(--card); color:var(--accent); text-decoration:none;
-    border:1px solid var(--accent); border-radius:12px; padding:10px 18px; font-size:15px; font-weight:600; }
-  .sm-done { display:flex; flex-direction:column; align-items:center; gap:10px; }
-  .sm-done .emoji { font-size:64px; }
-  .sm-done h2 { font-size:26px; margin:0; }
-  .sm-done p { font-size:15px; color:var(--muted); margin:0; }
-  #shopping-mode-actions { display:flex; gap:10px; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom));
-    flex-shrink:0; }
-  #shopping-mode-actions button { flex:1; border:none; border-radius:14px; padding:20px 10px;
-    font-size:16px; font-weight:700; cursor:pointer; }
-  #sm-back-btn { background:var(--card); color:var(--text); flex:0 0 90px; }
-  #sm-back-btn:disabled { opacity:0.35; cursor:default; }
-  #sm-skip-btn { background:var(--card); color:var(--text); }
-  #sm-checkoff-btn { background:var(--done, #34d399); color:#062; flex:1.4; }
-  #shopping-mode-done-actions { display:none; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
-  #shopping-mode-done-actions button { width:100%; background:var(--accent); color:#fff; border:none;
-    border-radius:14px; padding:16px; font-size:16px; font-weight:700; cursor:pointer; }
-  .editor-save-row { display:flex; gap:10px; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom));
-    background:var(--card); flex-shrink:0; }
-  .editor-save-row button { flex:1; border:none; border-radius:12px; padding:13px; font-size:15px;
-    font-weight:600; cursor:pointer; }
-  .editor-save-row .save-btn { background:var(--accent); color:#fff; }
-  .editor-save-row .cancel-btn { background:var(--bg); color:var(--muted); border:1px solid var(--muted); }
-
-  /* ── Smart Home tab ── */
-  #smarthome-toolbar { display:flex; align-items:center; gap:10px; padding:14px 16px 8px; flex-shrink:0; }
-  #smarthome-add-btn { background:var(--accent); color:#fff; border:none; border-radius:10px;
-    padding:9px 16px; font-size:14px; font-weight:600; cursor:pointer; flex-shrink:0; }
-  #smarthome-items-wrap { flex:1; overflow-y:auto; padding:4px 16px 16px; display:flex; flex-direction:column; gap:10px; }
-  .sh-section { margin-bottom:18px; }
-  .sh-section h4 { font-size:12px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase;
-    color:var(--muted); margin:0 0 8px 4px; }
-  .sh-cards { display:flex; flex-direction:column; gap:10px; }
-  .sh-card { background:var(--card); border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:14px; }
-  .sh-card .sh-name { flex:1; font-size:15px; font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .sh-card-actions { display:flex; align-items:center; gap:2px; flex-shrink:0; }
-  .sh-card .sh-fav, .sh-card .sh-edit, .sh-card .sh-remove { background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:6px; flex-shrink:0; }
-  .sh-card .sh-fav.active { color:#f5b400; }
-  .sh-toggle-switch { width:52px; height:30px; border-radius:999px; border:none; padding:3px; cursor:pointer;
-    position:relative; background:rgba(255,255,255,0.15); transition:background .2s; flex-shrink:0; touch-action:manipulation; }
-  .sh-toggle-switch.on { background:var(--accent); }
-  .sh-toggle-knob { display:block; width:24px; height:24px; border-radius:50%; background:#fff;
-    transition:transform .2s; box-shadow:0 1px 4px rgba(0,0,0,0.3); }
-  .sh-toggle-switch.on .sh-toggle-knob { transform:translateX(22px); }
-  .sh-climate-row { display:flex; align-items:center; gap:12px; flex-shrink:0; }
-  .sh-temp-btn { width:36px; height:36px; border-radius:50%; border:1px solid var(--muted);
-    background:var(--bg); color:var(--text); font-size:18px; cursor:pointer; touch-action:manipulation; line-height:1; }
-  .sh-temp-btn:disabled { opacity:0.3; cursor:default; }
-  .sh-climate-readout { min-width:52px; text-align:center; }
-  .sh-climate-target { font-size:19px; font-weight:800; line-height:1; }
-  .sh-climate-current { font-size:11px; color:var(--muted); margin-top:2px; }
-  .sh-trigger-btn { background:var(--accent); color:#fff; border:none; border-radius:999px;
-    padding:9px 18px; font-size:14px; font-weight:700; cursor:pointer; flex-shrink:0; touch-action:manipulation; }
-  .sh-trigger-btn:disabled { opacity:0.6; cursor:default; }
-  .sh-readonly-value { font-size:16px; font-weight:700; flex-shrink:0; }
-
-  /* Entity picker (search + list), same overlay pattern as the other editors */
-  #smarthome-picker .editor-body { padding:12px 16px 16px; }
-  #sh-picker-search { width:100%; box-sizing:border-box; background:var(--card); color:var(--text);
-    border:1px solid var(--muted); border-radius:10px; padding:12px 14px; font-size:16px; margin-bottom:10px; }
-  .sh-picker-item { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left;
-    background:none; border:none; border-bottom:1px solid rgba(255,255,255,0.08); padding:12px 4px; cursor:pointer; color:var(--text); }
-  .sh-picker-item .name { font-size:14px; }
-  .sh-picker-item .meta { font-size:11px; color:var(--muted); margin-top:2px; }
-</style>
+<link rel="stylesheet" href="/css/shared/ui.css">
+<link rel="stylesheet" href="/css/hub.css">
 </head>
 <body>
 
   <div id="tabbar">
-    <button id="tab-home" class="active"><span class="ic">🏠</span>Home</button>
-    <button id="tab-smarthome"><span class="ic">💡</span>Smart Home</button>
-    <button id="hub-settings-btn" title="Family Hub settings">⚙️</button>
+    <div class="hub-seg" id="hub-seg">
+      <button id="tab-home" class="active">Home</button>
+      <button id="tab-smarthome">Smart Home</button>
+    </div>
+    <button id="hub-settings-btn" title="Family Hub settings" aria-label="Family Hub settings"><i data-ico="gear"></i></button>
   </div>
 
   <div id="views">
     <div id="view-home" class="view active">
       <div id="home-subtabbar">
-        <button id="subtab-chores" class="active"><span class="ic">🧹</span>Chores</button>
-        <button id="subtab-todos"><span class="ic">✅</span>To-Dos</button>
-        <button id="subtab-shopping"><span class="ic">🛒</span>Shopping</button>
-        <button id="subtab-recipes"><span class="ic">🍳</span>Recipes</button>
-        <button id="subtab-board" style="display:none"><span class="ic">🖍️</span>Board</button>
-        <button id="subtab-pickem" style="display:none"><span class="ic">🏆</span>Pick'em</button>
+        <button id="subtab-chores" class="active"><span class="ic"><i data-ico="broom"></i></span>Chores</button>
+        <button id="subtab-todos"><span class="ic"><i data-ico="list"></i></span>To-Dos</button>
+        <button id="subtab-shopping"><span class="ic"><i data-ico="cart"></i></span>Shopping</button>
+        <button id="subtab-recipes"><span class="ic"><i data-ico="pan"></i></span>Recipes</button>
+        <button id="subtab-board" style="display:none"><span class="ic"><i data-ico="board"></i></span>Board</button>
+        <button id="subtab-pickem" style="display:none"><span class="ic"><i data-ico="trophy"></i></span>Pick'em</button>
       </div>
       <div id="home-subviews">
         <div id="view-chores" class="subview active">
           <div id="chores-scroll">
             <div class="chores-section-head"><h2>Today</h2></div>
-            <div id="chores-today-list"><div class="chores-empty">Loading…</div></div>
+            <div id="chores-today-list" class="hub-group"><div class="chores-empty">Loading…</div></div>
 
             <div class="chores-section-head"><h2>Kids</h2><button class="chores-add-btn" id="add-kid-btn">+ Add Kid</button></div>
-            <div id="chores-kids-list"><div class="chores-empty">Loading…</div></div>
+            <div id="chores-kids-list" class="hub-group"><div class="chores-empty">Loading…</div></div>
 
-            <div class="chores-section-head"><h2>🎁 Redeemed Prizes</h2></div>
-            <div id="chores-redeemed-list"><div class="chores-empty">Loading…</div></div>
+            <div class="chores-section-head"><h2>Redeemed Prizes</h2></div>
+            <div id="chores-redeemed-list" class="hub-group"><div class="chores-empty">Loading…</div></div>
 
             <div class="chores-section-head"><h2>Chores</h2><button class="chores-add-btn" id="add-chore-btn">+ Add Chore</button></div>
-            <div id="chores-chores-list"><div class="chores-empty">Loading…</div></div>
+            <div id="chores-chores-list" class="hub-group"><div class="chores-empty">Loading…</div></div>
           </div>
         </div>
 
@@ -317,10 +64,10 @@
           <div id="todo-link-panel" style="display:none"></div>
           <div id="todo-list-header" style="display:none">
             <h2 id="todo-list-title"></h2>
-            <button id="todo-rename-btn" title="Rename">✏️</button>
-            <button id="todo-delete-list-btn" title="Delete list">🗑️</button>
+            <button id="todo-rename-btn">Rename</button>
+            <button id="todo-delete-list-btn">Delete</button>
           </div>
-          <div id="todo-items-wrap"><div id="todo-empty-lists"><div class="emoji">📝</div><p>No lists yet — tap "+ New List" above to make one.</p></div></div>
+          <div id="todo-items-wrap"><div id="todo-empty-lists"><div class="emoji"><i data-ico="list"></i></div><p>No lists yet — tap "+ New List" above to make one.</p></div></div>
           <div id="todo-add-item-row" style="display:none">
             <input type="text" id="todo-new-item-input" placeholder="Add an item…" autocomplete="off">
             <button id="todo-new-item-btn">+</button>
@@ -328,7 +75,7 @@
         </div>
 
         <div id="view-board" class="subview">
-          <div id="board-bar" style="display:none;padding:8px 12px"><select id="board-select" style="width:100%;padding:10px;border-radius:10px;background:var(--card);color:var(--text);border:1px solid var(--border,#333);font-size:15px"></select></div>
+          <div id="board-bar" style="display:none"><select id="board-select" aria-label="Whiteboard"></select></div>
           <div id="board-host" style="flex:1;min-height:0;padding:0 8px 8px"></div>
         </div>
 
@@ -341,26 +88,29 @@
         </div>
 
         <div id="view-shopping" class="subview">
-          <div id="shopping-list-bar">
-            <select id="shopping-list-select"></select>
-            <button id="shopping-list-new-btn" title="Add a list">＋ List</button>
-            <button id="shopping-list-rename-btn" title="Rename this list">Rename</button>
-            <button id="shopping-list-delete-btn" title="Delete this list">🗑️</button>
-          </div>
+          <div id="shopping-list-bar"><select id="shopping-list-select" aria-label="Shopping list"></select></div>
           <div id="shopping-toolbar">
-            <span class="store-label">Buy links search:</span>
+            <button id="shopping-mode-btn">Shopping Mode</button>
+            <button id="shopping-pantry-btn">Pantry staples</button>
+            <button id="shopping-more-btn" aria-expanded="false">More…</button>
+          </div>
+          <div id="shopping-more" hidden>
+            <div class="row">
+              <button id="shopping-clear-btn">Clear checked</button>
+              <button id="shopping-list-new-btn">New list</button>
+              <button id="shopping-list-rename-btn">Rename list</button>
+              <button id="shopping-list-delete-btn">Delete list</button>
+            </div>
+            <div class="store"><span>Buy links search:</span>
             <select id="shopping-store-select">
               <option value="walmart">Walmart</option>
               <option value="target">Target</option>
               <option value="kroger">Kroger</option>
               <option value="amazon">Amazon</option>
-            </select>
-            <button id="shopping-mode-btn">🛍️ Shopping Mode</button>
-            <button id="shopping-pantry-btn">🥫 Pantry staples</button>
-            <button id="shopping-clear-btn">Clear checked</button>
+            </select></div>
           </div>
           <div id="shopping-pantry-host" style="padding:0 16px"></div>
-          <div id="shopping-items-wrap"><div id="todo-empty-lists"><div class="emoji">🛒</div><p>Nothing on the list yet.</p></div></div>
+          <div id="shopping-items-wrap"><div id="todo-empty-lists"><div class="emoji"><i data-ico="cart"></i></div><p>Nothing on the list yet.</p></div></div>
           <div id="shopping-add-item-row">
             <input type="text" id="shopping-new-item-input" placeholder="Add an item…" autocomplete="off">
             <button id="shopping-new-item-btn">+</button>
@@ -371,11 +121,11 @@
 
     <div id="view-smarthome" class="view">
       <div id="smarthome-toolbar">
-        <span style="flex:1;font-size:13px;color:var(--muted)">Tap a light to toggle it, drag the thermostat, or run a scene.</span>
+        <span>Lights, thermostats and scenes, one tap away.</span>
         <button id="smarthome-add-btn">+ Add</button>
       </div>
       <div id="smarthome-items-wrap">
-        <div id="smarthome-empty"><div class="emoji">🏠</div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>
+        <div id="smarthome-empty"><div class="emoji"><i data-ico="home"></i></div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>
       </div>
     </div>
   </div>
@@ -388,8 +138,10 @@
     </div>
     <div class="editor-body">
       <div class="editor-field"><label>Name</label><input type="text" id="kid-f-name" placeholder="e.g. Zoe"></div>
-      <div class="editor-field"><label>Avatar (emoji)</label><input type="text" id="kid-f-avatar" placeholder="🙂" maxlength="4"></div>
-      <div class="editor-field"><label>Color</label><input type="color" id="kid-f-color"></div>
+      <div class="editor-pair">
+        <div class="editor-field small"><label>Avatar</label><input type="text" id="kid-f-avatar" placeholder="🙂" maxlength="4"></div>
+        <div class="editor-field"><label>Color</label><input type="color" id="kid-f-color"></div>
+      </div>
       <div class="editor-field">
         <label>Chore list style</label>
         <select id="kid-f-display-mode">
@@ -398,10 +150,10 @@
           <option value="words">Words only</option>
         </select>
       </div>
-      <div class="editor-toggle-row">
+      <label class="editor-toggle-row">
         <span>Allowance</span>
         <input type="checkbox" id="kid-f-allowance-enabled">
-      </div>
+      </label>
       <div id="kid-f-allowance-fields" style="display:none">
         <div class="editor-field">
           <label>Allowance mode</label>
@@ -417,6 +169,7 @@
         <div class="editor-field"><label>Savings goal name (optional)</label><input type="text" id="kid-f-goal-name" placeholder="e.g. New bike"></div>
         <div class="editor-field"><label id="kid-f-goal-label">Savings goal amount ($)</label><input type="number" id="kid-f-goal-amount" min="0" step="0.01" placeholder="0.00"></div>
       </div>
+      <button type="button" class="editor-del" id="kid-editor-delete" hidden>Remove this kid</button>
     </div>
     <div class="editor-save-row">
       <button class="cancel-btn" id="kid-editor-cancel">Cancel</button>
@@ -444,12 +197,14 @@
       <h2 id="chore-editor-title">Add Chore</h2>
     </div>
     <div class="editor-body">
-      <div class="editor-field"><label>Title</label><input type="text" id="chore-f-title" placeholder="e.g. Feed the dog"></div>
-      <div class="editor-field"><label>Icon (emoji)</label><input type="text" id="chore-f-icon" placeholder="✅" maxlength="4"></div>
-      <div class="editor-toggle-row">
-        <span>🎁 Bonus chore (shared pool, anyone can claim)</span>
-        <input type="checkbox" id="chore-f-bonus">
+      <div class="editor-pair">
+        <div class="editor-field small"><label>Icon</label><input type="text" id="chore-f-icon" placeholder="✅" maxlength="4"></div>
+        <div class="editor-field"><label>Title</label><input type="text" id="chore-f-title" placeholder="e.g. Feed the dog"></div>
       </div>
+      <label class="editor-toggle-row">
+        <span><i data-ico="gift"></i> Bonus chore (shared pool, anyone can claim)</span>
+        <input type="checkbox" id="chore-f-bonus">
+      </label>
       <div id="chore-f-normal-fields">
         <div class="editor-field">
           <label>Who</label>
@@ -472,12 +227,13 @@
           <input type="date" id="chore-f-ondate">
         </div>
         <div class="editor-field"><label>Time (optional)</label><input type="time" id="chore-f-time"></div>
-        <div class="editor-toggle-row"><span>Carry over if not done</span><input type="checkbox" id="chore-f-carryover"></div>
+        <label class="editor-toggle-row"><span>Carry over if not done</span><input type="checkbox" id="chore-f-carryover"></label>
       </div>
-      <div class="editor-toggle-row"><span>Celebrate when finished 🎉</span><input type="checkbox" id="chore-f-celebrate" checked></div>
-      <div class="editor-toggle-row"><span>📷 Require a photo to mark done</span><input type="checkbox" id="chore-f-photo-required"></div>
-      <div class="editor-field"><label>💰 Pay per completion (optional)</label><input type="number" id="chore-f-pay" min="0" step="0.01" placeholder="0.00"></div>
+      <label class="editor-toggle-row"><span>Celebrate when finished</span><input type="checkbox" id="chore-f-celebrate" checked></label>
+      <label class="editor-toggle-row"><span><i data-ico="camera"></i> Require a photo to mark done</span><input type="checkbox" id="chore-f-photo-required"></label>
+      <div class="editor-field"><label><i data-ico="money"></i> Pay per completion (optional)</label><input type="number" id="chore-f-pay" min="0" step="0.01" placeholder="0.00"></div>
       <div class="editor-field"><label>Notes for the kid (optional)</label><textarea id="chore-f-notes" rows="2" placeholder="e.g. Don't forget behind the ears!"></textarea></div>
+      <button type="button" class="editor-del" id="chore-editor-delete" hidden>Delete this chore</button>
     </div>
     <div class="editor-save-row">
       <button class="cancel-btn" id="chore-editor-cancel">Cancel</button>
@@ -492,27 +248,27 @@
       <h2>Family Hub Settings</h2>
     </div>
     <div class="editor-body">
-      <p style="font-size:12px;color:var(--muted);margin:0 0 16px">Turning a feature on or off here does the same thing as the matching toggle in the full app's Settings → Features — they're the same setting either way.</p>
-      <div class="editor-toggle-row">
-        <span>🧹 Chores</span>
+      <p class="hub-note">Choose what this page shows. It also turns the feature on or off in the full app.</p>
+      <label class="editor-toggle-row">
+        <span>Chores</span>
         <input type="checkbox" id="hs-chores-enabled">
-      </div>
-      <div class="editor-toggle-row">
-        <span>✅ To-Dos</span>
+      </label>
+      <label class="editor-toggle-row">
+        <span>To-Dos</span>
         <input type="checkbox" id="hs-todo-enabled">
-      </div>
-      <div class="editor-toggle-row">
-        <span>🛒 Shopping</span>
+      </label>
+      <label class="editor-toggle-row">
+        <span>Shopping</span>
         <input type="checkbox" id="hs-shopping-enabled">
-      </div>
-      <div class="editor-toggle-row">
-        <span>🍳 Recipes</span>
+      </label>
+      <label class="editor-toggle-row">
+        <span>Recipes</span>
         <input type="checkbox" id="hs-recipes-enabled">
-      </div>
-      <div class="editor-toggle-row">
-        <span>🏠 Home (smart home controls)</span>
+      </label>
+      <label class="editor-toggle-row">
+        <span>Smart Home</span>
         <input type="checkbox" id="hs-smarthome-enabled">
-      </div>
+      </label>
     </div>
   </div>
 
@@ -648,8 +404,8 @@ function enterHomeTab() {
     // see below), so this is a defensive fallback, not an expected path.
     $('home-subviews').innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--muted);gap:14px">
-        <div style="font-size:52px">🏠</div>
-        <p>Nothing turned on yet.<br>Tap ⚙️ above to turn one on.</p>
+        <div style="font-size:52px">${phqIco('home')}</div>
+        <p>Nothing turned on yet.<br>Tap ${phqIco('gear')} above to turn one on.</p>
       </div>`;
   }
 }
@@ -684,7 +440,7 @@ async function loadTodoLists() {
     renderTodoListsRow();
     $('todo-list-header').style.display = 'none';
     $('todo-add-item-row').style.display = 'none';
-    $('todo-items-wrap').innerHTML = '<div id="todo-empty-lists"><div class="emoji">📝</div><p>No lists yet — tap "+ New List" above to make one.</p></div>';
+    $('todo-items-wrap').innerHTML = '<div id="todo-empty-lists"><div class="emoji">' + phqIco('list') + '</div><p>No lists yet — tap "+ New List" above to make one.</p></div>';
     return;
   }
   if (activeListId === null || !todoLists.some(l => l.id === activeListId)) {
@@ -698,8 +454,8 @@ function renderTodoListsRow() {
   const row = $('todo-lists-row');
   row.innerHTML = todoLists.map(l => `
     <button class="todo-list-chip ${l.id === activeListId ? 'active' : ''}" data-id="${l.id}">
-      ${l.source ? '🔗 ' : ''}${escapeHtml(l.name)}${l.itemCount != null ? `<span class="count">${l.itemCount}</span>` : ''}
-    </button>`).join('') + `<button id="todo-add-list-btn">+ New List</button><button id="todo-link-btn">🔗 Link a list</button>`;
+      ${l.source ? phqIco('link') + ' ' : ''}${escapeHtml(l.name)}${l.itemCount != null ? `<span class="count">${l.itemCount}</span>` : ''}
+    </button>`).join('') + `<button id="todo-add-list-btn">+ New List</button><button id="todo-link-btn">${phqIco('link')} Link a list</button>`;
   row.querySelectorAll('.todo-list-chip').forEach(b => b.addEventListener('click', () => {
     activeListId = parseInt(b.dataset.id);
     renderTodoListsRow();
@@ -707,7 +463,7 @@ function renderTodoListsRow() {
   }));
   $('todo-link-btn').addEventListener('click', openLinkPanel);
   $('todo-add-list-btn').addEventListener('click', async () => {
-    const name = prompt('New list name:');
+    const name = await appPrompt('New list name:');
     if (!name || !name.trim()) return;
     const r = await api('/api/todo-lists', { method: 'POST', body: JSON.stringify({ name: name.trim() }) });
     if (r && r.id) { activeListId = r.id; loadTodoLists(); }
@@ -727,7 +483,7 @@ async function openLinkPanel() {
     return { source: google ? 'google' : 'todoist', id: String(p.id), name: google ? String(p.name).replace(/^Google Tasks:\s*/, '') : String(p.name) };
   }).filter(o => !already.has(o.source + '|' + o.id));
   if (!opts.length) {
-    panel.innerHTML = '<div class="hint">' + (Array.isArray(r) ? 'Every list you have is already linked.' : 'Nothing to link yet. Connect Todoist or Google Tasks first, in the app under Settings &gt; Data Sources.') + '</div>';
+    panel.innerHTML = '<div class="hint">' + (Array.isArray(r) ? 'Every list you have is already linked.' : 'Nothing to link yet. Connect Todoist or Google Tasks first, in the app under Settings &gt; Lists &amp; Tasks.') + '</div>';
     return;
   }
   panel.innerHTML = '<div class="hint">Choose a list to link</div>' + opts.map((o, i) =>
@@ -736,7 +492,7 @@ async function openLinkPanel() {
     const o = opts[Number(b.dataset.i)];
     b.disabled = true;
     const res = await api('/api/todo-lists', { method: 'POST', body: JSON.stringify({ name: o.name, source: o.source, remote_id: o.id }) });
-    if (res && res.error) { b.disabled = false; alert(res.error); return; }
+    if (res && res.error) { b.disabled = false; appAlert(res.error); return; }
     panel.style.display = 'none';
     if (res && res.id) { activeListId = res.id; loadTodoLists(); }
   }));
@@ -755,17 +511,18 @@ async function loadActiveListItems() {
 function renderTodoItems() {
   const wrap = $('todo-items-wrap');
   if (!activeListItems.length) {
-    wrap.innerHTML = '<div id="todo-empty-lists"><div class="emoji">✨</div><p>Nothing here yet.</p></div>';
+    wrap.innerHTML = '<div id="todo-empty-lists"><div class="emoji">' + phqIco('spark') + '</div><p>Nothing here yet.</p></div>';
     return;
   }
-  wrap.innerHTML = activeListItems.map(it => `
+  wrap.innerHTML = '<div class="todo-group">' + activeListItems.map(it => `
     <div class="todo-item ${it.done ? 'done' : ''}" data-id="${it.id}">
       <div class="check">✓</div>
       <div class="txt">${escapeHtml(it.text)}</div>
-      <button class="del" data-id="${it.id}">🗑️</button>
-    </div>`).join('');
-  wrap.querySelectorAll('.check').forEach(el => el.addEventListener('click', (e) => {
-    const id = parseInt(e.target.closest('.todo-item').dataset.id);
+      <button class="del" data-id="${it.id}" aria-label="Delete">✕</button>
+    </div>`).join('') + '</div>';
+  wrap.querySelectorAll('.todo-item').forEach(el => el.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    const id = parseInt(el.dataset.id);
     toggleTodoItem(id);
   }));
   wrap.querySelectorAll('.del').forEach(el => el.addEventListener('click', (e) => {
@@ -784,7 +541,7 @@ async function toggleTodoItem(id) {
     const res = await api(`/api/todo-items/${id}`, { method: 'PUT', body: JSON.stringify({ done: !wasDone }) });
     if (res && res.error) throw new Error(res.error);
   } catch (e) {
-    if (e && e.message) alert(e.message);
+    if (e && e.message) appAlert(e.message);
     item.done = wasDone ? 1 : 0; // revert
     renderTodoItems();
   }
@@ -792,7 +549,7 @@ async function toggleTodoItem(id) {
 async function deleteTodoItem(id) {
   activeListItems = activeListItems.filter(i => i.id !== id); // optimistic
   renderTodoItems();
-  try { const res = await api(`/api/todo-items/${id}`, { method: 'DELETE' }); if (res && res.error) { alert(res.error); loadActiveListItems(); } } catch { loadActiveListItems(); }
+  try { const res = await api(`/api/todo-items/${id}`, { method: 'DELETE' }); if (res && res.error) { appAlert(res.error); loadActiveListItems(); } } catch { loadActiveListItems(); }
 }
 
 $('todo-new-item-btn').addEventListener('click', addTodoItem);
@@ -805,14 +562,14 @@ async function addTodoItem() {
   try {
     const r = await api(`/api/todo-lists/${activeListId}/items`, { method: 'POST', body: JSON.stringify({ text }) });
     if (r && r.id) { activeListItems.push(r); renderTodoItems(); }
-    else if (r && r.error) { alert(r.error); input.value = text; }
+    else if (r && r.error) { appAlert(r.error); input.value = text; }
   } catch {}
 }
 
 $('todo-rename-btn').addEventListener('click', async () => {
   const list = todoLists.find(l => l.id === activeListId);
   if (!list) return;
-  const name = prompt('Rename list:', list.name);
+  const name = await appPrompt('Rename list:', list.name);
   if (!name || !name.trim() || name.trim() === list.name) return;
   await api(`/api/todo-lists/${activeListId}`, { method: 'PUT', body: JSON.stringify({ name: name.trim() }) });
   loadTodoLists();
@@ -820,7 +577,7 @@ $('todo-rename-btn').addEventListener('click', async () => {
 $('todo-delete-list-btn').addEventListener('click', async () => {
   const list = todoLists.find(l => l.id === activeListId);
   if (!list) return;
-  if (list.source ? !confirm(`Remove the link to "${list.name}"? The list in ${list.source === 'google' ? 'Google Tasks' : 'Todoist'} stays exactly as it is.`) : !confirm(`Delete "${list.name}" and everything in it?`)) return;
+  if (list.source ? !await appConfirm(`Remove the link to "${list.name}"? The list in ${list.source === 'google' ? 'Google Tasks' : 'Todoist'} stays exactly as it is.`) : !await appConfirm(`Delete "${list.name}" and everything in it?`)) return;
   await api(`/api/todo-lists/${activeListId}`, { method: 'DELETE' });
   activeListId = null;
   loadTodoLists();
@@ -855,7 +612,7 @@ function showInfoPopup(id) {
 // own separate definition since these are two different static files).
 function showToastKid(msg) {
   const t = document.createElement('div');
-  t.textContent = msg;
+  phqSay(t, msg);
   t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);color:var(--text);padding:12px 18px;border-radius:12px;font-size:14px;z-index:60;box-shadow:0 6px 18px rgba(0,0,0,.4)';
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2500);
@@ -910,8 +667,9 @@ function setShoppingList(id) {
   loadShoppingList();
 }
 $('shopping-list-select').addEventListener('change', (e) => setShoppingList(parseInt(e.target.value)));
+$('shopping-more-btn').addEventListener('click', () => { const m = $('shopping-more'); m.hidden = !m.hidden; $('shopping-more-btn').setAttribute('aria-expanded', String(!m.hidden)); });
 $('shopping-list-new-btn').addEventListener('click', async () => {
-  const name = (prompt('Name for the new list (e.g. Costco):') || '').trim();
+  const name = (await appPrompt('Name for the new list (e.g. Costco):') || '').trim();
   if (!name) return;
   try {
     const r = await api('/api/shopping-lists', { method: 'POST', body: JSON.stringify({ name }) });
@@ -921,7 +679,7 @@ $('shopping-list-new-btn').addEventListener('click', async () => {
 $('shopping-list-rename-btn').addEventListener('click', async () => {
   const cur = shoppingLists.find(l => l.id === shoppingListId);
   if (!cur) return;
-  const name = (prompt('Rename this list:', cur.name) || '').trim();
+  const name = (await appPrompt('Rename this list:', cur.name) || '').trim();
   if (!name || name === cur.name) return;
   try { await api(`/api/shopping-lists/${cur.id}`, { method: 'PUT', body: JSON.stringify({ name }) }); } catch {}
   loadShoppingList();
@@ -929,7 +687,7 @@ $('shopping-list-rename-btn').addEventListener('click', async () => {
 $('shopping-list-delete-btn').addEventListener('click', async () => {
   const cur = shoppingLists.find(l => l.id === shoppingListId);
   if (!cur) return;
-  if (!confirm(`Delete "${cur.name}" and everything on it?`)) return;
+  if (!await appConfirm(`Delete "${cur.name}" and everything on it?`)) return;
   try { await api(`/api/shopping-lists/${cur.id}`, { method: 'DELETE' }); } catch {}
   shoppingListId = null;
   try { localStorage.removeItem('hub_shopping_list'); } catch {}
@@ -939,18 +697,19 @@ $('shopping-list-delete-btn').addEventListener('click', async () => {
 function renderShoppingItems() {
   const wrap = $('shopping-items-wrap');
   if (!shoppingItems.length) {
-    wrap.innerHTML = '<div id="todo-empty-lists"><div class="emoji">🛒</div><p>Nothing on the list yet.</p></div>';
+    wrap.innerHTML = '<div id="todo-empty-lists"><div class="emoji">' + phqIco('cart') + '</div><p>Nothing on the list yet.</p></div>';
     return;
   }
-  wrap.innerHTML = shoppingItems.map(it => `
+  wrap.innerHTML = '<div class="todo-group">' + shoppingItems.map(it => `
     <div class="shopping-item ${it.done ? 'done' : ''}" data-id="${it.id}">
       <div class="check">✓</div>
       <div class="txt">${escapeHtml(it.text)}</div>
-      <a class="buy-link" href="${buyUrlFor(it.text, shoppingStore)}" target="_blank" rel="noopener" title="Buy">🛍️</a>
-      <button class="del" data-id="${it.id}">🗑️</button>
-    </div>`).join('');
-  wrap.querySelectorAll('.check').forEach(el => el.addEventListener('click', (e) => {
-    const id = parseInt(e.target.closest('.shopping-item').dataset.id);
+      <a class="buy-link" href="${buyUrlFor(it.text, shoppingStore)}" target="_blank" rel="noopener">Buy</a>
+      <button class="del" data-id="${it.id}" aria-label="Delete">✕</button>
+    </div>`).join('') + '</div>';
+  wrap.querySelectorAll('.shopping-item').forEach(el => el.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    const id = parseInt(el.dataset.id);
     toggleShoppingItem(id);
   }));
   wrap.querySelectorAll('.del').forEach(el => el.addEventListener('click', (e) => {
@@ -998,7 +757,7 @@ async function addShoppingItem() {
 
 $('shopping-clear-btn').addEventListener('click', async () => {
   if (!shoppingItems.some(i => i.done)) return;
-  if (!confirm('Clear every checked-off item on this list?')) return;
+  if (!await appConfirm('Clear every checked-off item on this list?')) return;
   await api('/api/shopping-list/clear-done' + (shoppingListId ? '?list=' + shoppingListId : ''), { method: 'POST' });
   loadShoppingList();
 });
@@ -1035,7 +794,7 @@ function renderShoppingModeStep() {
     const skipped = smQueue.length - smCheckedIds.size;
     body.innerHTML = `
       <div class="sm-done">
-        <div class="emoji">🎉</div>
+        <div class="emoji">${phqIco('party')}</div>
         <h2>Reached the end of your list</h2>
         <p>${smCheckedIds.size} checked off${skipped ? `, ${skipped} skipped — still on your list for next time` : ''}.</p>
       </div>`;
@@ -1047,7 +806,7 @@ function renderShoppingModeStep() {
   body.innerHTML = `
     <div class="sm-progress">${smIndex + 1} of ${smQueue.length}</div>
     <div class="sm-item">${escapeHtml(item.text)}</div>
-    <a class="sm-buy-link" href="${buyUrlFor(item.text, shoppingStore)}" target="_blank" rel="noopener">🛍️ Buy Online</a>`;
+    <a class="sm-buy-link" href="${buyUrlFor(item.text, shoppingStore)}" target="_blank" rel="noopener">${phqIco('bag')} Buy Online</a>`;
   $('sm-back-btn').disabled = smIndex === 0;
 }
 $('shopping-mode-btn').addEventListener('click', openShoppingMode);
@@ -1109,7 +868,7 @@ async function loadSmartHomeTab() {
   try { settings = await api('/api/settings'); } catch {}
   smarthomeEntities = normalizeSmarthomeEntities(settings.smarthome_hub_entities);
   if (!smarthomeEntities.length) {
-    $('smarthome-items-wrap').innerHTML = '<div id="smarthome-empty"><div class="emoji">🏠</div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>';
+    $('smarthome-items-wrap').innerHTML = '<div id="smarthome-empty"><div class="emoji">' + phqIco('home') + '</div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>';
     return;
   }
   $('smarthome-items-wrap').innerHTML = '<p style="font-size:13px;color:var(--muted)">Loading…</p>';
@@ -1138,10 +897,9 @@ function smartHomeCardHtml(entry) {
   const domain = haDomainOfHub(id);
   const name = (data && data.friendly_name) || id;
   if (!data) return '';
-  const favBtn = `<button class="sh-fav ${entry.favorite ? 'active' : ''}" data-id="${escapeHtml(id)}" aria-label="${entry.favorite ? 'Remove from Favorites' : 'Add to Favorites'}">${entry.favorite ? '⭐' : '☆'}</button>`;
-  const editBtn = `<button class="sh-edit" data-id="${escapeHtml(id)}" aria-label="Edit room">✏️</button>`;
-  const removeBtn = `<button class="sh-remove" data-id="${escapeHtml(id)}">🗑️</button>`;
-  const actions = `<div class="sh-card-actions">${favBtn}${editBtn}${removeBtn}</div>`;
+  const favBtn = `<button class="sh-fav ${entry.favorite ? 'active' : ''}" data-id="${escapeHtml(id)}" aria-label="${entry.favorite ? 'Remove from Favorites' : 'Add to Favorites'}">${entry.favorite ? '★' : '☆'}</button>`;
+  const moreBtn = `<button class="sh-more" data-id="${escapeHtml(id)}" aria-label="More options">⋯</button>`;
+  const actions = `<div class="sh-card-actions">${favBtn}${moreBtn}</div>`;
 
   if (data.error) {
     return `<div class="sh-card"><span class="sh-name">${escapeHtml(name)}</span>
@@ -1173,7 +931,7 @@ function smartHomeCardHtml(entry) {
   if (HA_TRIGGER_DOMAINS_HUB.has(domain)) {
     return `<div class="sh-card">
       <span class="sh-name">${escapeHtml(name)}</span>
-      <button type="button" class="sh-trigger-btn" data-id="${escapeHtml(id)}">▶ ${domain === 'scene' ? 'Set Scene' : 'Run'}</button>${actions}
+      <button type="button" class="sh-trigger-btn" data-id="${escapeHtml(id)}">${phqIco('play')} ${domain === 'scene' ? 'Set Scene' : 'Run'}</button>${actions}
     </div>`;
   }
   // Anything else (shouldn't normally happen — the picker only offers
@@ -1284,30 +1042,20 @@ function wireSmartHomeTaps() {
       await saveSmarthomeEntities();
     });
   });
-  document.querySelectorAll('.sh-edit').forEach(btn => {
+  document.querySelectorAll('.sh-more').forEach(btn => {
     btn.addEventListener('click', () => openSmartHomeEditSheet(btn.dataset.id));
-  });
-  document.querySelectorAll('.sh-remove').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.id;
-      if (!confirm('Remove this from your Home tab?')) return;
-      smarthomeEntities = smarthomeEntities.filter(e => e.id !== id);
-      delete smarthomeEntityData[id];
-      renderSmartHomeItems();
-      if (!smarthomeEntities.length) $('smarthome-items-wrap').innerHTML = '<div id="smarthome-empty"><div class="emoji">🏠</div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>';
-      await saveSmarthomeEntities();
-    });
   });
 }
 
-// Small dynamically-created bottom-sheet (Hub's editor panels use a
-// full-screen .editor-overlay pattern elsewhere, which would mean adding a
-// whole new static overlay section to the page markup for one text field —
-// this follows app.html's lighter-weight "build the overlay on first use"
-// pattern instead, same shape as its own ha-entity-picker) for setting an
-// entity's room. A <datalist> of rooms already in use keeps naming
-// consistent — typing "Kitchen" twice by accident would otherwise silently
-// create two separate room sections.
+async function removeSmartHomeEntity(id) {
+  if (!await appConfirm('Remove this from your Home tab?')) return;
+  smarthomeEntities = smarthomeEntities.filter(e => e.id !== id);
+  delete smarthomeEntityData[id];
+  renderSmartHomeItems();
+  if (!smarthomeEntities.length) $('smarthome-items-wrap').innerHTML = '<div id="smarthome-empty"><div class="emoji">' + phqIco('home') + '</div><p>Nothing added yet — tap "+ Add" to bring in a light, thermostat, or scene.</p></div>';
+  await saveSmarthomeEntities();
+}
+
 function openSmartHomeEditSheet(id) {
   const entry = smarthomeEntities.find(e => e.id === id);
   if (!entry) return;
@@ -1318,21 +1066,22 @@ function openSmartHomeEditSheet(id) {
   if (!ov) {
     ov = document.createElement('div');
     ov.id = 'sh-edit-sheet';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:600;background:rgba(0,0,0,0.5);display:flex;align-items:flex-end;justify-content:center';
     ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
     document.body.appendChild(ov);
   }
   ov.innerHTML = `
-    <div style="background:var(--bg);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 20px 30px">
-      <h3 style="margin:0 0 16px">${escapeHtml(name)}</h3>
+    <div>
+      <h3>${escapeHtml(name)}</h3>
       <div class="editor-field">
         <label>Room</label>
         <input type="text" id="sh-edit-room-input" value="${escapeHtml(entry.room || '')}" placeholder="e.g. Kitchen" list="sh-room-options">
         <datalist id="sh-room-options">${existingRooms.map(r => `<option value="${escapeHtml(r)}">`).join('')}</datalist>
       </div>
-      <div class="editor-save-row" style="padding:0"><button class="save-btn" id="sh-edit-save-btn">Save</button></div>
+      <div class="editor-save-row"><button class="save-btn" id="sh-edit-save-btn">Save</button></div>
+      <button type="button" class="editor-del" id="sh-edit-remove-btn">Remove from this page</button>
     </div>`;
   ov.style.display = 'flex';
+  $('sh-edit-remove-btn').addEventListener('click', async () => { ov.style.display = 'none'; await removeSmartHomeEntity(id); });
   $('sh-edit-save-btn').addEventListener('click', async () => {
     entry.room = $('sh-edit-room-input').value.trim();
     ov.style.display = 'none';
@@ -1524,10 +1273,10 @@ function renderRedeemedList(redemptions) {
   if (!redemptions.length) { box.innerHTML = '<div class="chores-empty">No prizes redeemed yet.</div>'; return; }
   box.innerHTML = redemptions.map(r => `
     <div class="today-row">
-      <span class="ic">🎁</span>
+      <span class="ic">${phqIco('gift')}</span>
       <div class="info">
         <div class="title">${escapeHtml(r.reward_title)}</div>
-        <div class="meta" style="color:${r.kid_color || 'var(--muted)'}">${r.kid_avatar || ''} ${escapeHtml(r.kid_name)} · ⭐ ${r.star_cost} · ${r.date}</div>
+        <div class="meta" style="color:${r.kid_color || 'var(--muted)'}">${r.kid_avatar || ''} ${escapeHtml(r.kid_name)} · ${phqIco('star')} ${r.star_cost} · ${r.date}</div>
       </div>
     </div>`).join('');
 }
@@ -1541,25 +1290,26 @@ function renderKidsList() {
       <span class="ic">${k.avatar || '🙂'}</span>
       <div class="info">
         <div class="name" style="color:${k.color || 'var(--text)'}">${escapeHtml(k.name)}</div>
-        <div class="meta">${k.display_mode === 'pictures' ? 'Pictures' : k.display_mode === 'words' ? 'Words' : 'Pictures + words'}${k.allowance_enabled ? ' · 💰 allowance on' : ''}</div>
+        <div class="meta">${k.display_mode === 'pictures' ? 'Pictures' : k.display_mode === 'words' ? 'Words' : 'Pictures + words'}${k.allowance_enabled ? ' · allowance on' : ''}</div>
       </div>
-      <button class="kid-stats-btn" data-id="${k.id}" title="History">📊</button>
-      <button class="kid-edit-btn" data-id="${k.id}" title="Edit">✏️</button>
-      <button class="kid-del-btn" data-id="${k.id}" title="Delete">🗑️</button>
+      <button class="kid-stats-btn" data-id="${k.id}">History</button>
+      <button class="kid-edit-btn" data-id="${k.id}">Edit</button>
     </div>`).join('');
   box.querySelectorAll('.kid-stats-btn').forEach(b => b.addEventListener('click', () => openKidStats(choresState.kids.find(k => k.id === parseInt(b.dataset.id)))));
   box.querySelectorAll('.kid-edit-btn').forEach(b => b.addEventListener('click', () => openKidEditor(choresState.kids.find(k => k.id === parseInt(b.dataset.id)))));
-  box.querySelectorAll('.kid-del-btn').forEach(b => b.addEventListener('click', async () => {
-    const k = choresState.kids.find(x => x.id === parseInt(b.dataset.id));
-    if (!k || !confirm(`Remove ${k.name}? This also deletes their chore history and allowance ledger.`)) return;
-    await api(`/api/kids/${k.id}`, { method: 'DELETE' });
-    loadChoresTab();
-  }));
 }
+$('kid-editor-delete').addEventListener('click', async () => {
+  const k = choresState.kids.find(x => x.id === editingKidId);
+  if (!k || !await appConfirm(`Remove ${k.name}? This also deletes their chore history and allowance ledger.`)) return;
+  await api(`/api/kids/${k.id}`, { method: 'DELETE' });
+  closeKidEditor();
+  loadChoresTab();
+});
 
 function openKidEditor(kid) {
   editingKidId = kid ? kid.id : null;
   $('kid-editor-title').textContent = kid ? 'Edit Kid' : 'Add Kid';
+  $('kid-editor-delete').hidden = !kid;
   $('kid-f-name').value = kid ? kid.name : '';
   $('kid-f-avatar').value = kid ? (kid.avatar || '🙂') : KID_AVATARS_QUICK[Math.floor(Math.random() * KID_AVATARS_QUICK.length)];
   $('kid-f-color').value = kid ? (kid.color || '#4A90D9') : '#4A90D9';
@@ -1601,7 +1351,7 @@ async function openKidStats(kid) {
   // data.daily.map() below with data.daily actually undefined, and just crash
   // instead of showing a real error message.
   if (!data || data.error || !Array.isArray(data.daily)) {
-    $('kid-stats-body').innerHTML = '<p>❌ Could not load.</p>';
+    $('kid-stats-body').innerHTML = '<p>' + phqIco('x') + ' Could not load.</p>';
     return;
   }
   const pctText = p => p === null ? '—' : `${p}%`;
@@ -1620,7 +1370,7 @@ async function openKidStats(kid) {
   $('kid-stats-body').innerHTML = `
     <div style="display:flex;gap:10px;margin-bottom:16px">
       <div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center">
-        <div style="font-size:22px;font-weight:800">${data.streak > 0 ? '🔥 ' + data.streak : '—'}</div>
+        <div style="font-size:22px;font-weight:800">${data.streak > 0 ? phqIco('flame') + ' ' + data.streak : '—'}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">day streak</div>
       </div>
       <div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center">
@@ -1634,7 +1384,7 @@ async function openKidStats(kid) {
     </div>
     <div class="section-header" style="margin:0 0 8px">Last 4 weeks</div>
     <div style="display:flex;gap:3px;align-items:flex-end;padding:8px 4px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:14px">${bars}</div>
-    <p style="font-size:12px;color:var(--muted);margin:0">✅ ${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day, not a miss.</p>
+    <p style="font-size:12px;color:var(--muted);margin:0">${phqIco('check')} ${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day, not a miss.</p>
   `;
 }
 function closeKidStats() { $('kid-stats-modal').classList.remove('open'); }
@@ -1674,20 +1424,20 @@ function renderChoresListUI() {
     <div class="chore-row" style="${c.active ? '' : 'opacity:.5'}">
       <span class="ic">${c.icon || '✅'}</span>
       <div class="info">
-        <div class="title">${escapeHtml(c.title)}${c.bonus ? ' 🎁' : ''}</div>
-        <div class="meta">${c.bonus ? 'Bonus — shared pool' : `${assigneeLabel(c.assignee)} · ${freqLabel(c)}`}${c.pay_amount ? ` · 💰${i18n.money(Number(c.pay_amount))}` : ''}${c.photo_required ? ' · 📷' : ''}</div>
+        <div class="title">${escapeHtml(c.title)}${c.bonus ? ' ' + phqIco('gift') : ''}</div>
+        <div class="meta">${c.bonus ? 'Bonus — shared pool' : `${assigneeLabel(c.assignee)} · ${freqLabel(c)}`}${c.pay_amount ? ` · ${i18n.money(Number(c.pay_amount))}` : ''}${c.photo_required ? ' · ' + phqIco('camera') : ''}</div>
       </div>
-      <button class="chore-edit-btn" data-id="${c.id}" title="Edit">✏️</button>
-      <button class="chore-del-btn" data-id="${c.id}" title="Delete">🗑️</button>
+      <button class="chore-edit-btn" data-id="${c.id}">Edit</button>
     </div>`).join('');
   box.querySelectorAll('.chore-edit-btn').forEach(b => b.addEventListener('click', () => openChoreEditor(choresState.chores.find(c => c.id === parseInt(b.dataset.id)))));
-  box.querySelectorAll('.chore-del-btn').forEach(b => b.addEventListener('click', async () => {
-    const c = choresState.chores.find(x => x.id === parseInt(b.dataset.id));
-    if (!c || !confirm(`Delete "${c.title}"?`)) return;
-    await api(`/api/chores/${c.id}`, { method: 'DELETE' });
-    loadChoresTab();
-  }));
 }
+$('chore-editor-delete').addEventListener('click', async () => {
+  const c = choresState.chores.find(x => x.id === editingChoreId);
+  if (!c || !await appConfirm(`Delete "${c.title}"?`)) return;
+  await api(`/api/chores/${c.id}`, { method: 'DELETE' });
+  closeChoreEditor();
+  loadChoresTab();
+});
 
 function renderAssigneeChips() {
   const row = $('chore-f-assignee-chips');
@@ -1722,6 +1472,7 @@ $('chore-f-bonus').addEventListener('change', (e) => {
 function openChoreEditor(chore) {
   editingChoreId = chore ? chore.id : null;
   $('chore-editor-title').textContent = chore ? 'Edit Chore' : 'Add Chore';
+  $('chore-editor-delete').hidden = !chore;
   $('chore-f-title').value = chore ? chore.title : '';
   $('chore-f-icon').value = chore ? (chore.icon || '✅') : '✅';
   $('chore-f-bonus').checked = !!(chore && chore.bonus);
@@ -1834,6 +1585,9 @@ async function applyFeatureVisibility() {
   const anyHomeFeature = enabled.chores || enabled.todos || enabled.shopping || enabled.recipes || enabled.board || enabled.pickem;
   $('tab-home').style.display = anyHomeFeature ? '' : 'none';
   $('tab-smarthome').style.display = enabled.smarthome ? '' : 'none';
+  const one = !(anyHomeFeature && enabled.smarthome);           // a single page needs no switch: its button is just the title
+  $('hub-seg').classList.toggle('one', one);
+  $('tab-home').textContent = one ? 'Family Hub' : 'Home';
   return enabled;
 }
 
@@ -1887,8 +1641,8 @@ async function syncTabVisibilityAndFallback() {
     } else {
       document.getElementById('views').innerHTML = `
         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--muted);gap:14px">
-          <div style="font-size:52px">🏠</div>
-          <p>No Family Hub features are turned on yet.<br>Tap ⚙️ above to turn one on.</p>
+          <div style="font-size:52px">${phqIco('home')}</div>
+          <p>No Family Hub features are turned on yet.<br>Tap ${phqIco('gear')} above to turn one on.</p>
         </div>`;
     }
   } else if (currentTab === 'home') {
@@ -1950,8 +1704,8 @@ $('hs-smarthome-enabled').addEventListener('change', (e) => toggleHubFeature('sm
     // exact state without needing the full app.
     document.getElementById('views').innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--muted);gap:14px">
-        <div style="font-size:52px">🏠</div>
-        <p>No Family Hub features are turned on yet.<br>Tap ⚙️ above to turn one on.</p>
+        <div style="font-size:52px">${phqIco('home')}</div>
+        <p>No Family Hub features are turned on yet.<br>Tap ${phqIco('gear')} above to turn one on.</p>
       </div>`;
   }
 })();

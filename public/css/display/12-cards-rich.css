@@ -1,0 +1,148 @@
+/* ── The new look of the Cards layout (js/display/27-cards-rich.js) ──
+   Everything here hangs on [data-set]: a card without a color set keeps the look of 10-cards.css. A set is eight colors and two surfaces (light and dark); every kind of
+   widget takes one of the eight as its own (--acc), which colors its icon, its ticks and, very lightly, its surface. */
+.widget.card[data-set] {
+  --blue: #4f82e8; --green: #33a874; --orange: #ea8238; --pink: #e0608f; --purple: #8a6de0; --teal: #219dad; --yellow: #cf9612; --red: #dc5650;
+  --set-base: #ffffff; --set-mix: 9%; --acc: var(--blue);
+  --card-bg: var(--set-base); --card-sub: rgba(120,130,150,0.12);
+  --card-shadow: 0 1px 3px rgba(18,24,44,0.12), 0 5px 14px rgba(18,24,44,0.12);
+  transition: background-color .8s ease, color .8s ease;
+}
+.widget.card[data-set="warm"]    { --blue: #55799c; --green: #6f8d47; --orange: #cf6b2c; --pink: #c45c62; --purple: #93637e; --teal: #4d8a7b; --yellow: #bd8618; --red: #b84634; --set-base: #fdf7ec; --card-ink: #33291f; --card-ink2: #7d6e5e; }
+.widget.card[data-set="ocean"]   { --blue: #2b74c4; --green: #1f9a7c; --orange: #e28a3c; --pink: #4f8fcb; --purple: #5269c9; --teal: #128fa3; --yellow: #3f9dbb; --red: #e06654; --set-base: #f5fbfe; --card-ink: #14303f; --card-ink2: #58727f; }
+.widget.card.card-dark[data-set] { --blue: #7fabff; --green: #5fd2a0; --orange: #ffad70; --pink: #ff9abb; --purple: #b9a3ff; --teal: #62d0dd; --yellow: #fbcf5e; --red: #ff8f8a; --set-base: #1b2133; --set-mix: 11%; --card-ink: #f1f4fa; --card-ink2: #a9b2c5; --card-sub: rgba(255,255,255,0.08); }
+.widget.card.card-dark[data-set="warm"]    { --set-base: #2a211c; --card-ink: #f8f0e6; --card-ink2: #bfae9c; }
+.widget.card.card-dark[data-set="ocean"]   { --set-base: #0f2533; --card-ink: #eaf6fb; --card-ink2: #9fb9c6; }
+.widget.card.card-dark[data-set="evening"] { --set-base: #211d3a; --card-ink: #f3f0ff; --card-ink2: #b3abd1; }
+.widget.card.card-glass[data-set] { --blue: #a9c7ff; --green: #8fe6bf; --orange: #ffc79c; --pink: #ffbdd3; --purple: #d0c1ff; --teal: #97e6ef; --yellow: #ffe08f; --red: #ffb3af; --card-bg: rgba(255,255,255,0.14); --card-sub: rgba(255,255,255,0.14); }
+
+/* which color belongs to which kind of widget */
+.widget.card[data-set]:is(.widget-shoppinglist, .widget-version, .widget-timer) { --acc: var(--green); }
+.widget.card[data-set]:is(.widget-mealplan, .widget-recipe, .widget-gamehub) { --acc: var(--orange); }
+.widget.card[data-set]:is(.widget-chorechart, .widget-chorelb, .widget-countdown) { --acc: var(--pink); }
+.widget.card[data-set]:is(.widget-messageboard, .widget-whiteboard, .widget-kiddrawing, .widget-onthisday) { --acc: var(--purple); }
+.widget.card[data-set]:is(.widget-todo, .widget-tasks, .widget-hadashboard, .widget-haentity, .widget-hagroup) { --acc: var(--teal); }
+.widget.card[data-set]:is(.widget-reminders, .widget-daycard) { --acc: var(--yellow); }
+.widget.card[data-set]:is(.widget-news, .widget-travel) { --acc: var(--red); }
+.widget-daycard.card:is(.card-dark, .card-glass)[data-set] { --acc: var(--blue); }        /* yellow turns brown on a dark surface */
+
+/* the surface: the set's base with a breath of the card's own color. A color chosen by hand (data-tint) and a picture card keep theirs. */
+@supports (background: color-mix(in srgb, red, blue)) {
+  .widget.card[data-set]:not(.card-glass):not([data-tint]) { background: color-mix(in srgb, var(--acc) var(--set-mix), var(--set-base)); }
+  .widget.card[data-set]:not(.card-glass) { --card-sub: color-mix(in srgb, var(--acc) 13%, var(--set-base)); --card-sun: color-mix(in srgb, var(--acc) 26%, var(--set-base)); }
+}
+.widget.card[data-set]:is(.widget-photo, .widget-camera, .widget-radar, .widget-webpage) { background: var(--card-bg); }
+
+/* ── The icon beside a heading: a small rounded square in the card's color with the picture cut out of it (the surface shows through) ── */
+.widget.card[data-set] :is(.td-label, .tk-label, .nw-label, .sk-label, .tv-label, .cc-head, .lb-head, .td-head, .sl-head, .mb-head-title, .mp-head, .rcw-head, .rem-week-title-text)::before {
+  content: ''; display: inline-block; width: 1.75em; height: 1.75em; margin-right: 0.55em; vertical-align: -0.52em; border-radius: 0.5em; background: var(--acc);
+  -webkit-mask: var(--empty-ic) center / 66% 66% no-repeat, linear-gradient(#000, #000); -webkit-mask-composite: xor;
+  mask: var(--empty-ic) center / 66% 66% no-repeat, linear-gradient(#000, #000); mask-composite: exclude;
+}
+.widget.card[data-set] :is(.td-label, .tk-label, .nw-label, .sk-label, .tv-label, .cc-head, .lb-head, .td-head, .sl-head, .mb-head-title, .mp-head, .rcw-head, .rem-week-title-text) { color: var(--card-ink); font-weight: 700; }
+.widget.card[data-set] .card-count { display: inline-block; min-width: 1.6em; padding: 0.12em 0.5em; margin-left: 0.4em; border-radius: 99px; text-align: center; font-size: 0.86em; font-weight: 700; background: var(--card-sun); color: var(--card-ink); }
+.widget.card[data-set] .card-chip { background: var(--card-sun); color: var(--card-ink); }
+.widget.card[data-set] :is(.sl-box, .td-box, .cc-box) { border-color: var(--acc); border-radius: 0.34em; }
+.widget.card[data-set] :is(.sl-item, .td-item, .cc-item).done :is(.sl-box, .td-box, .cc-box) { background: var(--acc); border-color: var(--acc); color: #fff; }
+.widget.card.card-dark[data-set] :is(.sl-item, .td-item, .cc-item).done :is(.sl-box, .td-box, .cc-box) { color: #14182a; }
+
+/* ── Shopping and to-do: two columns on a wide card with enough things on it ── */
+.widget.card[data-set]:is(.widget-shoppinglist, .widget-todo) { container-type: size; }
+@container (min-aspect-ratio: 5/4) {
+  .widget.card[data-set] :is(.sl-items, .td-items):has(> :nth-child(7)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.2em; align-content: start; }
+}
+
+/* ── Day card ── */
+.widget.card[data-set] .w-daycard { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+.widget.card[data-set] .w-daycard .dc-left { padding: 0.1em; gap: 0.6em; }
+.widget.card[data-set] .w-daycard .dc-date { display: flex; flex-direction: column; margin-top: 0.7em; line-height: 1.15; }
+.widget.card[data-set] .w-daycard .dc-date b { font-size: clamp(18px, 13cqw, 90px); font-weight: 700; letter-spacing: -0.02em; }
+.widget.card[data-set] .w-daycard .dc-date span { font-size: clamp(13px, 7.4cqw, 52px); color: var(--card-ink2); }
+.widget.card[data-set] .w-daycard .w-clock { margin-top: 0; --clock-font: clamp(24px, min(30cqw, 44cqh), 460px); }
+.widget.card[data-set] .w-daycard .w-clock .time { font-weight: 600; }
+.widget.card[data-set] .dc-wx { display: flex; align-items: center; gap: 0.25em; font-size: clamp(14px, 16cqw, 110px); color: var(--card-ink); min-height: 0; }
+.widget.card[data-set] .dc-wx-ic { width: 1.5em; height: 1.5em; flex: none; } .widget.card[data-set] .dc-wx-ic svg { width: 100%; height: 100%; display: block; }
+.widget.card[data-set] .dc-wx-t { font-weight: 600; letter-spacing: -0.03em; }
+.widget.card[data-set] .dc-wx-d { display: flex; flex-direction: column; margin-left: 0.3em; font-size: 0.42em; line-height: 1.3; color: var(--card-ink2); min-width: 0; }
+.widget.card[data-set] .w-daycard .dc-today { background: var(--card-sun); }
+.widget.card[data-set] .w-daycard .dc-title { font-size: 1.08em; font-weight: 600; }
+.widget.card[data-set] .w-daycard .dc-time { font-size: 0.82em; }
+.widget.card[data-set] .w-daycard .dc-head::before { border-color: var(--acc); }
+.widget.card[data-set] .w-daycard .dc-tom { flex: none; margin-top: 0.9em; padding-top: 0.8em; border-top: 0.09em solid var(--card-line); display: flex; flex-direction: column; gap: 0.5em; }
+.widget.card[data-set] .w-daycard .dc-tom .dc-head { margin-bottom: 0; color: var(--card-ink2); } .widget.card[data-set] .w-daycard .dc-tom .dc-head::before { border-color: var(--card-ink2); opacity: 0.6; }
+.widget.card[data-set] .w-daycard .dc-list:has(+ .dc-tom) { flex: 0 1 auto; }
+@container (max-aspect-ratio: 5/6) {
+  .widget.card[data-set] .w-daycard { grid-template-columns: minmax(0, 1fr); }
+  .widget.card[data-set] .w-daycard .w-clock { --clock-font: clamp(24px, min(30cqw, 24cqh), 400px); }
+}
+
+/* ── Weather: the card is the sky ── */
+.widget-weatherCurrent.card[data-set] .w-weather { display: flex; flex-direction: column; }
+.widget-weatherCurrent.card[data-set] .cur { justify-content: center; }
+.widget-weatherCurrent.card[data-set] .cur .temp { font-weight: 600; }
+@container (min-aspect-ratio: 3/2) {
+  .widget-weatherCurrent.card[data-set] .cur .icon { width: min(46cqh, 30cqw); height: min(46cqh, 30cqw); }
+  .widget-weatherCurrent.card[data-set] .cur .temp { font-size: min(38cqh, 21cqw); }
+}
+.widget.card[data-set]:has(> .w-weather[data-wx]) { transition: none; }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> [data-wx="clear"])        { background: radial-gradient(circle at 88% 8%, rgba(255,226,130,0.95) 0, rgba(255,226,130,0) 42%), linear-gradient(170deg, #7fc0ff, #d5ecff); --card-ink: #0f2f4f; --card-ink2: #2f5679; --card-sub: rgba(255,255,255,0.38); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> [data-wx="cloudy"])       { background: radial-gradient(ellipse 46% 26% at 82% 12%, rgba(255,255,255,0.9), rgba(255,255,255,0) 70%), radial-gradient(ellipse 60% 30% at 18% 92%, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%), linear-gradient(170deg, #a9c3dc, #e2eaf2); --card-ink: #1f3448; --card-ink2: #49627a; --card-sub: rgba(255,255,255,0.4); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> :is([data-wx="fog"], [data-wx="fog-night"])) { background: linear-gradient(180deg, #c3ccd4 0%, #e9edf0 45%, #cfd6dc 60%, #edf0f2 100%); --card-ink: #2b3640; --card-ink2: #586672; --card-sub: rgba(255,255,255,0.45); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> :is([data-wx="rain"], [data-wx="rain-night"])) { background: repeating-linear-gradient(105deg, rgba(255,255,255,0.13) 0 2px, rgba(255,255,255,0) 2px 26px), linear-gradient(170deg, #35506e, #5f7f9f); --card-ink: #ffffff; --card-ink2: #d3e0ec; --card-sub: rgba(255,255,255,0.16); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> [data-wx="storm"])        { background: radial-gradient(ellipse 60% 40% at 80% 5%, rgba(200,205,255,0.5), rgba(200,205,255,0) 70%), repeating-linear-gradient(105deg, rgba(255,255,255,0.1) 0 2px, rgba(255,255,255,0) 2px 22px), linear-gradient(170deg, #262b46, #565f85); --card-ink: #ffffff; --card-ink2: #ccd1ea; --card-sub: rgba(255,255,255,0.15); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> [data-wx="snow"])         { background: radial-gradient(circle, rgba(255,255,255,0.75) 0 3px, rgba(255,255,255,0) 4px) 14px 8px / 131px 97px, radial-gradient(circle, rgba(255,255,255,0.6) 0 2px, rgba(255,255,255,0) 3px) 71px 53px / 89px 113px, radial-gradient(circle, rgba(255,255,255,0.5) 0 1.5px, rgba(255,255,255,0) 2.5px) 33px 27px / 61px 83px, linear-gradient(170deg, #a8bfd6, #dfe9f3); --card-ink: #1d3247; --card-ink2: #466079; --card-sub: rgba(255,255,255,0.45); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> :is([data-wx="clear-night"], [data-wx="snow-night"])) { background: radial-gradient(circle, rgba(255,255,255,0.8) 0 1.4px, rgba(255,255,255,0) 2.4px) 12px 18px / 211px 163px, radial-gradient(circle, rgba(255,255,255,0.5) 0 1px, rgba(255,255,255,0) 2px) 70px 64px / 127px 89px, radial-gradient(circle, rgba(255,255,255,0.4) 0 0.8px, rgba(255,255,255,0) 1.8px) 31px 40px / 73px 107px, linear-gradient(170deg, #10183a, #35427a); --card-ink: #ffffff; --card-ink2: #c1c9ea; --card-sub: rgba(255,255,255,0.13); }
+.widget.card[data-set]:not([data-tint]):not(.card-glass):has(> [data-wx="cloudy-night"]) { background: radial-gradient(ellipse 60% 30% at 80% 10%, rgba(150,165,205,0.45), rgba(150,165,205,0) 70%), linear-gradient(170deg, #1b2340, #465273); --card-ink: #ffffff; --card-ink2: #c6cde2; --card-sub: rgba(255,255,255,0.13); }
+
+/* ── Chores: a panel for each child, with a ring that fills ── */
+.widget.card[data-set] .cc-cols { gap: calc(12px * var(--ui-scale,1)); }
+.widget.card[data-set] .cc-col { position: relative; border: none; border-radius: calc(var(--card-r) * 0.7); padding: calc(var(--cc-font) * 0.9); background: var(--card-sub); }
+@supports (background: color-mix(in srgb, red, blue)) { .widget.card[data-set] .cc-col { background: color-mix(in srgb, var(--kid, var(--acc)) 15%, var(--set-base)); } .widget.card.card-glass[data-set] .cc-col { background: color-mix(in srgb, var(--kid, var(--acc)) 26%, transparent); } }
+.widget.card[data-set] .cc-col .cc-kid { text-align: left; padding-right: calc(var(--cc-font) * 3); min-height: calc(var(--cc-font) * 2.5); display: flex; align-items: center; flex-wrap: wrap; gap: 0.3em; }
+.widget.card[data-set] .cc-col .cc-box { border-color: var(--kid, var(--acc)); } .widget.card[data-set] .cc-col .cc-item.done .cc-box { background: var(--kid, var(--acc)); border-color: var(--kid, var(--acc)); }
+.widget.card[data-set] .cc-ring { position: absolute; top: calc(var(--cc-font) * 0.8); right: calc(var(--cc-font) * 0.8); width: calc(var(--cc-font) * 2.7); height: calc(var(--cc-font) * 2.7); border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--kid, var(--acc)) calc(var(--p) * 1%), rgba(125,135,155,0.28) 0); }
+.widget.card[data-set] .cc-ring::before { content: ''; grid-area: 1/1; width: 76%; height: 76%; border-radius: 50%; background: var(--set-base); } .widget.card.card-glass[data-set] .cc-ring::before { background: rgba(30,36,54,0.75); }
+.widget.card[data-set] .cc-ring b { grid-area: 1/1; z-index: 1; font-size: calc(var(--cc-font) * 0.78); font-weight: 700; color: var(--card-ink); } .widget.card.card-glass[data-set] .cc-ring b { color: #fff; }
+.widget.card[data-set] .cc-alldone .cc-ring b { font-size: calc(var(--cc-font) * 1.2); color: var(--kid, var(--acc)); }
+.card-cheer { position: absolute; z-index: 9000; overflow: hidden; pointer-events: none; }
+.card-cheer i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: card-cheer 2s ease-in forwards; }
+@keyframes card-cheer { 0% { opacity: 1; transform: translate(0,0) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 420px) rotate(var(--r)); } }
+
+/* ── Dinners: tonight large, the rest of the week below ── */
+.widget.card[data-set] .mp-hero { flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.15em; padding: calc(var(--mp-font) * 0.9) calc(var(--mp-font) * 1); margin-bottom: calc(var(--mp-font) * 0.5); border-radius: calc(var(--card-r) * 0.7); background: var(--card-sun) center / cover no-repeat; }
+.widget.card[data-set] .mp-hero.mp-pic { position: relative; min-height: calc(var(--mp-font) * 8); color: #fff; }
+.widget.card[data-set] .mp-hero.mp-pic::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 25%, rgba(0,0,0,0.72)); }
+.widget.card[data-set] .mp-hero > * { position: relative; }
+.widget.card[data-set] .mp-hero-day { font-size: calc(var(--mp-font) * 0.78); font-weight: 700; color: var(--acc); }
+.widget.card[data-set] .mp-hero-title { font-size: calc(var(--mp-font) * 1.5); font-weight: 700; line-height: 1.15; color: var(--card-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.widget.card[data-set] .mp-pic :is(.mp-hero-day, .mp-hero-title) { color: #fff; }
+.widget.card[data-set] .mp-none .mp-hero-title { font-size: calc(var(--mp-font) * 1.05); font-weight: 500; color: var(--card-ink2); }
+.widget.card[data-set] .mp-row { border-color: var(--card-line); }
+
+/* ── Message board: one note fills the card ── */
+.widget.card[data-set] .mb-card { border: none; background: var(--card-sun); border-radius: calc(var(--card-r) * 0.7 / var(--fit,1)); }
+@supports (background: color-mix(in srgb, red, blue)) { .widget.card.card-light[data-set] .mb-card { background: color-mix(in srgb, var(--mb-color, var(--acc)) 18%, var(--set-base)); } }
+.widget.card:is(.card-dark, .card-glass)[data-set] .mb-author { color: var(--mb-color, var(--card-ink)); }        /* a note in its writer's color turns brown on a dark surface: the name has the color there */
+.widget.card[data-set] .mb-card::before { display: none; } .widget.card[data-set] .mb-card { padding-left: calc(var(--mb-font) * 0.7); }
+.widget.card[data-set] :is(.mb-head, .mb-card-head) { --mb-font: calc(var(--mb-base, 14px) * 1.2 / var(--fit,1)); }      /* the buttons and the name keep their size when the note grows */
+.widget.card[data-set] .mb-list > .mb-card:only-child { flex: 1 0 auto; display: flex; flex-direction: column; }
+.widget.card[data-set] .mb-list > .mb-card:only-child .mb-text { margin: auto 0; font-weight: 600; line-height: 1.2; }
+
+/* ── What is behind the cards ── */
+#card-bg { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background-size: cover; background-position: center; transition: opacity .8s ease; }
+#card-bg[data-bg]:not([data-bg=""]) { opacity: 1; }
+#card-bg[data-bg="dawn"]  { background-image: linear-gradient(135deg, #ffd9c0, #f8c4d4 45%, #cfc3f2); }
+#card-bg[data-bg="sky"]   { background-image: linear-gradient(160deg, #a9d1f7, #dcecf9 60%, #f2f1e6); }
+#card-bg[data-bg="sage"]  { background-image: linear-gradient(145deg, #c6d8bf, #e3e6cf 55%, #d3ddd8); }
+#card-bg[data-bg="dusk"]  { background-image: linear-gradient(150deg, #3b2f66, #7a4a7c 55%, #c4746d); }
+#card-bg[data-bg="night"] { background-image: linear-gradient(155deg, #0d1330, #1d2650 60%, #33305e); }
+#card-bg[data-bg="photo"] { background-color: #2b3142; }
+#card-bg.night::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,26,0.66); }
+#card-bg[data-bg="night"].night::after { background: rgba(8,11,26,0.3); }
+body.blanked #card-bg { display: none; }
+
+/* ── Gentle movement: only what is new or just ticked ── */
+.widget.card .card-in { animation: card-in .45s ease both; } @keyframes card-in { from { opacity: 0; transform: translateY(0.4em); } }
+.widget.card .card-tick :is(.sl-box, .td-box, .cc-box) { animation: card-tick .4s ease; } @keyframes card-tick { 40% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .widget.card[data-set], #card-bg { transition: none; } }

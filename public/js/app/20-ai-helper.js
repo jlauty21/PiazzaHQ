@@ -20,7 +20,7 @@ async function aiSettingsDraw() {
       ${st.has_key ? `<button type="button" id="ai-remove" style="${AI_BTN};color:var(--danger,#e85454);border-color:var(--danger,#e85454)">Remove key</button>` : ''}</div></div>
     <details style="border-top:1px solid var(--border);margin:0 0 8px"><summary style="cursor:pointer;font-size:13px;font-weight:600;padding:8px 0">Model <span style="color:var(--muted);font-weight:400">(leave as it is unless the company retires it)</span></summary>
       <input class="form-input" id="ai-model" value="${escapeHtml(st.model)}" maxlength="80" autocomplete="off" spellcheck="false"></details>
-    <div id="ai-msg" style="font-size:12px;color:var(--muted);min-height:16px">${st.has_key ? 'Ready. Try it in Layout, Theme, Make or manage my themes, Describe it.' : 'No key yet.'}</div>`;
+    <div id="ai-msg" style="font-size:12px;color:var(--muted);min-height:16px">${st.has_key ? 'Ready. Try it in the layout editor: Theme, Make or manage my themes, Describe it.' : 'No key yet.'}</div>`;
 }
 function aiSettingsWire() {
   const card = $('s-ai-card');
@@ -45,7 +45,7 @@ function aiSettingsWire() {
       t.disabled = false; msg.textContent = (r && r.error) || 'Could not save. Try again.';
     }
     if (t.id === 'ai-remove') {
-      if (!confirm('Remove the AI key from this Piazza HQ? The AI features stop until you add one again.')) return;
+      if (!await appConfirm('Remove the AI key from this Piazza HQ? The AI features stop until you add one again.')) return;
       const r = await apiFetch('/api/ai-assist/settings', { method: 'PUT', body: JSON.stringify({ api_key: '' }) });
       if (r && r.ok) { showToast('Key removed'); return aiSettingsDraw(); }
       msg.textContent = (r && r.error) || 'Could not remove the key. Try again.';

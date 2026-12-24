@@ -54,6 +54,18 @@ module.exports = function registerFavoriteCards({ app, db, broadcastUpdate }) {
     broadcastUpdate('favorites');
     res.json({ ok: true });
   });
+  // The whole order at once, after a card was dragged. { ids } are the cards the person sees; one that is not among them (hidden by their profile, or added
+  // on another phone meanwhile) keeps its place, and an id that is gone is skipped.
+  app.post('/api/favorite-cards/order', (req, res) => {
+    const all = db.prepare(`SELECT id FROM favorite_cards ORDER BY sort_order, id`).all().map(c => c.id);
+    const ids = [...new Set(Array.isArray(req.body.ids) ? req.body.ids.map(Number) : [])].filter(id => all.includes(id));
+    if (!ids.length) return res.status(400).json({ error: 'ids is required' });
+    const moved = new Set(ids), order = all.map(id => (moved.has(id) ? ids.shift() : id));
+    const set = db.prepare(`UPDATE favorite_cards SET sort_order = ? WHERE id = ?`);
+    db.transaction(() => order.forEach((id, i) => set.run(i + 1, id)))();
+    broadcastUpdate('favorites');
+    res.json({ ok: true });
+  });
   app.delete('/api/favorite-cards/:id', (req, res) => {
     db.prepare(`DELETE FROM favorite_cards WHERE id = ?`).run(req.params.id);
     broadcastUpdate('favorites');

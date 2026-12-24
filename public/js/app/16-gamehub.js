@@ -179,7 +179,7 @@ async function ghGamedayDraw() {
       </div>`;
     box.querySelectorAll('.gh-gd-rm').forEach((b) => b.addEventListener('click', async () => {
       const sc = list.find((x) => x.device_id === b.dataset.dev), name = sc ? nameOf(sc) : b.dataset.dev;
-      if (!confirm(`Stop switching ${name} on game day?`)) return;
+      if (!await appConfirm(`Stop switching ${name} on game day?`)) return;
       delete map[b.dataset.dev]; draw(); await save();
     }));
     const add = $('gh-gd-add');
@@ -253,7 +253,7 @@ async function ghCalDraw() {
   }));
   root.querySelectorAll('.gh-cal-rm').forEach((b) => b.addEventListener('click', async () => {
     const name = String(b.dataset.name || '').replace(/ games$/, '');       // the feed is called "Hurricanes games"; the question reads "Take Hurricanes off ... Its games leave"
-    if (!confirm(`Take ${name} off your calendars? Its games leave every calendar.`)) return;
+    if (!await appConfirm(`Take ${name} off your calendars? Its games leave every calendar.`)) return;
     b.disabled = true;
     const r = await apiFetch('/api/feeds/' + encodeURIComponent(b.dataset.feed), { method: 'DELETE' });
     showToast(r && r.error ? r.error : `${name} removed from your calendars`);
@@ -263,7 +263,6 @@ async function ghCalDraw() {
 
 // ───────────────────────── the widget's options ─────────────────────────
 // the panel is folded into sections so it is short to scan; which ones are open is remembered while the app is open (What to show and When it appears start open)
-const _ghSecOpen = { show: true, when: true };
 // "Preview with a sample game": while on, the Live preview in the layout editor shows a made-up game (see buildPreviewUrl); the wall never does
 let ghSamplePreview = false;
 // one line that says what this widget does around a game, from its own settings: when it appears, what its rotation does, and where whole-screen switching lives
@@ -277,51 +276,34 @@ function ghHintHtml(w) {
 function ghHintRefresh(w) { const el = $('gh-hint'); if (el && w && w.type === 'gamehub') el.innerHTML = ghHintHtml(w); }
 function drawWidgetSettingsPanel_Build_gamehub(_c) {
   const { w, _st } = _c;
-  const sel = (id, opts, cur) => `<select class="form-input" id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${ghAttr(l)}</option>`).join('')}</select>`;
-  const tog = (id, label, on) => `<div class="settings-row" style="display:flex;justify-content:space-between;align-items:center"><label style="margin-bottom:0">${label}</label><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"></div>`;
   const onD = (v, d) => (v === undefined || v === null ? d : !!v);
-  const fontPx = w.ghFontPx || 20, count = w.ghCount || 6;
-  const leagues = Array.isArray(w.ghLeagues) ? w.ghLeagues : [];
-  const sec = (key, title, inner) => `<details class="gh-sec" data-sec="${key}"${_ghSecOpen[key] ? ' open' : ''} style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><summary style="font-weight:600;font-size:13px;cursor:pointer;margin-bottom:8px">${title}</summary>${inner}</details>`;
-  _st.typeSpecificHtml = `
-    <p id="gh-hint" style="font-size:12px;color:var(--muted);margin:0 0 10px">${ghHintHtml(w)}</p>
-    <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center"><label style="margin-bottom:0">Preview with a sample game ${infoBtn("Shows a made-up game on this widget in the Live preview, so you can judge its size, colors and details even when no team is playing. It is only in the preview here. The wall always shows the real scores.")}</label><input type="checkbox" id="gh-sample" ${ghSamplePreview ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"></div>
-    ${sec('show', 'What to show', `
-    <div class="settings-row"><label>View</label>${sel('gh-view', GH_VIEWS, w.ghView || 'live')}</div>
-    <div class="settings-row"><label>Teams ${infoBtn("Leave all unticked to use every team you follow. Tick some to limit this widget to them. With a rotation it can stay on this widget while one of them (or a game in a league ticked below) is playing.")}</label><div id="gh-teams" style="display:flex;flex-wrap:wrap;gap:6px 14px"><span style="font-size:12px;color:var(--muted)">Loading…</span></div></div>
-    <div class="settings-row"><label>Also watch these leagues ${infoBtn("Any game in a ticked league also counts as a game on for this widget, and fills the scoreboard. Leave all unticked to use only your teams. To list every game in them, turn off Scoreboard: only my teams.")}</label>
-      <div id="gh-lgs">${GH_LEAGUE_GROUPS.map(([g, list]) => `<details style="margin-bottom:6px"${list.some(([k]) => leagues.includes(k)) ? ' open' : ''}><summary style="font-size:13px;cursor:pointer">${ghAttr(g)}</summary><div style="display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 0 2px 14px">${list.map(([k, n]) => `<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0"><input type="checkbox" class="gh-lg" value="${k}" ${leagues.includes(k) ? 'checked' : ''} style="accent-color:var(--accent)">${ghAttr(n)}</label>`).join('')}</div></details>`).join('')}</div></div>
-    ${tog('gh-onlyf', 'Scoreboard: only my teams', onD(w.ghOnlyFollowed, true))}
-    <div class="settings-row"><label>How many rows</label><div class="range-row"><input type="range" id="gh-count" min="1" max="12" step="1" value="${count}"><span class="range-val" id="gh-count-val">${count}</span></div></div>
-    <div class="settings-row"><label>Pick'em standings</label>${sel('gh-board', [['week', 'This week'], ['season', 'Season']], w.ghPickBoard || 'week')}</div>`)}
-    ${sec('when', 'When it appears', `
-    <div class="settings-row"><label>Show it ${infoBtn("Only on game days keeps the wall clear until a followed team plays. It appears before the game starts, follows the game, and steps back after the final. Put it in a rotating group and it takes that spot only while there is a game.")}</label>
-      ${sel('gh-vis', [['today', 'Only on a day a followed team plays'], ['live', 'Only around game time'], ['always', 'Always']], w.ghVisibility || 'today')}</div>
-    <div class="settings-row" id="gh-timing"><label>Start showing (minutes before the game starts)</label><input class="form-input" id="gh-lead" type="number" min="0" max="1440" step="15" value="${w.ghLeadMin === undefined ? 120 : w.ghLeadMin}">
-      <label style="margin-top:8px">Keep the final score up for (minutes)</label><input class="form-input" id="gh-linger" type="number" min="0" max="1440" step="5" value="${w.ghLingerMin === undefined ? 30 : w.ghLingerMin}"></div>`)}
-    ${sec('details', 'Details on the card', `
-    ${tog('gh-record', 'Team records', onD(w.ghRecord, true))}${tog('gh-rank', 'College rankings', onD(w.ghRank, true))}${tog('gh-venue', 'Stadium and city', onD(w.ghVenue, true))}${tog('gh-tv', 'TV channel', onD(w.ghTv, true))}
-    ${tog('gh-odds', 'Betting line (off by default)', onD(w.ghOdds, false))}${tog('gh-last', 'Last play', onD(w.ghLastPlay, true))}${tog('gh-winp', 'Win probability bar', onD(w.ghWinProb, true))}
-    ${tog('gh-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true))}${tog('gh-colors', 'Team colors', onD(w.ghColors, true))}${tog('gh-upd', 'Show when it last updated', onD(w.ghUpdated, true))}${tog('gh-fit', 'Shrink the card to fit a small box', onD(w.ghFit, true))}${tog('gh-tapcycle', 'Tap the card to switch games', onD(w.ghTapCycle, true))}`)}
-    ${sec('alerts', 'Score announcements', `
-    <div class="settings-row"><label>Announce a score ${infoBtn("When a team you follow scores (a touchdown, a goal, a run) or its game ends, the widget can flash the score, drop a banner in the team\x27s color, or take over the whole screen for a moment. Basketball is left out because it scores every half minute. The scores come from ESPN a few seconds after the play, so use Wait for the TV if the screen would otherwise give a play away early.")}</label>${sel('gh-alert', [['off', 'Off'], ['flash', 'Flash the score'], ['banner', 'Banner'], ['full', 'Full screen']], w.ghAlert || 'off')}</div>
-    <div id="gh-alert-more">
-    <div class="settings-row"><label>It stays up for</label>${sel('gh-alert-sec', [[4, '4 seconds'], [8, '8 seconds'], [15, '15 seconds']], w.ghAlertSec || 8)}</div>
-    <div class="settings-row"><label>Wait for the TV ${infoBtn("Holds everything on this widget back by this long, so the wall does not show a play before the TV broadcast does. A TV can run a minute or more behind.")}</label>${sel('gh-alert-delay', [[0, 'No wait'], [30, '30 seconds'], [60, '1 minute'], [120, '2 minutes']], w.ghAlertDelay || 0)}</div>
-    ${tog('gh-alert-sound', 'Short chime with the announcement', onD(w.ghAlertSound, false))}
-    </div>`)}
-    ${sec('look', 'Look and updates', `
-    <div class="settings-row"><label>Check for new scores while a game is on</label>${sel('gh-refresh', [['', 'As set in Settings'], [10, 'Every 10 seconds'], [20, 'Every 20 seconds'], [30, 'Every 30 seconds'], [60, 'Every minute']], w.ghRefreshSec || '')}</div>
-    <div class="settings-row"><label>Font Size (px)</label><div class="range-row"><input type="range" id="gh-font" min="8" max="64" step="1" value="${fontPx}"><span class="range-val" id="gh-font-val">${fontPx}px</span></div></div>
-    <div class="settings-row"><label>Team logos</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button type="button" class="btn" id="gh-w-logos-btn" style="background:var(--bg);color:var(--text);border:1px solid var(--border);width:auto;margin-top:0;padding:8px 14px;font-size:13px">Download team logos</button>
-        <button type="button" class="btn" id="gh-w-logos-rm" style="background:var(--bg);color:var(--text);border:1px solid var(--border);width:auto;margin-top:0;padding:8px 14px;font-size:13px;display:none">Remove them</button>
-        <span id="gh-w-logos-status" style="font-size:12px;color:var(--muted)"></span>
-      </div></div>`)}
-    <p style="font-size:11px;color:var(--muted);margin-top:6px">Teams, team logos and the calendar are set once in Settings › Game Hub, for every screen.</p>
-    <p style="font-size:11px;color:var(--muted);margin-top:6px">${ghAttr(GH_DISCLAIMER)}</p>`;
+  const count = w.ghCount || 6, leagues = Array.isArray(w.ghLeagues) ? w.ghLeagues : [];
+  const flips = (list) => list.map(([id, label, on, help]) => wsSwitch(id, label, on, { help })).join('');
+  const minutes = (id, label, v) => wsField(label, `<input class="form-input" id="${id}" type="number" min="0" max="1440" step="5" value="${v}">`);
+  _st.typeSpecificHtml = wsGroup('', wsSelect('gh-view', 'View', GH_VIEWS.map(([v, l]) => [v, ghAttr(l)]), w.ghView || 'live')
+      + wsField('Teams', `<div id="gh-teams" class="ws-chips">${wsNote('Loading…')}</div>`)
+      + wsNote('None chosen shows every team you follow.')
+      + wsSlider('gh-count', 'How many rows', count, { min: 1, max: 12, text: count })
+      + wsSwitch('gh-sample', 'Preview with a sample game', ghSamplePreview, { help: 'Only in the preview here, never on the wall' }))
+    + wsGroup('When it appears', wsSelect('gh-vis', 'Show it', [['today', 'Only on a day a followed team plays'], ['live', 'Only around game time'], ['always', 'Always']], w.ghVisibility || 'today')
+      + `<div id="gh-timing">${minutes('gh-lead', 'Start showing (minutes before the game starts)', w.ghLeadMin === undefined ? 120 : w.ghLeadMin)}${minutes('gh-linger', 'Keep the final score up for (minutes)', w.ghLingerMin === undefined ? 30 : w.ghLingerMin)}</div>`
+      + `<p class="ws-note" id="gh-hint">${ghHintHtml(w)}</p>`)
+    + wsMore('Other leagues and standings', wsNote('A game in a chosen league also counts as a game on, and fills the scoreboard.')
+      + `<div id="gh-lgs">${GH_LEAGUE_GROUPS.map(([g, list]) => `<details${list.some(([k]) => leagues.includes(k)) ? ' open' : ''}><summary>${ghAttr(g)}</summary>${wsChips('gh-lg', list.map(([k, n]) => [k, ghAttr(n), leagues.includes(k)]))}</details>`).join('')}</div>`
+      + wsSwitch('gh-onlyf', 'Scoreboard: only my teams', onD(w.ghOnlyFollowed, true), { help: 'Off lists every game of the chosen leagues' })
+      + wsSeg('gh-board', "Pick'em standings", [['week', 'This week'], ['season', 'Season']], w.ghPickBoard || 'week'), leagues.length > 0)
+    + wsMore('Details on the card', flips([['gh-record', 'Team records', onD(w.ghRecord, true)], ['gh-rank', 'College rankings', onD(w.ghRank, true)], ['gh-venue', 'Stadium and city', onD(w.ghVenue, true)], ['gh-tv', 'TV channel', onD(w.ghTv, true)],
+      ['gh-odds', 'Betting line', onD(w.ghOdds, false)], ['gh-last', 'Last play', onD(w.ghLastPlay, true)], ['gh-winp', 'Win probability bar', onD(w.ghWinProb, true)], ['gh-upd', 'Show when it last updated', onD(w.ghUpdated, true)]]))
+    + wsMore('Score announcements', wsTiles('gh-alert', 'Announce a score', GH_ALERT_PICS, w.ghAlert || 'off')
+      + wsNote('When your team scores or its game ends. Not for basketball, which scores all the time.')
+      + `<div id="gh-alert-more">${wsSeg('gh-alert-sec', 'It stays up for', [['4', '4 s'], ['8', '8 s'], ['15', '15 s']], String(w.ghAlertSec || 8))}${wsSeg('gh-alert-delay', 'Wait for the TV', [['0', 'No wait'], ['30', '30 s'], ['60', '1 min'], ['120', '2 min']], String(w.ghAlertDelay || 0))}${wsNote('Holds the scores back, so the wall does not give a play away before the TV shows it.')}${wsSwitch('gh-alert-sound', 'Short chime with the announcement', onD(w.ghAlertSound, false))}</div>`)
+    + wsMore('Look and updates', wsSlider('gh-font', 'Text Size', w.ghFontPx || 20, { min: 8, max: 64 })
+      + flips([['gh-colors', 'Team colors', onD(w.ghColors, true)], ['gh-ghost', 'Faded team logos behind the card', onD(w.ghGhost, true)], ['gh-fit', 'Shrink the card to fit a small box', onD(w.ghFit, true)], ['gh-tapcycle', 'Tap the card to switch games', onD(w.ghTapCycle, true)]])
+      + wsSelect('gh-refresh', 'Check for new scores while a game is on', [['', 'As set in Settings'], ['10', 'Every 10 seconds'], ['20', 'Every 20 seconds'], ['30', 'Every 30 seconds'], ['60', 'Every minute']], String(w.ghRefreshSec || ''))
+      + wsField('Team logos', '<span class="ws-note" id="gh-w-logos-status"></span><div class="ws-btns"><button type="button" class="btn" id="gh-w-logos-btn">Download team logos</button><button type="button" class="btn" id="gh-w-logos-rm" style="display:none">Remove them</button></div>'))
+    + `<div class="ws-group">${wsNote('Teams, team logos and the calendar are set once in Settings › Game Hub, for every screen.')}${wsNote(ghAttr(GH_DISCLAIMER))}</div>`;
 }
+
 function drawWidgetSettingsPanel_Wire_gamehub(_c) {
   const { w } = _c;
   const set = (k, v, dflt) => { if (v === dflt) delete w[k]; else w[k] = v; };
@@ -330,7 +312,6 @@ function drawWidgetSettingsPanel_Wire_gamehub(_c) {
   $('gh-view').addEventListener('change', (e) => { w.ghView = e.target.value; });
   $('gh-vis').addEventListener('change', (e) => { w.ghVisibility = e.target.value; syncTiming(); ghHintRefresh(w); });
   syncTiming();
-  document.querySelectorAll('details.gh-sec').forEach((d) => d.addEventListener('toggle', () => { _ghSecOpen[d.dataset.sec] = d.open; }));
   $('gh-sample').addEventListener('change', (e) => {
     ghSamplePreview = e.target.checked;
     if (typeof previewOn !== 'undefined' && previewOn) updateLivePreview();
@@ -358,7 +339,7 @@ function drawWidgetSettingsPanel_Wire_gamehub(_c) {
     const box = $('gh-teams');
     if (!box || !r || !Array.isArray(r.followed)) return;
     const cur = Array.isArray(w.ghTeams) && w.ghTeams.length ? w.ghTeams : (w.ghTeam ? [w.ghTeam] : []);      // the older single team shows ticked too
-    box.innerHTML = r.followed.length ? r.followed.map((t) => { const k = t.league + ':' + t.id; return `<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0"><input type="checkbox" class="gh-tm" value="${ghAttr(k)}" ${cur.includes(k) ? 'checked' : ''}> ${ghAttr(t.name)}</label>`; }).join('') : '<span style="font-size:12px;color:var(--muted)">Follow a team in Settings first.</span>';
+    box.innerHTML = r.followed.length ? r.followed.map((t) => { const k = t.league + ':' + t.id; return `<label class="ws-chip"><input type="checkbox" class="gh-tm" value="${ghAttr(k)}"${cur.includes(k) ? ' checked' : ''}><span>${ghAttr(t.name)}</span></label>`; }).join('') : wsNote('Follow a team in Settings first.');
     box.addEventListener('change', () => {
       const all = [...box.querySelectorAll('.gh-tm')], on = all.filter((c) => c.checked).map((c) => c.value);
       delete w.ghTeam;

@@ -30,6 +30,13 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.97.0': [
+    "A simpler app: Home, Calendar, Family, Screens and More, with clean line icons.",
+    "Cards look better: color sets, icons, a weather card that shows the sky, backgrounds, and dark at night. Tap \"Card look…\" in the layout editor.",
+    "New calendar layout, \"Days with hours\", and easier settings for every widget.",
+    "Hold and drag to reorder, swipe left to remove, and tap Undo if you slip.",
+    "Other minor fixes.",
+  ],
   '1.96.0': [
     "New: Cards layout. Your widgets sit on a neat grid as rounded cards, with a new Day card. Cards snap to the grid, never overlap, and step aside when you drag one.",
     "New: a \"New layout\" wizard in Layout. It replaces the Templates tab: pick a name, a theme, Cards or Freeform, and your widgets.",
@@ -361,7 +368,7 @@ function showWhatsNewPopup(versions) {
       </ul>
     </div>`).join('');
   showSheet(`
-    <h3 style="margin:0 0 12px">✨ What's New</h3>
+    <h3 style="margin:0 0 12px">${phqIco('spark')} What's New</h3>
     <div style="max-height:60vh;overflow-y:auto">${body}</div>
     <button class="btn btn-primary" id="whatsnew-close" style="margin-top:6px">Got it</button>
   `);
@@ -421,7 +428,7 @@ window._infoTexts = {
     `Orientation and rotation here follow this physical screen — handy for a TV mounted sideways.<br><br>
     <b>Photo Screensaver</b> turns this screen into a full-screen photo slideshow.<br><br>
     <b>When to show photos</b>: <b>Not automatic</b> leaves it off (or only on the scheduled hours below). <b>When nobody touches the screen</b> starts the photos after the time you pick, and any touch brings your calendar back. <b>Always</b> makes this screen a photo frame all the time. <b>Scheduled hours</b> add time ranges (they can run past midnight, and can be limited to weekdays or weekends) when the photos also start, after a minute without a touch.<br><br>
-    <b>What it shows</b>: photos only, or photos with a clock and date in the corner you choose. <b>Photos from</b> picks a tag (every photo with that tag, or all photos) or one specific photo; tag photos in the Photos tab.<br><br>
+    <b>What it shows</b>: photos only, or photos with a clock and date in the corner you choose. <b>Photos from</b> picks a tag (every photo with that tag, or all photos) or one specific photo; tag photos in Photos.<br><br>
     <b>Preview now</b> shows it on the screen straight away so you can check the settings. Changes apply on the screen within seconds, no reboot.`,
   'tv-control-help':
     `<b>CEC</b> needs no setup — it goes out over the same HDMI cable already in use, though input-switching support varies by TV, and many computer monitors don't support CEC at all.<br><br>
@@ -439,7 +446,7 @@ window._infoTexts = {
   'cal-decor-help':
     `"Post-it notes" draws each day with events as a sticky note. The icon styles mark event days with a festive symbol instead of dots. Templates set this automatically, but you can mix and match here.`,
   'photo-interval-help':
-    `This widget's own cycle time, independent of every other photo widget's timing. Leave on the global setting (Photos tab) to keep it in sync with the rest.`,
+    `This widget's own cycle time, independent of every other photo widget's timing. Leave on the global setting (Photos) to keep it in sync with the rest.`,
   'aq-help':
     `Uses the same location as the Weather widget (Settings → Weather). Pollen data is currently only available for European locations from our free data source — it'll just show AQI/PM/UV elsewhere.`,
   'metar-help':
@@ -451,9 +458,9 @@ window._infoTexts = {
   'autorefresh-help':
     `Does a full page reload (like pressing F5) on this schedule, <b>every 6 hours by default</b> — it keeps a display that runs for weeks fresh and recovers one that got stuck. Content already updates live, so you will rarely notice it: it waits until nobody is touching the screen (and Live Edit is closed), and until the display's server is answering. Choose <b>Off</b> to never reload automatically.`,
   'date-format-help':
-    `Sets how dates read across the whole display — Agenda, Mini Calendar, Tasks due dates, the standalone Date widget, and anywhere else a date shows up. The Date widget also has its own per-widget override in Layout if you want just that one widget to differ from everything else.`,
+    `Sets how dates read across the whole display — Agenda, Mini Calendar, Tasks due dates, the standalone Date widget, and anywhere else a date shows up. The Date widget also has its own per-widget override in the layout editor if you want just that one widget to differ from everything else.`,
   'force-real-display-help':
-    `Live Editing (tap the screen, then the ✏️ icon, to select/move/resize/delete/edit widgets right on the wall display) only turns off when a URL explicitly includes <code>?preview=1</code> without also including <code>?allowEdit=1</code>. The Layout tab's own Live Edit panel uses this on purpose: its small embedded thumbnail stays glance-only (so it can't accidentally overwrite the real layout), while its "Open to Edit in New Tab" link deliberately allows real editing there. Earlier versions also guessed based on the browser's screen size, which could misfire on a screen with unusual OS-level display scaling; that guessing was removed, so this toggle generally shouldn't be needed anymore. Left here as a per-device safety net in case Live Editing is ever unexpectedly unavailable on a real screen — turning it on here doesn't affect any other screen.`,
+    `Live Editing (tap the screen, then the ✏️ icon, to select/move/resize/delete/edit widgets right on the wall display) only turns off when a URL explicitly includes <code>?preview=1</code> without also including <code>?allowEdit=1</code>. The layout editor's own Live Edit panel uses this on purpose: its small embedded thumbnail stays glance-only (so it can't accidentally overwrite the real layout), while its "Open to Edit in New Tab" link deliberately allows real editing there. Earlier versions also guessed based on the browser's screen size, which could misfire on a screen with unusual OS-level display scaling; that guessing was removed, so this toggle generally shouldn't be needed anymore. Left here as a per-device safety net in case Live Editing is ever unexpectedly unavailable on a real screen — turning it on here doesn't affect any other screen.`,
   'reachable-address-help':
     `Piazza HQ works out its own address to put in the setup screen, its QR code, and links in the daily briefing email. Leave this empty unless that address is wrong: for example when Piazza HQ runs in Docker or as a Home Assistant add-on (it can only see its own private address), or when you reach it through a name like <code>piazza.home</code> or <code>https://piazza.example.com</code>. Type the address the way a phone would, such as <code>192.168.1.20:3000</code>.`,
   'timezone-help':
@@ -469,7 +476,7 @@ window._infoTexts = {
   'photo-defaults-help':
     `<b>Brightness</b> darkens the photo with an overlay so text on top stays readable.<br><br>
     <b>Opacity</b> makes the photo itself transparent, letting the background show through.<br><br>
-    A specific Photo widget (Layout tab) or a screen's ambient mode (Devices tab) can override any of these — this section is just what's used when nothing else is set.`,
+    A specific Photo widget (in a layout) or a screen's ambient mode (Screens) can override any of these — this section is just what's used when nothing else is set.`,
   'backup-help':
     `Downloads the actual database file this device runs on, plus every uploaded photo, zipped together — not a partial export. Includes everything: events, layouts, chores, allowance history, PIN, all settings.<br><br>
     To restore one — from this device or another Piazza HQ install — use the Restore section right below Download here. It replaces everything currently on the device with what's in the backup, so it asks for confirmation first, and keeps a safety copy of what was there immediately before in case anything needs to be undone by hand.`,
@@ -533,11 +540,52 @@ function renderColorSwatches(containerId, customInputId, currentValue, onChange)
 // ── Toast ─────────────────────────────────────────────────────────────────────
 function showToast(msg, durationMs = 2200) {
   const t = $('toast');
-  t.textContent = msg;
+  phqSay(t, msg);
   t.classList.add('show');
   clearTimeout(t._hideTimer);
   t._hideTimer = setTimeout(() => t.classList.remove('show'), durationMs);
 }
+
+// Deleting with a way back. The server keeps what was deleted for two minutes (src/undo.js); the message offers Undo for 7 seconds.
+// redraw: draws the list again, now and after an undo (then it is called with true). seen: a selector that says the list is still on screen, so an undo never pulls someone back to a page
+// they have left. Returns false (and says why) when the delete did not work.
+async function deleteWithUndo(path, msg, redraw, seen) {
+  const r = await apiFetch(path + (path.includes('?') ? '&' : '?') + 'undo=1', { method: 'DELETE' });
+  if (saveFailed(r)) { showToast('❌ ' + ((r && r.error) || 'Could not delete. Check the connection and try again.')); return false; }
+  if (redraw) await redraw();
+  showUndoToast(msg, r && r.undo, () => { if (redraw && (!seen || document.querySelector(seen))) redraw(true); });
+  return true;
+}
+function showUndoToast(msg, token, after) {
+  if (!token) return showToast(msg);
+  showToast('', 7000);
+  const t = $('toast');
+  const text = document.createElement('span'), b = document.createElement('button');
+  text.textContent = msg; b.type = 'button'; b.textContent = 'Undo'; b.className = 'toast-undo';
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    const r = await apiFetch('/api/undo/' + token, { method: 'POST', body: '{}' });
+    if (saveFailed(r)) return showToast('❌ ' + ((r && r.error) || 'Could not bring it back.'));
+    showToast('Brought back ✓');
+    if (after) after();
+  });
+  t.append(text, b);
+}
+
+// ── Saved indicator ──
+// Settings and the layout editor save on their own as you change things, so instead of a Save button they say what happened: 'saving', 'saved', or 'failed'
+// (which stays up, and tapping it tries again).
+let _savePillTimer = null;
+function saveState(state, retry) {
+  const p = $('save-pill');
+  if (!p) return;
+  clearTimeout(_savePillTimer);
+  p.className = 'save-pill show ' + state;
+  p.textContent = state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Not saved. Tap to try again';
+  p.onclick = state === 'failed' && retry ? () => retry() : null;
+  if (state === 'saved') _savePillTimer = setTimeout(() => p.classList.remove('show'), 1800);
+}
+const saveFailed = (r) => !!(r && (r.__networkError || r.__authFailed || r.__parseError || r.error));
 
 // ── Reusable collapsible accordion ────────────────────────────────────────────
 // Renders a tappable section header that expands its content; opening one section
@@ -637,7 +685,7 @@ function wireTodoListsManager() {
       return { source: google ? 'google' : 'todoist', id: String(p.id), name: google ? String(p.name).replace(/^Google Tasks:\s*/, '') : String(p.name) };
     }).filter((o) => !already.has(o.source + '|' + o.id));
     if (!opts.length) {
-      panel.innerHTML = '<div style="font-size:12px;color:var(--muted)">' + (Array.isArray(r) ? 'Every list you have is already linked.' : 'Nothing to link yet. Connect Todoist or Google Tasks first (Settings > Data Sources).' + (r && r.error ? ' (' + escapeHtml(r.error) + ')' : '')) + '</div>';
+      panel.innerHTML = '<div style="font-size:12px;color:var(--muted)">' + (Array.isArray(r) ? 'Every list you have is already linked.' : 'Nothing to link yet. Connect Todoist or Google Tasks first (Settings > Lists & Tasks).' + (r && r.error ? ' (' + escapeHtml(r.error) + ')' : '')) + '</div>';
       return;
     }
     panel.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Choose a list to link</div>' + opts.map((o, i) =>
@@ -656,10 +704,8 @@ function wireTodoListsManager() {
     btn.addEventListener('click', async () => {
       const linked = btn.dataset.listSource;
       const svc = linked === 'google' ? 'Google Tasks' : 'Todoist';
-      if (linked ? !confirm(`Remove the link to "${btn.dataset.listName}"? The list in ${svc} stays exactly as it is.`) : !confirm(`Delete "${btn.dataset.listName}" and all its items? This can't be undone.`)) return;
-      await apiFetch(`/api/todo-lists/${btn.dataset.listId}`, { method: 'DELETE' });
-      showToast(linked ? 'Link removed ✓' : 'List deleted ✓');
-      renderTodoTab();   // this manager lives on the Family Hub To-Do tab: redraw that tab, not Settings
+      if (linked ? !await appConfirm(`Remove the link to "${btn.dataset.listName}"? The list in ${svc} stays exactly as it is.`) : !await appConfirm(`Delete "${btn.dataset.listName}" and all its items?`)) return;
+      await deleteWithUndo(`/api/todo-lists/${btn.dataset.listId}`, linked ? 'Link removed ✓' : 'List deleted ✓', renderTodoTab, '#todo-lists-manager');   // this manager lives on the Family Hub To-Do tab: redraw that tab, not Settings
     });
   });
 
@@ -674,17 +720,8 @@ function wireTodoListsManager() {
     if (itemsContainer) {
       const emptyMsg = itemsContainer.querySelector('p');
       if (emptyMsg) emptyMsg.remove();
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px';
-      row.dataset.itemId = r.id;
-      row.innerHTML = `
-        <input type="checkbox" class="todo-item-done" data-item-id="${r.id}" style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0">
-        <span style="flex:1">${escapeHtml(text)}</span>
-        <button type="button" class="icon-btn del small todo-item-del" data-item-id="${r.id}" title="Delete item">🗑️</button>
-      `;
-      itemsContainer.appendChild(row);
-      row.querySelector('.todo-item-done').addEventListener('change', (e) => toggleTodoItemDone(r.id, e.target.checked));
-      row.querySelector('.todo-item-del').addEventListener('click', () => deleteTodoItem(r.id));
+      itemsContainer.insertAdjacentHTML('beforeend', itemRowHtml('todo', { id: r.id, text, done: false }));
+      wireTodoItemRow(itemsContainer.lastElementChild);
       updateTodoListCount(listId);
     }
   }
@@ -693,7 +730,7 @@ function wireTodoListsManager() {
     const itemsContainer = document.getElementById(`todo-items-${listId}`);
     const sub = manager.querySelector(`.acc-section[data-acc="todolist-${listId}"] .acc-sub`);
     if (sub && itemsContainer) {
-      const count = itemsContainer.querySelectorAll('[data-item-id]').length;
+      const count = itemsContainer.querySelectorAll('.item-row').length;
       sub.textContent = `${count} item${count===1?'':'s'}`;
     }
   }
@@ -702,21 +739,19 @@ function wireTodoListsManager() {
     const res = await apiFetch(`/api/todo-items/${itemId}`, { method: 'PUT', body: JSON.stringify({ done }) });
     const row = manager.querySelector(`[data-item-id="${itemId}"]`);
     if (res && res.error) { showToast('❌ ' + res.error); const cb = row && row.querySelector('.todo-item-done'); if (cb) cb.checked = !done; return; }
-    const span = row ? row.querySelector('span') : null;
-    if (span) {
-      span.style.textDecoration = done ? 'line-through' : '';
-      span.style.color = done ? 'var(--muted)' : '';
-    }
   }
 
   async function deleteTodoItem(itemId) {
     const row = manager.querySelector(`[data-item-id="${itemId}"]`);
     const listSection = row ? row.closest('.acc-section') : null;
     const listId = listSection ? listSection.dataset.acc.replace(/^todolist-/, '') : null;
-    const res = await apiFetch(`/api/todo-items/${itemId}`, { method: 'DELETE' });
-    if (res && res.error) { showToast('❌ ' + res.error); return; }
-    if (row) row.remove();
-    if (listId) updateTodoListCount(listId);
+    let next = null, home = null;
+    await deleteWithUndo(`/api/todo-items/${itemId}`, 'Item deleted', (undone) => {      // the row itself goes and comes back, so open lists stay open
+      if (!row) return;
+      if (!undone) { home = row.parentElement; next = row.nextElementSibling; row.remove(); }
+      else if (home && home.isConnected) home.insertBefore(row, next && next.parentElement === home ? next : null);
+      if (listId) updateTodoListCount(listId);
+    });
   }
 
   manager.querySelectorAll('.todo-item-add-btn').forEach(btn => {
@@ -725,12 +760,13 @@ function wireTodoListsManager() {
   manager.querySelectorAll('.todo-item-input').forEach(inp => {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTodoItem(inp.dataset.listId); });
   });
-  manager.querySelectorAll('.todo-item-done').forEach(cb => {
-    cb.addEventListener('change', (e) => toggleTodoItemDone(cb.dataset.itemId, e.target.checked));
-  });
-  manager.querySelectorAll('.todo-item-del').forEach(btn => {
-    btn.addEventListener('click', () => deleteTodoItem(btn.dataset.itemId));
-  });
+  function wireTodoItemRow(row) {
+    const id = row.dataset.itemId;
+    row.querySelector('.todo-item-done').addEventListener('change', (e) => toggleTodoItemDone(id, e.target.checked));
+    row.querySelector('.todo-item-del').addEventListener('click', () => deleteTodoItem(id));
+    wireRowSwipe(row, { left: () => deleteTodoItem(id) });
+  }
+  manager.querySelectorAll('.item-row').forEach(wireTodoItemRow);
 }
 
 function wireScreenSettingsAccordions() {
@@ -872,7 +908,7 @@ function wireProfileSwipes() {
 }
 
 async function deleteDisplayById(id, name) {
-  if (!confirm(`Remove "${name}"? Its layout will be deleted. This can't be undone.`)) {
+  if (!await appConfirm(`Remove "${name}"? Its layout will be deleted. This can't be undone.`)) {
     renderLayoutProfilesSubTab(); // reset any swipe transform
     return;
   }
@@ -891,41 +927,71 @@ async function duplicateDisplayById(id, name) {
 // Turns the flat Settings markup (a series of .section-header + .settings-card
 // blocks) into a collapsible accordion. Each header becomes a tappable section;
 // opening one closes the others. "Advanced" sections are tucked behind a toggle.
+// Line icons, drawn like the ones in the bottom bar (24 x 24, stroke only).
 const SETTINGS_ICONS = {
-  'General':'🏠', 'Display':'🖥️', 'Photo Widget Defaults':'🖼️', 'Features & Family Hub':'✨', 'Weather':'☀️', 'Calendar Sync':'🔄', 'Todoist':'✅', 'Google Tasks':'☑️', 'To-Do Lists':'📝',
-  'Stocks':'📈', 'News':'📰', 'Daily Briefing':'✉️', 'Feedback & Ideas':'💬', 'Version & License':'⬆️', 'Security':'🔒', 'Multi-Device':'🖥️', 'Home Assistant':'🏠', 'Cameras':'📷', 'Home Assistant Control':'🏠', 'Severe Weather Alerts':'⚠️', 'App Preferences':'📱', 'Beta Checklist':'✅',
-  'Support the Project':'☕',
-  'Push to iCloud Calendar':'📅', 'Push to Google Calendar':'📅', 'Handwriting input':'✍️',
-  'Family profiles':'👥', 'Game Hub':'🏟️', 'Appointment Alerts':'🔔', 'AI':'🤖',
+  'Features & Family Hub': 'M4 7.5l2 2 3.5-4M13 7.5h7M4 16.5l2 2 3.5-4M13 16.5h7',
+  'Family profiles': 'M8.5 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M16 11a2.5 2.5 0 100-5M17 14.2c2.3.4 4 2.2 4 4.8',
+  'Get the app': 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM12 7v6.5M9.2 11L12 13.7 14.8 11M10.5 18h3',
+  'Display & Appearance': 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
+  'Weather & News': 'M7 18.5h10a4 4 0 00.5-7.97A6 6 0 006 11.6 3.5 3.5 0 007 18.5z',
+  'Game Hub': 'M8 4h8v5a4 4 0 01-8 0zM8 5.5H4.5c0 3 1.2 4.5 3.7 4.7M16 5.5h3.5c0 3-1.2 4.5-3.7 4.7M12 13v4M8.5 20h7M10 17h4v3h-4z',
+  'Calendars': 'M4 5.5h16V20H4zM4 10h16M8.5 3.5v4M15.5 3.5v4',
+  'Lists & Tasks': 'M5 4h14v16H5zM8.5 9l1.2 1.2L12 8M14 9.5h2M8.5 15l1.2 1.2L12 14M14 15.5h2',
+  'Smart Home': 'M4 11l8-7 8 7v9H4zM12 17v-4M9.5 14.5a3.5 3.5 0 015 0',
+  'App Preferences': 'M4 7h9M18 7h2M4 17h2M11 17h9M15.5 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM8.5 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+  'Security': 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3M12 14.5v2.5',
+  'Advanced': 'M14.5 6.5a4 4 0 005 5L11 20a2.1 2.1 0 01-3-3l8.5-8.5M14.5 6.5L17 4a4.5 4.5 0 00-5.5 6',
+  'Feedback & Ideas': 'M4 5.5h16v11H11l-4.5 3.5v-3.5H4z',
+  'Support the Project': 'M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0112 7.5 4.2 4.2 0 0119.5 10c0 5.4-7.5 10-7.5 10z',
+  'Display': 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
+  'Photo Widget Defaults': 'M3.5 5h17v14h-17zM4 16.5l4.5-4.5 3.5 3.5 3-3 5 4.5M15.5 9.5h.01',
+  'Custom Theme': 'M12 3.5a8.5 8.5 0 100 17c1.5 0 2-1 1.5-2-.6-1.3.2-2.5 1.5-2.5h2a3.5 3.5 0 003.5-3.5c0-5-3.8-9-8.5-9zM8 11h.01M11 7.5h.01M15.5 8.5h.01',
+  'Handwriting input': 'M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3',
+  'Weather': 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
+  'Severe Weather Alerts': 'M12 4l9 16H3zM12 10v4.5M12 17.3h.01',
+  'Travel Time': 'M5 16v3M19 16v3M4 16v-4l2-5.5h12L20 12v4zM4 12h16M7.5 14h.01M16.5 14h.01',
+  'News': 'M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4',
+  'Stocks': 'M4 17l5-5 3.5 3L20 7M15 7h5v5',
+  'Calendar Sync': 'M19.5 10A8 8 0 005 8M4.5 14A8 8 0 0019 16M5 4v4h4M19 20v-4h-4',
+  'Push to iCloud Calendar': 'M12 16V8M9 10.5L12 7.5l3 3M5 13v6.5h14V13',
+  'Push to Google Calendar': 'M12 16V8M9 10.5L12 7.5l3 3M5 13v6.5h14V13',
+  'Appointment Alerts': 'M6 16.5V11a6 6 0 0112 0v5.5l1.5 1.5h-15zM10 20.5h4',
+  'Todoist': 'M4 12l5 5L20 6.5',
+  'Google Tasks': 'M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM8.5 12l2.5 2.5 4.5-5',
+  'Home Assistant': 'M4 11l8-7 8 7v9H4zM12 17v-4M9.5 14.5a3.5 3.5 0 015 0',
+  'Home Assistant Control': 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4',
+  'Cameras': 'M3.5 8h11v9h-11zM14.5 11.5l6-3v8l-6-3',
+  'Voice Control (Siri Shortcuts)': 'M12 14.5a3 3 0 003-3v-5a3 3 0 00-6 0v5a3 3 0 003 3zM6 11.5a6 6 0 0012 0M12 17.5V21',
+  'Version & License': 'M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19.5h14',
+  'Multi-Device': 'M3 5h12v9H3zM7 18h4M17 9h4v10h-4z',
+  'Daily Briefing': 'M4 6h16v12.5H4zM4.5 7l7.5 6 7.5-6',
+  'Backup': 'M12 4.5v10M8 11l4 4 4-4M5 19.5h14',
+  'Update Backups': 'M4 5h16v4H4zM5.5 9v10.5h13V9M10 13h4',
+  'Beta Checklist': 'M4 7.5l2 2 3.5-4M13 7.5h7M4 16.5l2 2 3.5-4M13 16.5h7',
+  'AI': 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8zM18.5 16v4M16.5 18h4',
 };
-// Sections nested inside a named group's own mini-accordion, rather than
-// sitting as top-level accordion items — cuts the scanning distance for a
-// long Settings list without needing another tab. "Advanced" is deliberately
-// inserted at the very end (matches its long-standing position); other
-// groups insert in-place, where their first member would have appeared.
-// Feedback & Ideas and Support the Project are deliberately NOT listed here —
-// the developer's ask: pull both out of Advanced into their own standalone top-level
-// entries, but keep them at the very bottom of the whole list (neither is
-// something a user browses to routinely). See BOTTOM_ANCHORED_SECTIONS below
-// for how that bottom placement is actually enforced.
+const settingsIcon = (label) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SETTINGS_ICONS[label] || 'M12 12h.01'}"/></svg>`;
+// Sections that sit inside another one (its page lists them), instead of in the main list.
 const SETTINGS_GROUPS = {
+  'Appointment Alerts':     'Calendars',
+  'Home Assistant Control': 'Smart Home',
   'Display':               'Display & Appearance',
   'Photo Widget Defaults': 'Display & Appearance',
   'Custom Theme':          'Display & Appearance',
-  'Weather':                 'Data Sources',
-  'Travel Time':             'Data Sources',
-  'News':                    'Data Sources',
-  'Stocks':                  'Data Sources',
-  'Todoist':                 'Data Sources',
-  'Google Tasks':            'Data Sources',
-  'Home Assistant':          'Data Sources',
-  'Cameras':                 'Data Sources',
-  'Severe Weather Alerts':   'Data Sources',
-  'Calendar Sync':           'Data Sources',
-  'Push to iCloud Calendar': 'Data Sources',
-  'Push to Google Calendar': 'Data Sources',
-  'Handwriting input':       'Data Sources',
-  'Voice Control (Siri Shortcuts)': 'Data Sources',
+  'Weather':                 'Weather & News',
+  'Travel Time':             'Weather & News',
+  'News':                    'Weather & News',
+  'Stocks':                  'Weather & News',
+  'Todoist':                 'Lists & Tasks',
+  'Google Tasks':            'Lists & Tasks',
+  'Home Assistant':          'Smart Home',
+  'Cameras':                 'Smart Home',
+  'Severe Weather Alerts':   'Weather & News',
+  'Calendar Sync':           'Calendars',
+  'Push to iCloud Calendar': 'Calendars',
+  'Push to Google Calendar': 'Calendars',
+  'Handwriting input':       'Display & Appearance',
+  'Voice Control (Siri Shortcuts)': 'Smart Home',
   'Version & License':  'Advanced', // was 'Software Update' — stale after that section got renamed; fixed here too
   'Multi-Device':       'Advanced',
   'Daily Briefing':     'Advanced',
@@ -934,14 +1000,13 @@ const SETTINGS_GROUPS = {
   'Beta Checklist':     'Advanced',
   'AI':                 'Advanced',
 };
-// Standalone top-level sections (not part of any named group) that should
-// still consistently sit at the very bottom of the whole accordion,
-// regardless of where their own section-header happens to live in the
-// source markup. Order in this array is the order they'll render in —
-// last item is the bottom-most link. Applied as a final pass in
-// transformSettingsToAccordion(), AFTER the Advanced group's own
-// end-of-list placement, so both of these end up below Advanced too.
-const BOTTOM_ANCHORED_SECTIONS = ['Feedback & Ideas', 'Support the Project'];
+// The main list: four headings and what is under each, in this order. A section that is not named here lands at the end of System.
+const SETTINGS_HEADINGS = [
+  ['Home & Family', ['Features & Family Hub', 'Family profiles', 'Get the app']],
+  ['Screens & Look', ['Display & Appearance', 'Weather & News', 'Game Hub']],
+  ['Connections', ['Calendars', 'Lists & Tasks', 'Smart Home']],
+  ['System', ['App Preferences', 'Security', 'Advanced', 'Feedback & Ideas', 'Support the Project']],
+];
 // Settings sections with no meaning inside a shared, resettable demo instance —
 // every one of these either drives an external integration, a credential, the
 // update/host machinery, or the app PIN, all of which the demo server also
@@ -1003,11 +1068,7 @@ function initAppDemo(v) {
     }
   }
 }
-const SETTINGS_GROUP_META = {
-  'Display & Appearance': { icon: '🖥️', summary: 'Display behavior, photo defaults, custom theme', deferToEnd: false },
-  'Data Sources':         { icon: '🔌', summary: 'Weather, news, stocks, calendars, Home Assistant, Todoist, handwriting', deferToEnd: false },
-  'Advanced':             { icon: '⚙︎', summary: 'Version & license, multi-device, AI, briefing, feedback, backup', deferToEnd: true },
-};
+const SETTINGS_GROUP_NAMES = ['Display & Appearance', 'Weather & News', 'Calendars', 'Lists & Tasks', 'Smart Home', 'Advanced'];      // sections that hold other sections
 // Settings Search — synonym expansion table. This is the "broad concept"
 // layer: the index itself is auto-scraped from the live DOM (every
 // .settings-row label + its ⓘ tooltip text) so a new setting is searchable
@@ -1133,10 +1194,9 @@ function buildSettingsSearchIndex() {
   // (Display & Appearance / Data Sources / Advanced) — those just contain a
   // nested accordion of the real sections, nothing to index on the wrapper
   // itself.
-  const groupNames = Object.keys(SETTINGS_GROUP_META);
   acc.querySelectorAll('.acc-section[data-acc]').forEach(sec => {
     const sectionLabel = sec.dataset.acc;
-    if (groupNames.includes(sectionLabel)) return; // group wrapper, not a leaf
+    if (SETTINGS_GROUP_NAMES.includes(sectionLabel)) return; // group wrapper, not a leaf
     const groupLabel = SETTINGS_GROUPS[sectionLabel] || null;
     const toggleBtn = sec.querySelector(':scope > .acc-head');
     if (!toggleBtn) return;
@@ -1152,7 +1212,7 @@ function buildSettingsSearchIndex() {
     });
 
     sec.querySelectorAll('.settings-row').forEach(row => {
-      const labelEl = row.querySelector(':scope > label');
+      const labelEl = row.querySelector(':scope > label, :scope > div:first-child > label');            // a switch row keeps its label in a box of its own
       if (!labelEl) return;
       const labelClone = labelEl.cloneNode(true);
       labelClone.querySelectorAll('.info-btn').forEach(b => b.remove());
@@ -1163,7 +1223,7 @@ function buildSettingsSearchIndex() {
       // e.g. "OpenWeatherMap" is only mentioned in the Weather Source
       // tooltip, not the label itself.
       let tooltipText = '';
-      const infoBtnEl = row.querySelector(':scope > label .info-btn');
+      const infoBtnEl = labelEl.querySelector('.info-btn');
       if (infoBtnEl) {
         const m = /showInfoPopup\('([^']+)'\)/.exec(infoBtnEl.getAttribute('onclick') || '');
         if (m && window._infoTexts && window._infoTexts[m[1]]) {
@@ -1228,17 +1288,15 @@ function jumpToSettingsResult(entry) {
   if (entry.sectionToggleBtn && !entry.sectionToggleBtn.closest('.acc-section').classList.contains('open')) {
     entry.sectionToggleBtn.click();
   }
-  const target = entry.rowEl || entry.sectionToggleBtn;
-  if (!target) return;
+  const target = entry.rowEl;
+  if (!target) return;                                                    // a whole section: its page is open, nothing in it to point at
   // Give the accordion's own open animation/layout a beat to settle before
   // measuring scroll position.
   setTimeout(() => {
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const flashEl = entry.rowEl || entry.sectionToggleBtn.closest('.acc-section');
-    const flashClass = entry.rowEl ? 'settings-row-flash' : 'acc-section-flash';
-    flashEl.classList.remove(flashClass); void flashEl.offsetWidth; // restart animation if re-triggered
-    flashEl.classList.add(flashClass);
-    setTimeout(() => flashEl.classList.remove(flashClass), 1700);
+    target.classList.remove('settings-row-flash'); void target.offsetWidth; // restart animation if re-triggered
+    target.classList.add('settings-row-flash');
+    setTimeout(() => target.classList.remove('settings-row-flash'), 1700);
   }, 120);
 }
 
@@ -1332,86 +1390,71 @@ function transformSettingsToAccordion() {
     return { label, header: h, nodes };
   });
 
-  const accId = 'settings-accordion';
-  const acc = document.createElement('div');
-  acc.className = 'accordion'; acc.id = accId;
-
-  // Each named group gets its own wrapper acc-section + inner mini-accordion,
-  // built lazily the first time one of its member sections is encountered.
-  const groupInner = {};   // groupName -> inner accordion element
-  const groupWrapper = {}; // groupName -> outer acc-section element (the group itself)
-  function getOrCreateGroup(groupName) {
-    if (groupInner[groupName]) return groupInner[groupName];
-    const inner = document.createElement('div');
-    inner.className = 'accordion'; inner.id = 'settings-accordion-' + groupName.replace(/\W+/g, '-').toLowerCase();
-    groupInner[groupName] = inner;
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'acc-section'; wrapper.dataset.acc = groupName;
-    const body = document.createElement('div');
-    body.className = 'acc-body'; body.dataset.accBody = groupName;
-    body.style.display = 'none';
-    body.appendChild(inner);
-    const meta = SETTINGS_GROUP_META[groupName] || { icon: '📁', summary: '' };
-    wrapper.innerHTML = `<button class="acc-head" data-acc-toggle="${groupName}">
-      <span class="acc-ic">${meta.icon}</span>
-      <span class="acc-text"><span class="acc-label">${groupName}</span><span class="acc-sub">${meta.summary}</span></span>
-      <span class="acc-caret">▸</span></button>`;
-    wrapper.appendChild(body);
-    groupWrapper[groupName] = wrapper;
-
-    if (!meta.deferToEnd) acc.appendChild(wrapper); // in-place: right where this group's first member appears
-    return inner;
-  }
-
-  groups.forEach(g => {
+  // One row per section. A row opens as a page of its own (wireSettingsPages); a group's page is a list of rows again.
+  const makeSection = (label, nodes) => {
     const sec = document.createElement('div');
-    sec.className = 'acc-section'; sec.dataset.acc = g.label;
-    // Default ALL sections collapsed — they only open when the user taps them.
-    const open = false;
-    const body = document.createElement('div');
-    body.className = 'acc-body'; body.dataset.accBody = g.label;
-    if (!open) body.style.display = 'none';
-    g.nodes.forEach(node => body.appendChild(node));
-    sec.innerHTML = `<button class="acc-head" data-acc-toggle="${g.label}">
-      <span class="acc-ic">${SETTINGS_ICONS[g.label] || '•'}</span>
-      <span class="acc-text"><span class="acc-label">${g.label}</span></span>
-      <span class="acc-caret">${open ? '▾' : '▸'}</span></button>`;
-    sec.appendChild(body);
+    sec.className = 'acc-section'; sec.dataset.acc = label;
+    sec.innerHTML = `<button class="acc-head" data-acc-toggle="${label}" aria-expanded="false">
+      <span class="acc-ic">${settingsIcon(label)}</span>
+      <span class="acc-text"><span class="acc-label">${label}</span></span>
+      <span class="acc-caret" aria-hidden="true"></span></button><div class="acc-body" data-acc-body="${label}" style="display:none"></div>`;
+    nodes.forEach((n) => sec.lastElementChild.appendChild(n));
+    return sec;
+  };
+  const top = {}, lists = {};                                               // label -> its row in the main list; group -> the list on its page
+  groups.forEach((g) => {
     g.header.remove();
-
-    const groupName = SETTINGS_GROUPS[g.label];
-    if (groupName) getOrCreateGroup(groupName).appendChild(sec);
-    else acc.appendChild(sec);
-  });
-
-  // Groups deferred to the end (currently just Advanced) get appended now,
-  // after every ungrouped/in-place section — matches Advanced's long-standing
-  // position at the bottom of the list.
-  Object.keys(SETTINGS_GROUP_META).forEach(groupName => {
-    if (SETTINGS_GROUP_META[groupName].deferToEnd && groupWrapper[groupName]) {
-      acc.appendChild(groupWrapper[groupName]);
+    const sec = makeSection(g.label, g.nodes), group = SETTINGS_GROUPS[g.label];
+    if (!group) { top[g.label] = sec; return; }
+    if (!lists[group]) {
+      lists[group] = document.createElement('div');
+      lists[group].className = 'accordion settings-list'; lists[group].id = 'settings-accordion-' + group.replace(/\W+/g, '-').toLowerCase();
+      top[group] = makeSection(group, [lists[group]]);
     }
+    lists[group].appendChild(sec);
   });
 
-  // Explicit bottom-anchored standalone sections (Feedback & Ideas, Support
-  // the Project) — moved here LAST, in BOTTOM_ANCHORED_SECTIONS' own order,
-  // so they consistently sit below even the just-appended Advanced group
-  // regardless of where their own section-header sits in the source
-  // markup. appendChild on an already-present node moves it rather than
-  // duplicating it, so this is a pure reorder, not a second copy.
-  BOTTOM_ANCHORED_SECTIONS.forEach(label => {
-    const sec = acc.querySelector(`:scope > .acc-section[data-acc="${CSS.escape(label)}"]`);
-    if (sec) acc.appendChild(sec);
+  const acc = document.createElement('div');
+  acc.className = 'accordion settings-list'; acc.id = 'settings-accordion';
+  const named = SETTINGS_HEADINGS.flatMap((h) => h[1]);
+  SETTINGS_HEADINGS.forEach(([heading, labels], i) => {
+    const all = labels.concat(i === SETTINGS_HEADINGS.length - 1 ? Object.keys(top).filter((l) => !named.includes(l)) : []).filter((l) => top[l]);
+    if (!all.length) return;
+    const h = document.createElement('div'); h.className = 'settings-heading'; h.textContent = heading; acc.appendChild(h);
+    all.forEach((l) => acc.appendChild(top[l]));
+    acc.lastElementChild.classList.add('set-last');
   });
 
-  // Insert the accordion where the first header used to be (before the Save button).
-  const saveBtn = content.querySelector('.settings-save');
-  content.insertBefore(acc, saveBtn);
+  // Insert the list where the first header used to be (before the Sign Out button).
+  content.insertBefore(acc, content.querySelector('.settings-save'));
+  wireSettingsPages(acc);
+}
 
-  // Wire the outer accordion and every group's own inner mini-accordion independently.
-  wireAccordion(accId);
-  Object.keys(groupInner).forEach(groupName => wireAccordion(groupInner[groupName].id));
+// A tapped section fills the page: the rest of the list, the search box and Sign Out step aside (css: .paged, .settings-paged) and its row becomes the title with a
+// back arrow. The markup and the "open" class are the accordion's own, so search, "open this section" and the tests work on it as before.
+function wireSettingsPages(root) {
+  const content = $('content'), lists = [root, ...root.querySelectorAll('.settings-list')];
+  const own = (list) => [...list.children].filter((el) => el.classList.contains('acc-section'));
+  const set = (sec, open) => {
+    sec.classList.toggle('open', open);
+    sec.querySelector(':scope > .acc-body').style.display = open ? '' : 'none';
+    sec.querySelector(':scope > .acc-head').setAttribute('aria-expanded', open);
+    if (!open) sec.querySelectorAll('.settings-list > .acc-section.open').forEach((s) => set(s, false));
+  };
+  lists.forEach((list) => {
+    let from = 0;                                                           // how far down the list was, for the way back
+    own(list).forEach((sec) => sec.querySelector(':scope > .acc-head').addEventListener('click', () => {
+      const open = !sec.classList.contains('open'), hadPage = list.classList.contains('paged');
+      if (open && !hadPage) from = content.scrollTop;
+      own(list).forEach((s) => { if (s !== sec) set(s, false); });
+      set(sec, open);
+      lists.forEach((l) => l.classList.toggle('paged', own(l).some((s) => s.classList.contains('open'))));
+      root.querySelectorAll('.acc-section').forEach((s) => s.classList.toggle('sub-open', !!s.querySelector(':scope > .acc-body > .settings-list.paged')));
+      content.classList.toggle('settings-paged', root.classList.contains('paged'));
+      content.scrollTop = open ? 0 : from;
+    }));
+  });
+  content.classList.remove('settings-paged');
 }
 
 // Re-render the Settings tab WITHOUT throwing the user back to the top: it

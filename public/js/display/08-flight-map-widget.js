@@ -47,14 +47,14 @@ function renderFlightMapAdvancedSettings(w) {
         Military only ${infoBtn("Drop civil aircraft that happen to share an ICAO type — e.g. civil aircraft that happen to share an ICAO type with a military variant.")}
       </label>
       <div id="fm-center-row" style="margin-top:10px" ${filterMode === 'radius' ? 'hidden' : ''}>
-        <label style="font-size:12px;opacity:.8">Centre the map on (optional)</label>
+        <label style="font-size:12px;opacity:.8">Center the map on</label>
         <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
           <input type="text" id="fm-cplace" placeholder="City, airport, or ZIP" value="${escapeHtmlD(f.centerLabel || '')}" style="flex:1;min-width:0">
           <button type="button" id="fm-cgo" style="flex:0 0 auto;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer">Set</button>
           <button type="button" id="fm-chome" style="flex:0 0 auto;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer">Home</button>
           <button type="button" id="fm-cclear" style="flex:0 0 auto;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer">Clear</button>
         </div>
-        <p class="was-hint" id="fm-cplace-hint">${f.centerLat != null && f.centerLon != null && f.centerLat !== '' ? '📍 ' + (f.centerLabel || ((+f.centerLat).toFixed(2) + ', ' + (+f.centerLon).toFixed(2))) : 'Type a place and press Set (or Enter). Blank = a fixed near-hemisphere view.'}</p>
+        <p class="was-hint" id="fm-cplace-hint">${f.centerLat != null && f.centerLon != null && f.centerLat !== '' ? '' + (f.centerLabel || ((+f.centerLat).toFixed(2) + ', ' + (+f.centerLon).toFixed(2))) : 'Type a place and press Set (or Enter). Blank = a fixed near-hemisphere view.'}</p>
         <!-- Only type/mil/squawk modes use this span — airline/radius modes size
              the view off "Search radius" instead (fmDesiredView checks radiusNm
              first), so this slider would silently do nothing there. -->
@@ -208,7 +208,7 @@ function wireFlightMapAdvancedSettings(w) {
     w.fmFilter = base; save();
     const hint = $('fm-cplace-hint');
     if (hint) hint.textContent = ok
-      ? ('📍 ' + (label || ((+lat).toFixed(2) + ', ' + (+lon).toFixed(2))))
+      ? ('' + (label || ((+lat).toFixed(2) + ', ' + (+lon).toFixed(2))))
       : 'Type a place and press Set (or Enter). Blank = a fixed near-hemisphere view.';
   };
   const placeIn = $('fm-cplace');
@@ -319,9 +319,9 @@ function renderCameraAdvancedSettings(w) {
     </div>
     ${cams.length && w.camId && !_camFormOpen ? `
     <div class="was-row" style="display:flex;gap:8px">
-      <button id="cam-edit-btn" type="button" class="was-mini-btn">✏️ Edit</button>
-      <button id="cam-del-btn" type="button" class="was-mini-btn">🗑️ Remove</button>
-      <button id="cam-test-btn" type="button" class="was-mini-btn">📶 Test</button>
+      <button id="cam-edit-btn" type="button" class="was-mini-btn">${phqIco('pencil')} Edit</button>
+      <button id="cam-del-btn" type="button" class="was-mini-btn">${phqIco('trash')} Remove</button>
+      <button id="cam-test-btn" type="button" class="was-mini-btn">${phqIco('signal')} Test</button>
       <span id="cam-test-result" class="was-hint" style="align-self:center"></span>
     </div>` : ''}
     ${!_camFormOpen ? `<div class="was-row"><button id="cam-add-btn" type="button" style="width:100%;padding:10px;border-radius:9px;border:1px dashed rgba(255,255,255,0.25);background:transparent;color:var(--text)">＋ Add a camera</button></div>` : ''}
@@ -393,7 +393,7 @@ function wireCameraAdvancedSettings(w) {
   const delBtn = document.getElementById('cam-del-btn');
   if (delBtn) delBtn.addEventListener('click', async () => {
     if (!w.camId) return;
-    if (!confirm('Remove this camera? Any widget using it will go blank.')) return;
+    if (!await appConfirm('Remove this camera? Any widget using it will go blank.')) return;
     try { await fetch(`/api/cameras/${w.camId}`, { method: 'DELETE' }); } catch {}
     w.camId = null; scheduleLayoutSave();
     await fetchCameras(); rerenderSingleWidget(w.id); openWidgetAdvancedPanel(w.id);
@@ -502,7 +502,7 @@ function renderManageRemindersList() {
   const reminders = state.reminders || [];
   const scheduleLabel = (r) => reminderScheduleSummaryD(r);
   body.innerHTML = `
-    <button id="mr-add-btn" type="button" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--accent,#4A90D9);color:#fff;font-size:14px;font-weight:700;margin-bottom:16px">+ Add Reminder</button>
+    <button id="mr-add-btn" class="wsh-btn primary" type="button">+ Add Reminder</button>
     ${reminders.length ? reminders.map(r => `
       <div class="mr-item">
         <div class="mr-item-icon">${reminderIconHtml(r)}</div>
@@ -511,11 +511,11 @@ function renderManageRemindersList() {
           <div class="mr-item-schedule">${escapeHtmlD(scheduleLabel(r))}</div>
         </div>
         <div class="mr-item-actions">
-          <button class="mr-icon-btn mr-edit" data-id="${r.id}">✏️</button>
-          <button class="mr-icon-btn mr-delete" data-id="${r.id}">🗑️</button>
+          <button type="button" class="wsh-btn mr-edit" data-id="${r.id}">Edit</button>
+          <button type="button" class="wsh-btn danger mr-delete" data-id="${r.id}">Delete</button>
         </div>
       </div>
-    `).join('') : `<p style="color:rgba(255,255,255,0.5);font-size:13.5px;text-align:center;margin-top:30px">No reminders yet — add one to get started.</p>`}
+    `).join('') : `<p class="wsh-empty">No reminders yet — add one to get started.</p>`}
   `;
   document.getElementById('mr-add-btn').addEventListener('click', () => openManageRemindersForm(null));
   body.querySelectorAll('.mr-edit').forEach(btn => btn.addEventListener('click', () => openManageRemindersForm(btn.dataset.id)));
@@ -523,13 +523,13 @@ function renderManageRemindersList() {
 }
 async function deleteReminder(id) {
   const r = (state.reminders || []).find(x => String(x.id) === String(id));
-  if (!confirm(`Delete "${r ? r.name : 'this reminder'}"? This removes it everywhere it's shown, including the calendar.`)) return;
+  if (!await appConfirm(`Delete "${r ? r.name : 'this reminder'}"? This removes it everywhere it's shown, including the calendar.`)) return;
   try {
     await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
     await fetchReminders();
     renderManageRemindersList();
     renderLayout();
-  } catch { alert('Could not delete — check the connection and try again.'); }
+  } catch { appAlert('Could not delete — check the connection and try again.'); }
 }
 // Same helpers as app.html's nthWeekOptions/weekdayOptions/monthOptions,
 // suffixed D to match this file's own naming convention for its duplicated
@@ -562,12 +562,9 @@ function openManageRemindersForm(id) {
     </div>
     <div class="mr-form-row">
       <label>Icon</label>
-      <div style="display:flex;gap:6px;margin-bottom:10px">
+      <div class="was-seg" role="radiogroup" aria-label="Icon" style="margin-bottom:10px">
         ${[['emoji','Emoji'],['text','Text'],['image','Image']].map(([val, label]) => `
-          <button type="button" class="mr-icontype-btn${(existing ? (existing.icon_type || 'emoji') : 'emoji') === val ? ' active' : ''}" data-icontype="${val}"
-            style="flex:1;padding:8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.15);
-              background:${(existing ? (existing.icon_type || 'emoji') : 'emoji') === val ? 'rgba(74,144,217,0.3)' : 'transparent'};
-              color:${(existing ? (existing.icon_type || 'emoji') : 'emoji') === val ? '#fff' : '#a8b2c4'};font-size:12px;font-weight:700">${label}</button>
+          <button type="button" role="radio" class="mr-icontype-btn${(existing ? (existing.icon_type || 'emoji') : 'emoji') === val ? ' active' : ''}" data-icontype="${val}" aria-checked="${(existing ? (existing.icon_type || 'emoji') : 'emoji') === val}">${label}</button>
         `).join('')}
       </div>
       <div id="mr-f-icon-emoji-row" style="${(existing ? (existing.icon_type||'emoji') : 'emoji') !== 'emoji' ? 'display:none' : ''}">
@@ -581,7 +578,7 @@ function openManageRemindersForm(id) {
         <input type="file" id="mr-f-icon-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">
         <div style="display:flex;align-items:center;gap:10px">
           <div id="mr-f-icon-preview" style="width:44px;height:44px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05) center/contain no-repeat;background-image:${existing && existing.icon_type === 'image' && existing.icon_image ? `url('/uploads/${escapeHtmlD(existing.icon_image)}')` : 'none'}"></div>
-          <button type="button" id="mr-f-icon-upload-btn" style="padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#e8edf5;font-size:13px">${existing && existing.icon_type === 'image' && existing.icon_image ? 'Replace image' : 'Choose image'}</button>
+          <button type="button" id="mr-f-icon-upload-btn" class="wsh-btn">${existing && existing.icon_type === 'image' && existing.icon_image ? 'Replace image' : 'Choose image'}</button>
         </div>
         <div style="font-size:11px;color:#a8b2c4;margin-top:4px">Shown small everywhere a reminder icon appears — a simple, high-contrast image works best.</div>
       </div>
@@ -598,7 +595,7 @@ function openManageRemindersForm(id) {
     <div class="mr-form-row" id="mr-f-weekly-row" style="${scheduleType!=='weekly'?'display:none':''}">
       <label>Every</label>
       <div style="display:flex;align-items:center;gap:8px">
-        <input type="number" id="mr-f-week-interval" min="1" max="52" value="${cfg.weekInterval || 1}" style="width:70px">
+        <input type="number" id="mr-f-week-interval" min="1" max="52" value="${cfg.weekInterval || 1}" style="width:90px">
         <span style="color:#a8b2c4;font-size:13px">week(s), on:</span>
       </div>
       <div class="mr-dow-row" style="margin-top:10px">
@@ -607,12 +604,12 @@ function openManageRemindersForm(id) {
     </div>
     <div class="mr-form-row" id="mr-f-interval-row" style="${scheduleType!=='interval'?'display:none':''}">
       <label>Repeat every</label>
-      <input type="number" id="mr-f-interval-days" min="1" max="365" value="${cfg.intervalDays || 14}"> days
+      <div style="display:flex;align-items:center;gap:8px"><input type="number" id="mr-f-interval-days" min="1" max="365" value="${cfg.intervalDays || 14}" style="width:90px"> <span>days</span></div>
     </div>
     <div class="mr-form-row" id="mr-f-monthly-row" style="${scheduleType!=='monthly'?'display:none':''}">
       <label>Every</label>
       <div style="display:flex;align-items:center;gap:8px">
-        <input type="number" id="mr-f-month-interval" min="1" max="24" value="${cfg.monthInterval || 1}" style="width:70px">
+        <input type="number" id="mr-f-month-interval" min="1" max="24" value="${cfg.monthInterval || 1}" style="width:90px">
         <span style="color:#a8b2c4;font-size:13px">month(s)</span>
       </div>
       <select id="mr-f-monthly-mode" style="margin-top:10px">
@@ -631,7 +628,7 @@ function openManageRemindersForm(id) {
     <div class="mr-form-row" id="mr-f-yearly-row" style="${scheduleType!=='yearly'?'display:none':''}">
       <label>Every</label>
       <div style="display:flex;align-items:center;gap:8px">
-        <input type="number" id="mr-f-year-interval" min="1" max="20" value="${cfg.yearInterval || 1}" style="width:70px">
+        <input type="number" id="mr-f-year-interval" min="1" max="20" value="${cfg.yearInterval || 1}" style="width:90px">
         <span style="color:#a8b2c4;font-size:13px">year(s), in:</span>
       </div>
       <select id="mr-f-yearly-month" style="margin-top:10px">${monthOptionsD(cfg.yearlyMonth)}</select>
@@ -666,9 +663,9 @@ function openManageRemindersForm(id) {
         <input type="number" id="mr-f-end-count" min="1" max="999" value="${cfg.endCount || 10}">
       </div>
     </div>
-    <div style="display:flex;gap:10px;margin-top:22px">
-      <button id="mr-f-cancel" type="button" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#e8edf5;font-size:14px">Cancel</button>
-      <button id="mr-f-save" type="button" style="flex:1;padding:12px;border-radius:10px;border:none;background:var(--accent,#4A90D9);color:#fff;font-size:14px;font-weight:700">Save</button>
+    <div class="ea-actions">
+      <button id="mr-f-cancel" class="wsh-btn" type="button">Cancel</button>
+      <button id="mr-f-save" class="wsh-btn primary" type="button">Save</button>
     </div>
   `;
   const typeSel = document.getElementById('mr-f-type');
@@ -700,8 +697,7 @@ function openManageRemindersForm(id) {
       body.querySelectorAll('.mr-icontype-btn').forEach(b => {
         const active = b === btn;
         b.classList.toggle('active', active);
-        b.style.background = active ? 'rgba(74,144,217,0.3)' : 'transparent';
-        b.style.color = active ? '#fff' : '#a8b2c4';
+        b.setAttribute('aria-checked', String(active));
       });
       document.getElementById('mr-f-icon-emoji-row').style.display = btn.dataset.icontype === 'emoji' ? '' : 'none';
       document.getElementById('mr-f-icon-text-row').style.display = btn.dataset.icontype === 'text' ? '' : 'none';
@@ -717,11 +713,11 @@ function openManageRemindersForm(id) {
     try {
       const res = await fetch('/api/reminders/icon-image', { method: 'POST', body: fd });
       const data = await res.json();
-      if (data.error) { alert('Upload failed: ' + data.error); return; }
+      if (data.error) { appAlert('Upload failed: ' + data.error); return; }
       _mrPendingIconImage = data.filename;
       document.getElementById('mr-f-icon-preview').style.backgroundImage = `url('/uploads/${data.filename}')`;
       document.getElementById('mr-f-icon-upload-btn').textContent = 'Replace image';
-    } catch { alert('Upload failed — check the connection and try again.'); }
+    } catch { appAlert('Upload failed — check the connection and try again.'); }
   });
   document.getElementById('mr-f-cancel').addEventListener('click', renderManageRemindersList);
   document.getElementById('mr-f-save').addEventListener('click', saveReminderForm);
@@ -733,34 +729,34 @@ async function saveReminderForm() {
   let icon;
   if (iconType === 'text') {
     icon = document.getElementById('mr-f-icon-text').value.trim();
-    if (!icon) { alert('Enter a short text label, or switch to Emoji/Image.'); return; }
+    if (!icon) { appAlert('Enter a short text label, or switch to Emoji/Image.'); return; }
   } else if (iconType === 'image') {
-    if (!_mrPendingIconImage) { alert('Choose an image first, or switch to Emoji/Text.'); return; }
+    if (!_mrPendingIconImage) { appAlert('Choose an image first, or switch to Emoji/Text.'); return; }
     icon = null;
   } else {
     icon = document.getElementById('mr-f-icon').value.trim() || '📌';
   }
   const scheduleType = document.getElementById('mr-f-type').value;
-  if (!name) { alert('Give this reminder a name first.'); return; }
+  if (!name) { appAlert('Give this reminder a name first.'); return; }
   const startDate = document.getElementById('mr-f-start-date').value;
   let scheduleConfig;
   if (scheduleType === 'weekly') {
     const days = [...document.querySelectorAll('.mr-dow-btn.active')].map(b => parseInt(b.dataset.dow, 10));
-    if (!days.length) { alert('Pick at least one day of the week.'); return; }
+    if (!days.length) { appAlert('Pick at least one day of the week.'); return; }
     const weekInterval = parseInt(document.getElementById('mr-f-week-interval').value, 10) || 1;
     scheduleConfig = { daysOfWeek: days, weekInterval, startDate };
   } else if (scheduleType === 'interval') {
     const intervalDays = parseInt(document.getElementById('mr-f-interval-days').value, 10);
-    if (!intervalDays || intervalDays < 1 || !startDate) { alert('Fill in both the interval and start date.'); return; }
+    if (!intervalDays || intervalDays < 1 || !startDate) { appAlert('Fill in both the interval and start date.'); return; }
     scheduleConfig = { intervalDays, startDate };
   } else if (scheduleType === 'monthly') {
     const monthInterval = parseInt(document.getElementById('mr-f-month-interval').value, 10) || 1;
     const monthlyMode = document.getElementById('mr-f-monthly-mode').value;
-    if (!startDate) { alert('Pick a start date.'); return; }
+    if (!startDate) { appAlert('Pick a start date.'); return; }
     scheduleConfig = { monthlyMode, monthInterval, startDate };
     if (monthlyMode === 'dayOfMonth') {
       const dayOfMonth = parseInt(document.getElementById('mr-f-day-of-month').value, 10);
-      if (!dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) { alert('Pick a valid day of the month.'); return; }
+      if (!dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) { appAlert('Pick a valid day of the month.'); return; }
       scheduleConfig.dayOfMonth = dayOfMonth;
     } else {
       scheduleConfig.nthWeek = parseInt(document.getElementById('mr-f-nth-week').value, 10);
@@ -770,11 +766,11 @@ async function saveReminderForm() {
     const yearInterval = parseInt(document.getElementById('mr-f-year-interval').value, 10) || 1;
     const yearlyMonth = parseInt(document.getElementById('mr-f-yearly-month').value, 10);
     const yearlyMode = document.getElementById('mr-f-yearly-mode').value;
-    if (!startDate) { alert('Pick a start date.'); return; }
+    if (!startDate) { appAlert('Pick a start date.'); return; }
     scheduleConfig = { yearlyMode, yearlyMonth, yearInterval, startDate };
     if (yearlyMode === 'date') {
       const yearlyDay = parseInt(document.getElementById('mr-f-yearly-day').value, 10);
-      if (!yearlyDay || yearlyDay < 1 || yearlyDay > 31) { alert('Pick a valid day.'); return; }
+      if (!yearlyDay || yearlyDay < 1 || yearlyDay > 31) { appAlert('Pick a valid day.'); return; }
       scheduleConfig.yearlyDay = yearlyDay;
     } else {
       scheduleConfig.yearlyNthWeek = parseInt(document.getElementById('mr-f-yearly-nth-week').value, 10);
@@ -785,11 +781,11 @@ async function saveReminderForm() {
   scheduleConfig.endType = endType;
   if (endType === 'onDate') {
     const endDate = document.getElementById('mr-f-end-date').value;
-    if (!endDate) { alert('Pick an end date.'); return; }
+    if (!endDate) { appAlert('Pick an end date.'); return; }
     scheduleConfig.endDate = endDate;
   } else if (endType === 'afterCount') {
     const endCount = parseInt(document.getElementById('mr-f-end-count').value, 10);
-    if (!endCount || endCount < 1) { alert('Enter how many times it should repeat.'); return; }
+    if (!endCount || endCount < 1) { appAlert('Enter how many times it should repeat.'); return; }
     scheduleConfig.endCount = endCount;
   }
   const payload = {
@@ -809,7 +805,7 @@ async function saveReminderForm() {
     renderManageRemindersList();
     renderLayout();
   } catch {
-    alert('Could not save — check the connection and try again.');
+    appAlert('Could not save — check the connection and try again.');
     saveBtn.disabled = false; saveBtn.textContent = 'Save';
   }
 }
@@ -992,9 +988,9 @@ function renderTravelAdvancedSettings(w) {
     <div class="was-row">
       <label>Mode</label>
       <select id="tv-mode">
-        <option value="driving"   ${(!w.travelMode||w.travelMode==='driving')?'selected':''}>🚗 Driving</option>
-        <option value="walking"   ${w.travelMode==='walking'?'selected':''}>🚶 Walking</option>
-        <option value="bicycling" ${w.travelMode==='bicycling'?'selected':''}>🚴 Bicycling</option>
+        <option value="driving"   ${(!w.travelMode||w.travelMode==='driving')?'selected':''}>Driving</option>
+        <option value="walking"   ${w.travelMode==='walking'?'selected':''}>Walking</option>
+        <option value="bicycling" ${w.travelMode==='bicycling'?'selected':''}>Bicycling</option>
       </select>
     </div>
     <div class="was-row">
@@ -1197,7 +1193,7 @@ function renderDecorationAdvancedSettings(w) {
     </div>
     <div class="was-row">
       <label>Or Type Any Emoji</label>
-      <input type="text" id="decor-emoji-input" value="${escapeHtmlD(emoji)}" maxlength="8" placeholder="🌿">
+      <input type="text" id="decor-emoji-input" value="${escapeHtmlD(emoji)}" maxlength="8" placeholder="">
     </div>
     <div class="was-row">
       <label>Size (px)</label>

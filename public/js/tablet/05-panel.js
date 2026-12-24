@@ -36,9 +36,15 @@ function tbPanelClose(silent) {
   const app = tbEl('tb-app'); if (app) app.classList.remove('tb-withpanel');
   if (TB.edit) { TB.edit.sel = ''; if (!silent) { tbEditDecorate(); } }
 }
+// A few short choices sit side by side in one strip; longer ones are separate buttons.
 function tbSeg(f, opts, cur) {
-  return `<div class="tb-segs" role="group">${opts.map(([v, l]) => `<button type="button" class="tb-seg${String(cur) === String(v) ? ' on' : ''}" data-f="${f}" data-v="${tbEsc(v)}" aria-pressed="${String(cur) === String(v)}">${tbEsc(l)}</button>`).join('')}</div>`;
+  return `<div class="tb-segs${opts.length > 1 && opts.length < 7 && opts.reduce((n, [, l]) => n + String(l).length, 0) <= 27 ? ' joined' : ''}" role="group">${opts.map(([v, l]) => `<button type="button" class="tb-seg${String(cur) === String(v) ? ' on' : ''}" data-f="${f}" data-v="${tbEsc(v)}" aria-pressed="${String(cur) === String(v)}">${tbEsc(l)}</button>`).join('')}</div>`;
 }
+// An on/off choice: the whole line is the button, with a switch at its end.
+const tbToggle = (f, label, on, help, disabled) => `<button type="button" class="tb-toggle${on ? ' on' : ''}" data-f="${f}" aria-pressed="${!!on}"${disabled ? ' disabled' : ''}><span>${label}${help ? `<small>${help}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
+// A part that is folded away until it is needed. What is open stays open when the panel or sheet is drawn again (tbFoldKeep reads it first).
+const tbFold = (key, title, body) => `<details class="tb-fold tb-pg" data-fold="${key}"${(TB.folds || {})[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+const tbFoldKeep = (root) => { TB.folds = TB.folds || {}; root.querySelectorAll('.tb-fold').forEach((d) => { TB.folds[d.dataset.fold] = d.open; }); };
 function tbPanelHtml(t) {
   const stateless = tbIsStateless(t), dom = tmDomain(t.ref), size = tmSizeOf(t), onHex = tmHex(t.color_on), offHex = tmHex(t.color_off);
   const sub = t.kind === 'ha' ? t.ref : t.kind === 'routine' ? 'Actions' : t.kind === 'group' ? `${(t.members || []).length} devices` : t.kind === 'camera' ? 'Camera' : 'Piazza HQ';
@@ -46,7 +52,7 @@ function tbPanelHtml(t) {
   const sw = [`<button type="button" class="tb-sw${!t.color_on ? ' on' : ''}" data-f="color_on" data-v="" aria-label="Default color">A</button>`]
     .concat(Object.entries(TB_COLORS).map(([k, hex]) => `<button type="button" class="tb-sw${t.color_on === k ? ' on' : ''}" data-f="color_on" data-v="${k}" aria-label="${k}" style="background:${hex}"></button>`)).join('');
   const pinBox = t.kind === 'ha' || t.kind === 'group' || t.kind === 'routine' || (t.kind === 'card' && TM_CARD_OPENABLE.includes(t.ref))
-    ? `<button type="button" class="tb-seg tb-toggle${t.needs_pin || t.ref.startsWith('lock.') ? ' on' : ''}" data-f="pin" aria-pressed="${!!(t.needs_pin || t.ref.startsWith('lock.'))}" ${t.ref.startsWith('lock.') ? 'disabled' : ''}>Needs the PIN</button>` : '';
+    ? tbToggle('pin', 'Needs the PIN', t.needs_pin || t.ref.startsWith('lock.'), '', t.ref.startsWith('lock.')) : '';
   let kind = '';
   if (t.kind === 'group') kind += field('What it does', tbSeg('gmode', [['toggle', 'Switch together'], ['all_on', 'All on'], ['all_off', 'All off']], t.group_mode || 'toggle')) + `<button type="button" class="tb-btn" data-f="members">Choose devices</button>`;
   if (tmCanSwitchWith(t)) kind += field('Switch it with', `<button type="button" class="tb-btn" data-f="switchwith">Choose what it switches with</button><p style="margin:6px 0 0;color:var(--muted);font-size:14px">Another scene, or turn something on or off. Each tap does the next one.</p>`);
@@ -68,26 +74,29 @@ function tbPanelHtml(t) {
   if (t.kind === 'card' && t.ref === 'send_message') kind += field('Message to send', `<input class="tb-input" id="tbp-msg" maxlength="80" value="${tbEsc((t.card_config && t.card_config.text) || '')}">`);
   return `<div class="tb-phead"><div><div class="tb-ptitle" id="tbp-title">${tbEsc(tbTileName(t))}</div><div class="tb-psub">${tbEsc(sub)}</div></div><button type="button" class="tb-btn tb-pclose" data-f="close" aria-label="Close options">✕</button></div>
     <div class="tb-pbody">
-      ${tbPhone() ? tbPhoneField(t) : ''}
-      ${field('Name', `<input class="tb-input" id="tbp-name" maxlength="40" placeholder="${tbEsc(tbTileName({ ...t, label: '' }))}" value="${tbEsc(t.label || '')}">`)}
-      ${field('Icon', `<button type="button" class="tb-btn tb-iconbtn" data-f="icon"><span class="tb-ico">${tbSvg(t.icon || tmDefaultIcon(t))}</span>Change icon</button>`)}
+      ${tbPhone() ? `<div class="tb-pg">${tbPhoneField(t)}</div>` : ''}
+      ${kind ? `<div class="tb-pg">${kind}</div>` : ''}
+      <div class="tb-pg">
+      ${field('Size', tbSeg('size', [...Object.entries(TM_SIZES).map(([k, v]) => [k, v[2]]), ...(size === 'custom' ? [['custom', `${t.w}×${t.h}`]] : [])], size))}
       ${field(stateless ? 'Color' : 'Color when on', `<div class="tb-sws">${sw}<input type="color" class="tb-hex" id="tbp-hex-on" value="${onHex || '#ffc857'}" aria-label="Pick a color"></div>`)}
       ${stateless ? '' : field('Color when off', `<div class="tb-sws"><input type="color" class="tb-hex" id="tbp-hex-off" value="${offHex || '#172033'}" aria-label="Pick a color when off">${t.color_off ? '<button type="button" class="tb-btn tb-small" data-f="off_clear">Clear</button>' : ''}</div>`)}
-      ${field('Size', tbSeg('size', [...Object.entries(TM_SIZES).map(([k, v]) => [k, v[2]]), ...(size === 'custom' ? [['custom', `${t.w}×${t.h}`]] : [])], size))}
       ${field('Text size', tbSeg('text_size', TB_TEXT_SIZES, t.text_size || 'normal'))}
+      ${field('Name', `<input class="tb-input" id="tbp-name" maxlength="40" placeholder="${tbEsc(tbTileName({ ...t, label: '' }))}" value="${tbEsc(t.label || '')}">`)}
+      ${field('Icon', `<button type="button" class="tb-btn tb-iconbtn" data-f="icon"><span class="tb-ico">${tbSvg(t.icon || tmDefaultIcon(t))}</span>Change icon</button>`)}
+      </div>
+      <div class="tb-pg">
       ${field('When tapped', tbSeg('tap', tmTapOptions(t), t.tap || 'toggle'))}
-      ${tbPhone() ? '' : tbPhoneField(t)}
-      ${pinBox ? field('Safety', pinBox) : ''}
-      ${tmCanConfirm(t) ? field('Ask first', `<div class="tb-segs"><button type="button" class="tb-seg tb-toggle${t.confirm ? ' on' : ''}" data-f="confirm" aria-pressed="${!!t.confirm}">Ask "Do this now?" before it acts</button></div>`) : ''}
-      ${kind}
+      ${tmCanConfirm(t) ? tbToggle('confirm', 'Ask first', t.confirm, 'Asks "Do this now?" before it acts') : ''}
+      ${pinBox}</div>
+      ${tbPhone() ? '' : tbFold('phone', 'On a phone', tbPhoneField(t))}
     </div>
     <div class="tb-pfoot"><button type="button" class="tb-btn" data-f="dup">Duplicate</button><button type="button" class="tb-btn danger" data-f="remove">${TB.edit && TB.edit.armed === t.id ? 'Tap again to remove' : 'Remove'}</button></div>`;
 }
 // "On a phone": how wide the tile is there (or hidden), and where it comes in the phone's order (a phone shows a page's tiles one after another).
 function tbPhoneField(t) {
-  const list = tmPhoneList(tbPage()), i = list.findIndex((x) => x.id === t.id);
-  return `<div class="tb-pf"><div class="tb-pl">On a phone: width</div>${tbSeg('phone', TM_PHONE_SIZES, t.phone || '')}<div class="tb-pl" style="margin-top:10px">On a phone: height</div>${tbSeg('phone_h', TM_PHONE_HEIGHTS, t.phone_h || '')}
-    <div class="tb-row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="tb-btn" data-f="phone_up" ${i <= 0 ? 'disabled' : ''}>▲ Earlier</button><button type="button" class="tb-btn" data-f="phone_down" ${i < 0 || i >= list.length - 1 ? 'disabled' : ''}>▼ Later</button><span style="color:var(--muted);font-size:14px">${i + 1} of ${list.length}</span></div></div>`;
+  const list = tmPhoneList(tbPage());
+  return `<div class="tb-pf"><div class="tb-pl">${tbPhone() ? 'On a phone: width' : 'Width'}</div>${tbSeg('phone', TM_PHONE_SIZES, t.phone || '')}<div class="tb-pl" style="margin-top:10px">${tbPhone() ? 'On a phone: height' : 'Height'}</div>${tbSeg('phone_h', TM_PHONE_HEIGHTS, t.phone_h || '')}
+    ${list.length < 2 ? '' : tbPhone() ? '<p class="tb-pnote">To move it, drag the handle on the tile.</p>' : `<div class="tb-pl" style="margin-top:10px">Order on a phone</div><div id="tb-porder" data-hold="tb-porder">${list.map((x) => `<div class="tb-porow${x.id === t.id ? ' on' : ''}" data-id="${tbEsc(x.id)}"><span>${tbEsc(tbTileName(x))}</span>${holdGripHtml()}</div>`).join('')}</div>`}</div>`;
 }
 function tbPanelRender() {
   if (!TB.edit || !TB.edit.sel) return;
@@ -101,8 +110,15 @@ function tbPanelRender() {
     p.addEventListener('click', tbPanelClick);
     p.addEventListener('change', tbPanelChange);
   }
+  tbFoldKeep(p);
   p.innerHTML = tbPanelHtml(t);
   const body = p.querySelector('.tb-pbody'); if (body) body.scrollTop = keep;
+  const order = p.querySelector('#tb-porder');
+  if (order) wireHoldDrag(order, { items: () => [...order.children], drop: async (row) => {
+    const next = row.nextElementSibling, by = next || row.previousElementSibling;
+    if (!by || !tmPhoneReorder(tbPage(), row.dataset.id, by.dataset.id, !next)) return;
+    tbLastGrid = ''; tbRedraw(); tbPanelRender(); await tbEditCommit();
+  } });
   tbFillCardOptions(t);
   tbEl('tb-app').classList.add('tb-withpanel');
 }
@@ -151,12 +167,6 @@ async function tbPanelClick(e) {
   }
   else if (f === 'phone') { if (v) t.phone = v; else delete t.phone; tbLastGrid = ''; }
   else if (f === 'phone_h') { if (v) t.phone_h = v; else delete t.phone_h; tbLastGrid = ''; }
-  else if (f === 'phone_up' || f === 'phone_down') {
-    if (!tmPhoneMove(tbPage(), t.id, f === 'phone_up' ? -1 : 1)) return;
-    tbLastGrid = ''; tbRedraw(); tbPanelRender(); await tbEditCommit();
-    const el = document.querySelector(`[data-tile="${t.id}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
-    return;
-  }
   else if (f === 'camfit') { if (v) t.fit = 'contain'; else delete t.fit; tbLastGrid = ''; }
   else if (f === 'live') { if (v) t.live = true; else delete t.live; }
   else if (f === 'spark') { if (v) { t.spark = true; t.spark_hours = t.spark_hours || 24; } else { delete t.spark; delete t.spark_hours; } }
@@ -351,7 +361,7 @@ async function tbRoutineEditor(t, onDone) {
   const condRow = (s, id, i) => !TM_COND_ACTIONS.includes(s.do) ? '' : `<div class="tb-rcond"><select class="tb-input" data-r="condis" data-list="${id}" data-i="${i}" aria-label="When to do it"><option value="">Always</option><option value="off" ${s.only_if && s.only_if.is === 'off' ? 'selected' : ''}>Only if it is off</option><option value="on" ${s.only_if && s.only_if.is === 'on' ? 'selected' : ''}>Only if it is on</option></select>${s.only_if ? `<select class="tb-input" data-r="condref" data-list="${id}" data-i="${i}" aria-label="Which device">${(tbAllEnts || []).filter((e) => TM_COND_DOMAINS.includes(tmDomain(e.entity_id))).map((e) => `<option value="${tbEsc(e.entity_id)}" ${s.only_if.ref === e.entity_id ? 'selected' : ''}>${tbEsc(e.friendly_name)}</option>`).join('')}</select>` : ''}</div>`;
   const section = (title, id) => {
     const list = listOf(id);
-    return `<div class="tb-rsec"><div class="tb-pl">${title}</div>${list.map((s, i) => `<div class="tb-rstep"><select class="tb-input tb-rdo" data-r="do" data-list="${id}" data-i="${i}" aria-label="What to do">${tmStepOptions(s.ref, t.needs_pin || s.do === 'unlock').map(([a, l]) => `<option value="${a}" ${a === s.do ? 'selected' : ''}>${tbEsc(l)}</option>`).join('')}</select><span class="tb-rname">${tbEsc(nm(s.ref))}</span><button type="button" class="tb-btn tb-small" data-r="up" data-list="${id}" data-i="${i}" aria-label="Move up">▲</button><button type="button" class="tb-btn tb-small" data-r="down" data-list="${id}" data-i="${i}" aria-label="Move down">▼</button><button type="button" class="tb-btn tb-small danger" data-r="rm" data-list="${id}" data-i="${i}" aria-label="Remove">✕</button></div>${valueRow(s, id, i)}${condRow(s, id, i)}`).join('')}${list.length < TM_MAX_STEPS ? `<button type="button" class="tb-btn tb-small" data-r="add" data-list="${id}">Add an action</button>` : ''}${id === 'off_steps' && tmOffFromOn(d.steps, d.off_steps).length > d.off_steps.length ? '<button type="button" class="tb-btn tb-small" data-r="fill">Add the opposite of each "on" action</button>' : ''}</div>`;
+    return `<div class="tb-rsec"><div class="tb-pl">${title}</div><div class="tb-rlist" data-list="${id}" data-hold="tb-${id}">${list.map((s, i) => `<div class="tb-ract" data-i="${i}"><div class="tb-rstep"><select class="tb-input tb-rdo" data-r="do" data-list="${id}" data-i="${i}" aria-label="What to do">${tmStepOptions(s.ref, t.needs_pin || s.do === 'unlock').map(([a, l]) => `<option value="${a}" ${a === s.do ? 'selected' : ''}>${tbEsc(l)}</option>`).join('')}</select><span class="tb-rname">${tbEsc(nm(s.ref))}</span>${list.length > 1 ? holdGripHtml() : ''}<button type="button" class="tb-btn tb-small danger" data-r="rm" data-list="${id}" data-i="${i}" aria-label="Remove">✕</button></div>${valueRow(s, id, i)}${condRow(s, id, i)}</div>`).join('')}</div>${list.length < TM_MAX_STEPS ? `<button type="button" class="tb-btn tb-small" data-r="add" data-list="${id}">Add an action</button>` : ''}${id === 'off_steps' && tmOffFromOn(d.steps, d.off_steps).length > d.off_steps.length ? '<button type="button" class="tb-btn tb-small" data-r="fill">Add the opposite of each "on" action</button>' : ''}</div>`;
   };
   const paint = () => {
     let body = tbSeg('rmode', TM_ROUTINE_MODES, d.mode);
@@ -365,6 +375,7 @@ async function tbRoutineEditor(t, onDone) {
       body += d.choices.map((c, n) => `<div class="tb-rchoice"><div class="tb-row"><input class="tb-input" data-r="label" data-n="${n}" maxlength="40" value="${tbEsc(c.label)}" aria-label="${d.mode === 'cycle' ? 'Name of this press' : 'Name of the choice'}">${d.choices.length > 1 ? `<button type="button" class="tb-btn tb-small danger" data-r="rmchoice" data-n="${n}" aria-label="Remove this choice">✕</button>` : ''}</div>${section('Actions', 'c' + n)}</div>`).join('') + (d.choices.length < TM_MAX_CHOICES ? `<button type="button" class="tb-btn" data-r="addchoice">${d.mode === 'cycle' ? 'Add a press' : 'Add a choice'}</button>` : '');
     }
     tbEl('tbr-body').innerHTML = `<h2>Actions</h2>${body}<div class="tb-row"><button type="button" class="tb-btn" data-close>Cancel</button><button type="button" class="tb-btn primary" data-r="done">Done</button></div>`;
+    tbEl('tbr-body').querySelectorAll('.tb-rlist').forEach((l) => { if (l.children.length > 1) wireHoldDrag(l, { items: () => [...l.children], drop: () => { holdOrder(l.children, listOf(l.dataset.list)); paint(); } }); });
     tbEl('tbr-body').querySelector('[data-close]').addEventListener('click', close);
     const refs = [...new Set([d.steps, d.off_steps, ...d.choices.map((c) => c.steps)].flat().filter(tmNeedsValue).map((x) => x.ref))];
     refs.forEach((ref) => {
@@ -380,8 +391,6 @@ async function tbRoutineEditor(t, onDone) {
     else if (r === 'learn') { const s = listOf(id)[i]; if (s) await tbRemoteLearn(s, nm(s.ref)); }
     else if (r === 'fill') d.off_steps = tmOffFromOn(d.steps, d.off_steps);
     else if (r === 'rm') listOf(id).splice(i, 1);
-    else if (r === 'up') tmMoveIn(listOf(id), i, -1);
-    else if (r === 'down') tmMoveIn(listOf(id), i, 1);
     else if (r === 'addchoice') d.choices.push({ label: (d.mode === 'cycle' ? 'Press ' : 'Choice ') + (d.choices.length + 1), steps: [] });
     else if (r === 'rmchoice') d.choices.splice(Number(b.dataset.n), 1);
     else if (r === 'done') {
@@ -475,7 +484,7 @@ function tbRemoteKeys(t) {
     open();
   });
 }
-// Arrange the buttons of an on-screen remote: the ones that have a command, in a list that can be moved up and down; the pad then shows them in that order. "Usual layout" goes back to the shape of a real remote.
+// Arrange the buttons of an on-screen remote: the ones that have a command, in a list to put in order by hand; the pad then shows them in that order. "Usual layout" goes back to the shape of a real remote.
 function tbRemoteArrange(t) {
   return new Promise((resolve) => {
     const cfg = { ...(t.remote || { preset: 'custom' }) }, names = Object.fromEntries(TM_REMOTE_KEYS);
@@ -483,16 +492,11 @@ function tbRemoteArrange(t) {
     if (cfg.order && cfg.order.length) ids = tmRemoteItems(cfg) || ids;
     const label = (id) => { if (names[id]) return names[id]; const ci = (cfg.custom || []).findIndex((c, i) => tmCustomId(c, i) === id), c = (cfg.custom || [])[ci]; return c ? (c.label || c.command) : id; };
     const open = () => {
-      const rows = ids.map((id, i) => `<div class="tb-rstep"><span class="tb-rname">${tbEsc(label(id))}</span><button type="button" class="tb-btn tb-small" data-up="${i}" aria-label="Move ${tbEsc(label(id))} earlier" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="tb-btn tb-small" data-down="${i}" aria-label="Move ${tbEsc(label(id))} later" ${i === ids.length - 1 ? 'disabled' : ''}>▼</button></div>`).join('');
-      const { box, close } = tbSheet(`<h2>Arrange the buttons of ${tbEsc(tbTileName(t))}</h2><p style="color:var(--muted);font-size:15px">Move a button up or down. The remote shows its buttons in this order.</p><div class="tb-rsec">${rows || '<p>This remote has no buttons yet.</p>'}</div><div class="tb-row"><button type="button" class="tb-btn" id="tba-usual">Usual layout</button><button type="button" class="tb-btn primary" id="tba-done">Done</button></div>`, true);
+      const rows = ids.map((id, i) => `<div class="tb-rstep" data-i="${i}"><span class="tb-rname">${tbEsc(label(id))}</span>${holdGripHtml()}</div>`).join('');
+      const { box, close } = tbSheet(`<h2>Arrange the buttons of ${tbEsc(tbTileName(t))}</h2><p style="color:var(--muted);font-size:15px">Hold a button and drag it to its place. The remote shows its buttons in this order.</p><div class="tb-rsec" id="tba-list" data-hold="tba">${rows || '<p>This remote has no buttons yet.</p>'}</div><div class="tb-row"><button type="button" class="tb-btn" id="tba-usual">Usual layout</button><button type="button" class="tb-btn primary" id="tba-done">Done</button></div>`, true);
       box.dataset.edit = '1';
-      box.addEventListener('click', (e) => {
-        const d = (e.target.closest('button') || {}).dataset || {};
-        const i = d.up !== undefined ? Number(d.up) : d.down !== undefined ? Number(d.down) : -1;
-        if (i < 0) return;
-        const j = d.up !== undefined ? i - 1 : i + 1;
-        if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; close(); open(); }
-      });
+      const l = tbEl('tba-list');
+      if (ids.length > 1) wireHoldDrag(l, { items: () => [...l.children], drop: () => { holdOrder(l.children, ids); [...l.children].forEach((r, i) => { r.dataset.i = i; }); } });
       tbEl('tba-usual').addEventListener('click', () => { delete cfg.order; t.remote = cfg; close(); resolve(); });
       tbEl('tba-done').addEventListener('click', () => { cfg.order = ids.slice(); t.remote = cfg; close(); resolve(); });
     };

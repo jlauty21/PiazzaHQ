@@ -47,11 +47,11 @@ function renderGameHubAdvancedSettings(w, followed) {
   return `
     <p class="was-hint" id="gh-ed-hint" style="margin:0 0 12px">${esc(ghEditHint(w))}</p>
     <div id="gh-settings-acc">
-      ${accordionSection({ id: 'show', icon: '🏟️', label: 'What to show', sub: 'View, teams, leagues', inner: showInner }, open === 'show')}
-      ${accordionSection({ id: 'when', icon: '🕒', label: 'When it appears', sub: 'Game days and game time', inner: whenInner }, open === 'when')}
-      ${accordionSection({ id: 'details', icon: '📋', label: 'Details on the card', sub: 'Records, venue, last play and more', inner: detailsInner }, open === 'details')}
-      ${accordionSection({ id: 'alerts', icon: '📣', label: 'Score announcements', sub: 'Flash, banner or full screen', inner: alertsInner }, open === 'alerts')}
-      ${accordionSection({ id: 'look', icon: '🎨', label: 'Look and updates', sub: 'Refresh rate and text size', inner: lookInner }, open === 'look')}
+      ${accordionSection({ id: 'show', icon: phqIco('trophy'), label: 'What to show', sub: 'View, teams, leagues', inner: showInner }, open === 'show')}
+      ${accordionSection({ id: 'when', icon: phqIco('clock'), label: 'When it appears', sub: 'Game days and game time', inner: whenInner }, open === 'when')}
+      ${accordionSection({ id: 'details', icon: phqIco('tasks'), label: 'Details on the card', sub: 'Records, venue, last play and more', inner: detailsInner }, open === 'details')}
+      ${accordionSection({ id: 'alerts', icon: phqIco('megaphone'), label: 'Score announcements', sub: 'Flash, banner or full screen', inner: alertsInner }, open === 'alerts')}
+      ${accordionSection({ id: 'look', icon: phqIco('palette'), label: 'Look and updates', sub: 'Refresh rate and text size', inner: lookInner }, open === 'look')}
     </div>
     <p class="was-hint">Teams, team logos and the calendar are set once in Settings › Game Hub, for every screen.</p>
     <p class="was-hint">${esc(GH_DISCLAIMER)}</p>`;

@@ -82,7 +82,7 @@ function tlShareForm(t) {
     }
     if (t.classList.contains('tl-report')) {
       const id = t.closest('.tl-row').dataset.id;
-      const why = prompt('What is wrong with this theme? (for example: its name uses somebody else\'s brand)');
+      const why = await appPrompt('What is wrong with this theme? (for example: its name uses somebody else\'s brand)');
       if (why === null) return;
       const r = await apiFetch('/api/theme-library/themes/' + encodeURIComponent(id) + '/report', { method: 'POST', body: JSON.stringify({ reason: /brand|name|copyright|trademark|disney|marvel/i.test(why) ? 'copyright' : 'other', note: why }) });
       msg().textContent = r && r.ok ? 'Thanks, it has been reported.' : ((r && r.error) || 'Could not send the report. Try again.'); return;
@@ -92,7 +92,7 @@ function tlShareForm(t) {
     }
     if (t.classList.contains('ts-unshare')) {
       const id = Number(t.closest('.ts-row').dataset.id);
-      if (!confirm('Stop sharing this theme? It is removed from the library. Households that already added it keep their copy.')) return;
+      if (!await appConfirm('Stop sharing this theme? It is removed from the library. Households that already added it keep their copy.')) return;
       const r = await apiFetch(`/api/theme-recipes/${id}/share`, { method: 'DELETE' });
       showToast(r && r.ok ? 'No longer shared' : ((r && r.error) || 'Could not stop sharing. Try again.')); return tsShowList();
     }

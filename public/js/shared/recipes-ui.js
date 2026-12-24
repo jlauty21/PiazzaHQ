@@ -1,6 +1,6 @@
 // Recipes screens, shared by the Family Hub page (hub.html) and the control app (app.html): the recipe list with search / tags / favorites, one recipe with a
 // servings scaler, and the editor. The host page gives it a container and its own way of talking to the server, so the module needs nothing else from the page:
-//   const ui = RecipesUI.mount(container, { api(path, init) -> Promise<json>, upload(path, formData) -> Promise<json>, toast(text), confirm(text) -> boolean });
+//   const ui = RecipesUI.mount(container, { api(path, init) -> Promise<json>, upload(path, formData) -> Promise<json>, toast(text), confirm(text) -> boolean or a promise of one });
 //   ui.refresh()   redraw from the server (the hosts call it when a live "recipes" update arrives)
 // Covered by test/ui/recipes-ui.spec.js.
 (function () {
@@ -89,7 +89,49 @@
   .rcp-pick { display: flex; gap: 10px; align-items: center; padding: 7px 2px; font-size: 15px; cursor: pointer; }
   .rcp-pick input { width: 20px; height: 20px; accent-color: var(--accent, #4A90D9); flex: 0 0 auto; }
   .rcp-note { background: var(--card, #1b2133); border: 1px solid var(--accent, #4A90D9); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .rcp-link { background: none; border: none; color: var(--accent, #4A90D9); font-weight: 700; padding: 2px 4px; text-decoration: underline; }
+  .rcp-link { background: none; border: none; color: var(--accent, #4A90D9); font-weight: 700; padding: 8px 4px; min-height: 40px; }
+  /* ── the recipe page, the editor and the import screen ── */
+  .rcp-btn { min-height: 44px; border-radius: 12px; }
+  .rcp-input, .rcp-ta { border-radius: 12px; min-height: 48px; font-size: 16px; }
+  .rcp-fbtn { min-height: 40px; }
+  .rcp-star { min-width: 44px; min-height: 44px; font-size: 28px; }
+  .rcp-hero { max-height: 340px; border-radius: 18px; margin-bottom: 14px; }
+  .rcp-h1 { font-size: 28px; }
+  .rcp-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; color: var(--muted, #9aa6c0); margin-top: 6px; }
+  .rcp-facts b { color: var(--text, #eef2fb); font-weight: 700; }
+  .rcp-facts .rcp-chip { padding: 3px 11px; }
+  .rcp-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 4px; }
+  .rcp-actions .rcp-cook, .rcp-actions .rcp-lib-add { grid-column: 1 / -1; min-height: 52px; font-size: 16px; }
+  .rcp-actions .rcp-btn { white-space: normal; line-height: 1.2; padding: 8px; }
+  .rcp-actions .ic { display: block; font-size: 20px; margin-bottom: 4px; }
+  .rcp-panel { background: var(--card, #1b2133); border: 1px solid var(--border, rgba(255,255,255,0.1)); border-radius: 16px; padding: 14px 16px; margin-top: 14px; min-width: 0; }
+  .rcp-phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .rcp-phead .rcp-serv { margin: 0; gap: 4px; font-size: 14px; }
+  .rcp-serv .rcp-btn { min-width: 44px; padding: 6px 10px; }
+  .rcp-serv-lbl { font-weight: 500; color: var(--muted, #9aa6c0); margin-right: 4px; }
+  .rcp-panel .rcp-ing { min-height: 48px; padding: 10px 0; align-items: center; }
+  .rcp-panel .rcp-ing:last-child { border-bottom: none; }
+  .rcp-ing .box { flex-basis: 24px; height: 24px; border-radius: 50%; }
+  .rcp-panel .rcp-notes { background: none; padding: 0; }
+  @media (min-width: 760px) { .rcp-cols { display: grid; grid-template-columns: 5fr 7fr; gap: 14px; align-items: start; } }
+  .rcp-sheet { border-radius: 16px; padding: 16px; margin-top: 12px; }
+  .rcp-sheet > .rcp-sec { text-transform: none; letter-spacing: 0; font-size: 18px; color: var(--text, #eef2fb); }
+  .rcp-pick { min-height: 44px; }
+  .rcp-pickrow .rcp-pick { flex-basis: 45%; }
+  .rcp-pickrow .rcp-link { font-size: 13px; font-weight: 600; }
+  .rcp-pick input, .rcp-check input { width: 24px; height: 24px; flex-basis: 24px; }
+  .rcp-field > label { font-size: 14px; margin-bottom: 6px; }
+  .rcp-help { font-size: 13px; line-height: 1.4; }
+  .rcp-editbar { position: sticky; top: 0; z-index: 5; background: var(--bg, #0e1220); padding: 8px 0; margin: 0 0 8px; }
+  .rcp-more { margin: 14px 0; border: 1px solid var(--border, rgba(255,255,255,0.1)); border-radius: 16px; background: var(--card, #1b2133); padding: 0 16px; }
+  .rcp-more > summary { cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; list-style: none; }
+  .rcp-more > summary::-webkit-details-marker { display: none; }
+  .rcp-more > summary::after { content: '›'; font-size: 22px; color: var(--muted, #9aa6c0); transition: transform 0.15s; }
+  .rcp-more[open] > summary::after { transform: rotate(90deg); }
+  .rcp-way .rcp-phead { justify-content: flex-start; }
+  .rcp-way .rcp-field { margin-bottom: 0; }
+  .rcp-way .rcp-btn { width: 100%; margin-top: 10px; }
+  .rcp-thumb { width: 120px; height: 90px; border-radius: 12px; }
   `;
   function ensureStyle() {
     if (document.getElementById('rcp-style')) return;
@@ -125,7 +167,7 @@
     ensureStyle();
     const api = opts.api, upload = opts.upload;
     const say = opts.toast || (() => {});
-    const ask = opts.confirm || ((t) => window.confirm(t));
+    const ask = opts.confirm || ((t, ok) => window.appConfirm(t, { ok }));
     const S = { view: 'list', q: '', tag: '', course: '', fav: false, list: [], tags: [], courses: [], recipe: null, servings: 0, done: new Set(), photoFile: null, removePhoto: false, token: 0, flushDraft: null, picker: '', tagQ: '', lib: null, libQ: '', libCourse: '', libPicker: false, libRows: [], libTotal: 0, libOpen: null };
     root.classList.add('rcp-root');
     api('/api/recipe-library/status').then((st) => { if (st && st.available) { S.lib = st; if (S.view === 'list') drawList(); } }).catch(() => {});
@@ -148,7 +190,7 @@
       const courseName = (c) => (COURSES.find((x) => x[0] === c) || [c, c])[1];
       const cards = S.list.map((r) => `
         <button class="rcp-card" data-id="${r.id}">
-          <div class="rcp-pic">${r.photo ? `<img src="${esc(r.photo)}" alt="" loading="lazy" draggable="false">` : '🍳'}</div>
+          <div class="rcp-pic">${r.photo ? `<img src="${esc(r.photo)}" alt="" loading="lazy" draggable="false">` : phqIco('pan')}</div>
           <div class="rcp-cardbody"><div class="rcp-title">${esc(r.title)}</div>
             <div class="rcp-meta">${r.prep_min + r.cook_min > 0 ? minutes(r.prep_min + r.cook_min) : ''}${r.favorite ? '<span>★</span>' : ''}</div></div>
         </button>`).join('');
@@ -217,7 +259,7 @@
     function drawLibrary(loading) {
       const cards = S.libRows.map((r) => `
         <button class="rcp-card" data-lid="${esc(r.id)}">
-          <div class="rcp-pic">${r.photo ? `<img src="${esc(r.photo)}" alt="" loading="lazy" draggable="false">` : '🍳'}</div>
+          <div class="rcp-pic">${r.photo ? `<img src="${esc(r.photo)}" alt="" loading="lazy" draggable="false">` : phqIco('pan')}</div>
           <div class="rcp-cardbody"><div class="rcp-title">${esc(r.title)}</div><div class="rcp-meta">${libMeta(r)}</div></div>
         </button>`).join('');
       const body = loading ? `<div class="rcp-empty">Loading…</div>`
@@ -249,7 +291,7 @@
       S.view = 'libdetail'; S.libOpen = r;
       let n = 0;
       const ings = (r.ingredients || []).map((l) => (/:\s*$/.test(l) ? `<div class="rcp-group">${esc(l.replace(/:\s*$/, ''))}</div>` : `<div class="rcp-ing" style="cursor:default"><span>${esc(l)}</span></div>`)).join('');
-      const steps = (r.steps || []).map((st) => `<div class="rcp-step"><span class="n">${++n}</span><span>${esc(st.text)}${st.timer_sec ? ` <span class="rcp-time">⏱ ${Math.round(st.timer_sec / 60) || 1} <span>min</span></span>` : ''}</span></div>`).join('');
+      const steps = (r.steps || []).map((st) => `<div class="rcp-step"><span class="n">${++n}</span><span>${esc(st.text)}${st.timer_sec ? ` <span class="rcp-time">${phqIco('timer')} ${Math.round(st.timer_sec / 60) || 1} <span>min</span></span>` : ''}</span></div>`).join('');
       root.innerHTML = `<div class="rcp">
         <div class="rcp-bar"><button class="rcp-btn rcp-lib-back">‹ Community</button></div>
         ${r.photo ? `<img class="rcp-hero" src="${esc(r.photo)}" alt="" draggable="false">` : ''}
@@ -296,12 +338,10 @@
       root.innerHTML = `<div class="rcp">
         <div class="rcp-bar"><button class="rcp-btn rcp-cancel">Cancel</button></div>
         <div class="rcp-h1">Import a recipe</div>
-        <div class="rcp-field" style="margin-top:14px"><label>From a web address</label><div class="rcp-row" style="flex-wrap:nowrap"><input class="rcp-input" id="rcp-i-url" type="url" inputmode="url" placeholder="https://" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="rcp-btn primary" id="rcp-i-url-go">Read recipe</button></div></div>
-        <div class="rcp-help" style="text-align:center;margin:10px 0">or</div>
-        <div class="rcp-field"><label>Paste the recipe text</label><textarea class="rcp-ta" id="rcp-i-text" rows="10" placeholder="Pancakes&#10;Ingredients&#10;2 cups flour&#10;2 eggs&#10;Directions&#10;Mix. Fry."></textarea><div class="rcp-row" style="margin-top:8px"><button class="rcp-btn primary" id="rcp-i-text-go">Read text</button></div></div>
-        <div class="rcp-help" style="text-align:center;margin:10px 0">or</div>
-        <div class="rcp-field"><label>From a recipe file (an AnyList recipe, .anylistrecipes)</label><div class="rcp-row" style="flex-wrap:nowrap"><input class="rcp-input" id="rcp-i-file" type="file"><button class="rcp-btn primary" id="rcp-i-file-go">Read file</button></div></div>
-        <div class="rcp-help" id="rcp-i-msg" role="status" style="min-height:20px;font-size:14px"></div>
+        <div class="rcp-panel rcp-way"><div class="rcp-phead"><span aria-hidden="true">${phqIco('link')}</span><span>From a web address</span></div><div class="rcp-field"><input class="rcp-input" id="rcp-i-url" aria-label="From a web address" type="url" inputmode="url" placeholder="https://" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="rcp-btn primary" id="rcp-i-url-go">Read recipe</button></div></div>
+        <div class="rcp-panel rcp-way"><div class="rcp-phead"><span aria-hidden="true">${phqIco('copy')}</span><span>Paste the recipe text</span></div><div class="rcp-field"><textarea class="rcp-ta" id="rcp-i-text" aria-label="Paste the recipe text" rows="6" placeholder="Pancakes&#10;Ingredients&#10;2 cups flour&#10;2 eggs&#10;Directions&#10;Mix. Fry."></textarea><div><button class="rcp-btn primary" id="rcp-i-text-go">Read text</button></div></div></div>
+        <div class="rcp-panel rcp-way"><div class="rcp-phead"><span aria-hidden="true">${phqIco('file')}</span><span>From a recipe file (an AnyList recipe, .anylistrecipes)</span></div><div class="rcp-field"><input class="rcp-input" id="rcp-i-file" type="file"><button class="rcp-btn primary" id="rcp-i-file-go">Read file</button></div></div>
+        <div class="rcp-help" id="rcp-i-msg" role="status" style="min-height:20px;font-size:15px;margin-top:12px"></div>
         <div id="rcp-i-many"></div>
       </div>`;
       root.querySelector('.rcp-cancel').addEventListener('click', () => loadList());
@@ -358,26 +398,25 @@
         group = i.group_label || '';
         return `${showHead ? `<div class="rcp-group">${esc(i.group_label)}</div>` : ''}<div class="rcp-ing ${S.done.has(i.id) ? 'done' : ''}" data-i="${i.id}" role="checkbox" aria-checked="${S.done.has(i.id)}" tabindex="0"><span class="box"></span><span>${esc(i.display)}</span></div>`;
       }).join('');
-      const steps = r.steps.map((s, n) => `<div class="rcp-step"><span class="n">${n + 1}</span><span>${esc(s.text)}${s.timer_sec ? ` <span class="rcp-time">⏱ ${Math.round(s.timer_sec / 60) || 1} <span>min</span></span>` : ''}</span></div>`).join('');
+      const steps = r.steps.map((s, n) => `<div class="rcp-step"><span class="n">${n + 1}</span><span>${esc(s.text)}${s.timer_sec ? ` <span class="rcp-time">${phqIco('timer')} ${Math.round(s.timer_sec / 60) || 1} <span>min</span></span>` : ''}</span></div>`).join('');
       const changed = Math.abs(S.servings - r.base_servings) > 1e-9;
       root.innerHTML = `<div class="rcp">
-        <div class="rcp-bar"><button class="rcp-btn rcp-back">‹ All recipes</button><span style="flex:1"></span><button class="rcp-star ${r.favorite ? 'on' : ''}" aria-label="Favorite" title="Favorite">${r.favorite ? '★' : '☆'}</button></div>
+        <div class="rcp-bar"><button class="rcp-btn rcp-back">‹ All recipes</button><span style="flex:1"></span><button class="rcp-btn rcp-edit">Edit</button><button class="rcp-star ${r.favorite ? 'on' : ''}" aria-label="Favorite" title="Favorite">${r.favorite ? '★' : '☆'}</button></div>
         ${r.photo ? `<img class="rcp-hero" src="${esc(r.photo)}" alt="" draggable="false">` : (r.origin === 'shared' && r.source_url ? '<div class="rcp-row" style="margin:0 0 8px"><button class="rcp-btn rcp-get-pic">Get the picture from the original page</button></div>' : '')}
         <div class="rcp-h1">${esc(r.title)}</div>
         ${r.description ? `<p class="rcp-desc">${esc(r.description)}</p>` : ''}
-        <div class="rcp-meta" style="font-size:13px;gap:12px">${r.course ? `<span class="rcp-chip on" style="padding:2px 9px;font-size:12px">${esc((COURSES.find((x) => x[0] === r.course) || [r.course, r.course])[1])}</span>` : ''}${r.prep_min ? `<span><span>Prep</span> ${minutes(r.prep_min)}</span>` : ''}${r.cook_min ? `<span><span>Cook</span> ${minutes(r.cook_min)}</span>` : ''}${r.tags.map((t) => `<span class="rcp-chip" style="padding:2px 9px;font-size:12px">${esc(t)}</span>`).join('')}</div>
+        <div class="rcp-facts">${r.course ? `<span class="rcp-chip on">${esc((COURSES.find((x) => x[0] === r.course) || [r.course, r.course])[1])}</span>` : ''}${r.prep_min ? `<span><span>Prep</span> ${minutes(r.prep_min)}</span>` : ''}${r.cook_min ? `<span><span>Cook</span> ${minutes(r.cook_min)}</span>` : ''}${r.tags.map((t) => `<span class="rcp-chip">${esc(t)}</span>`).join('')}</div>
         ${r.source_url || r.source_name ? `<div class="rcp-meta" style="margin-top:6px"><span>Source</span> ${r.source_url ? `<a href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent,#4A90D9)">${esc(r.source_name || r.source_url)}</a>` : esc(r.source_name)}</div>` : ''}
-        <div class="rcp-sec">Servings</div>
-        <div class="rcp-serv"><button class="rcp-btn rcp-serv-minus" aria-label="Fewer servings">−</button><span class="rcp-serv-val">${esc(String(Math.round(S.servings * 100) / 100))}</span><button class="rcp-btn rcp-serv-plus" aria-label="More servings">+</button>${changed ? `<button class="rcp-btn rcp-serv-reset">Reset</button>` : ''}</div>
-        ${changed ? `<div class="rcp-help"><span>This recipe makes</span> ${esc(String(r.base_servings))}</div>` : ''}
-        <div class="rcp-actions"><button class="rcp-btn primary rcp-cook">Cook on a screen</button><button class="rcp-btn rcp-shop">Add to shopping list</button><button class="rcp-btn rcp-plan">Plan a meal</button><button class="rcp-btn rcp-print">Print</button><button class="rcp-btn rcp-edit">Edit</button></div>
+        <div class="rcp-actions"><button class="rcp-btn primary rcp-cook">Cook on a screen</button><button class="rcp-btn rcp-shop"><span class="ic" aria-hidden="true">${phqIco('cart')}</span><span>Shopping list</span></button><button class="rcp-btn rcp-plan"><span class="ic" aria-hidden="true">${phqIco('cal')}</span><span>Plan a meal</span></button><button class="rcp-btn rcp-print"><span class="ic" aria-hidden="true">${phqIco('print')}</span><span>Print</span></button></div>
         <div id="rcp-cooking-host"></div>
         <div id="rcp-sheet-host"></div>
-        <div class="rcp-sec">Ingredients</div>
-        ${ings || '<div class="rcp-help">No ingredients.</div>'}
-        <div class="rcp-sec">Steps</div>
-        ${steps || '<div class="rcp-help">No steps.</div>'}
-        ${r.notes ? `<div class="rcp-sec">Notes</div><div class="rcp-notes">${esc(r.notes)}</div>` : ''}
+        <div class="rcp-cols">
+          <section class="rcp-panel"><div class="rcp-phead"><span>Ingredients</span><div class="rcp-serv"><span class="rcp-serv-lbl">Servings</span><button class="rcp-btn rcp-serv-minus" aria-label="Fewer servings">−</button><span class="rcp-serv-val">${esc(String(Math.round(S.servings * 100) / 100))}</span><button class="rcp-btn rcp-serv-plus" aria-label="More servings">+</button>${changed ? `<button class="rcp-btn rcp-serv-reset">Reset</button>` : ''}</div></div>
+            ${changed ? `<div class="rcp-help"><span>This recipe makes</span> ${esc(String(r.base_servings))}</div>` : ''}
+            ${ings || '<div class="rcp-help">No ingredients.</div>'}</section>
+          <section class="rcp-panel"><div class="rcp-phead"><span>Steps</span></div>${steps || '<div class="rcp-help">No steps.</div>'}</section>
+        </div>
+        ${r.notes ? `<section class="rcp-panel"><div class="rcp-phead"><span>Notes</span></div><div class="rcp-notes">${esc(r.notes)}</div></section>` : ''}
         ${communityHtml(r)}
         <div class="rcp-row" style="margin-top:26px"><button class="rcp-btn danger rcp-delete">Delete</button></div>
       </div>`;
@@ -413,14 +452,15 @@
       root.querySelector('.rcp-print').addEventListener('click', () => printRecipe());
       root.querySelector('.rcp-edit').addEventListener('click', () => openEditor(r));
       root.querySelector('.rcp-delete').addEventListener('click', async () => {
-        if (!ask(r.library ? 'This recipe is shared with the community. Delete it and stop sharing it? This cannot be undone.' : 'Delete this recipe? This cannot be undone.')) return;
+        if ((r.library || !opts.undoToast) && !await ask(r.library ? 'This recipe is shared with the community. Delete it and stop sharing it? This cannot be undone.' : 'Delete this recipe? This cannot be undone.', 'Delete')) return;
         if (r.library) {
           const un = await api(`/api/recipes/${r.id}/share`, { method: 'DELETE' }).catch(() => null);
           if (bad(un)) return fail(un, '❌ Sharing could not be stopped, so the recipe was not deleted.');
         }
-        const res = await api(`/api/recipes/${r.id}`, { method: 'DELETE' }).catch(() => null);
+        const res = await api(`/api/recipes/${r.id}${opts.undoToast ? '?undo=1' : ''}`, { method: 'DELETE' }).catch(() => null);
         if (bad(res)) return fail(res, '❌ The recipe could not be deleted.');
-        say('Recipe deleted'); S.recipe = null; loadList();
+        S.recipe = null; loadList();
+        if (res && res.undo) opts.undoToast('Recipe deleted', res.undo, () => { if (root.isConnected && !S.recipe) loadList(); }); else say('Recipe deleted');
       });
     }
 
@@ -465,7 +505,7 @@
       if (open) open.addEventListener('click', () => sheet(false));
       if (upd) upd.addEventListener('click', () => sheet(true));
       if (stop) stop.addEventListener('click', async () => {
-        if (!ask('Stop sharing this recipe? It is removed from the community library. Households that already copied it keep their copy.')) return;
+        if (!await ask('Stop sharing this recipe? It is removed from the community library. Households that already copied it keep their copy.', 'Stop sharing')) return;
         const res = await api(`/api/recipes/${r.id}/share`, { method: 'DELETE' }).catch(() => null);
         if (bad(res)) return fail(res, '❌ Sharing could not be stopped.');
         say('No longer shared');
@@ -480,7 +520,7 @@
       const all = await api('/api/screens').catch(() => null);
       if (!S.recipe || S.recipe.id !== r.id || S.view !== 'detail' || !root.contains(host)) return;
       const cooking = (Array.isArray(all) ? all : []).filter((x) => Number(x.presentation_recipe_id) === Number(r.id) && !String(x.device_id).startsWith('preview_'));
-      host.innerHTML = cooking.map((x) => `<div class="rcp-cooking"><span class="grow">🍳 <span>Cooking on</span> <b>${esc(x.name || x.device_id)}</b></span><button class="rcp-btn rcp-cook-stop" data-id="${esc(x.device_id)}">Stop</button></div>`).join('');
+      host.innerHTML = cooking.map((x) => `<div class="rcp-cooking"><span class="grow">${phqIco('pan')} <span>Cooking on</span> <b>${esc(x.name || x.device_id)}</b></span><button class="rcp-btn rcp-cook-stop" data-id="${esc(x.device_id)}">Stop</button></div>`).join('');
       host.querySelectorAll('.rcp-cook-stop').forEach((b) => b.addEventListener('click', async () => {
         host.querySelectorAll('button').forEach((x) => { x.disabled = true; });
         const res = await api(`/api/screens/${encodeURIComponent(b.dataset.id)}/presentation`, { method: 'POST', body: JSON.stringify({ action: 'stop' }) }).catch(() => null);
@@ -498,7 +538,7 @@
       const screens = (Array.isArray(all) ? all : []).filter((s) => s.name && s.online && !String(s.device_id).startsWith('preview_'));
       host.innerHTML = `<div class="rcp-sheet">
         <div class="rcp-sec" style="margin-top:0">Cook on a screen</div>
-        ${screens.length ? screens.map((s) => `<button class="rcp-btn rcp-cook-pick" data-id="${esc(s.device_id)}" style="display:block;width:100%;text-align:left;margin-bottom:6px">🖥️ ${esc(s.name)}</button>`).join('') : '<div class="rcp-help">No screens are on right now. Connect a display and give it a name in Devices first.</div>'}
+        ${screens.length ? screens.map((s) => `<button class="rcp-btn rcp-cook-pick" data-id="${esc(s.device_id)}" style="display:block;width:100%;text-align:left;margin-bottom:6px">${phqIco('screen')} ${esc(s.name)}</button>`).join('') : '<div class="rcp-help">No screens are on right now. Connect a display and give it a name in Devices first.</div>'}
         <div class="rcp-help" style="margin:6px 0 10px"><span>Servings</span> ${esc(String(Math.round(S.servings * 100) / 100))}</div>
         <div class="rcp-row"><button class="rcp-btn rcp-cook-cancel">Cancel</button></div>
       </div>`;
@@ -532,7 +572,7 @@
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
         const there = await api(`/api/meals?from=${date}&to=${date}`).catch(() => []);
         const taken = Array.isArray(there) ? there.find((m) => (m.slot || 'dinner') === slot && m.title && m.recipe_id !== r.id) : null;
-        if (taken && !ask('Replace what is planned for that meal?')) return;
+        if (taken && !await ask('Replace what is planned for that meal?', 'Replace')) return;
         const res = await api(`/api/meals/${date}/${slot}`, { method: 'PUT', body: JSON.stringify({ title: r.title, recipe_id: r.id }) }).catch(() => null);
         if (bad(res)) return fail(res, '❌ The meal plan could not be updated.');
         say('Added to the meal plan');
@@ -556,7 +596,7 @@
       host.querySelector('.rcp-shop-cancel').addEventListener('click', () => { host.innerHTML = ''; });
       // a staple is added from here as you shop: the name is asked for (so "coarse Kosher salt" can become "salt" and match every recipe), then the sheet is drawn again with it applied
       host.querySelectorAll('.rcp-have').forEach((b) => b.addEventListener('click', async () => {
-        const name = String(window.prompt('Add to your pantry as:', b.dataset.name) || '').trim();
+        const name = String(await window.appPrompt('Add to your pantry as:', b.dataset.name) || '').trim();
         if (!name) return;
         const cur = await api('/api/pantry').catch(() => null);
         const res = await api('/api/pantry', { method: 'PUT', body: JSON.stringify({ items: ((cur && cur.items) || []).concat([name]) }) }).catch(() => null);
@@ -616,9 +656,16 @@
       const useImage = dr && dr.use_image !== undefined ? dr.use_image : true;
       const v = (x) => esc(x === undefined || x === null ? '' : x);
       root.innerHTML = `<div class="rcp">
-        <div class="rcp-bar"><button class="rcp-btn rcp-cancel">Cancel</button><span style="flex:1"></span><button class="rcp-btn primary rcp-save">Save</button></div>
+        <div class="rcp-bar rcp-editbar"><button class="rcp-btn rcp-cancel">Cancel</button><span style="flex:1"></span><button class="rcp-btn primary rcp-save">Save</button></div>
         ${dr ? `<div class="rcp-note"><span>Your unsaved changes were restored.</span> <button class="rcp-link rcp-startover" type="button">Start over</button></div>` : (pre ? `<div class="rcp-note"><span>Check it over, then save.</span></div>` : '')}
         <div class="rcp-field"><label>Title</label><input class="rcp-input" id="rcp-f-title" maxlength="120" value="${v(F.title)}"></div>
+        <div class="rcp-field"><label>Photo</label><div class="rcp-row">
+          <div id="rcp-f-thumb">${r && r.photo ? `<img class="rcp-thumb" src="${esc(r.photo)}" alt="">` : ''}</div>
+          <label class="rcp-btn" style="cursor:pointer">Choose photo<input id="rcp-f-photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" style="display:none"></label>
+          ${r && r.photo ? `<button class="rcp-btn danger rcp-rmphoto" type="button">Remove photo</button>` : ''}
+        </div>
+        ${imageUrl && !r ? `<label class="rcp-pick" style="margin-top:8px"><input type="checkbox" id="rcp-f-useimg" ${useImage ? 'checked' : ''}><span>Use the picture from the page</span></label>` : ''}
+        </div>
         <div class="rcp-field"><label>Description</label><textarea class="rcp-ta" id="rcp-f-desc" rows="2" maxlength="2000" style="min-height:60px">${v(F.description)}</textarea></div>
         <div class="rcp-two">
           <div class="rcp-field"><label>Servings</label><input class="rcp-input" id="rcp-f-servings" type="number" min="0.5" step="0.5" inputmode="decimal" value="${v(F.servings)}"></div>
@@ -629,18 +676,13 @@
         <div class="rcp-field"><label>Tags</label><input class="rcp-input" id="rcp-f-tags" placeholder="dinner, quick, kids" value="${v(F.tags)}" autocapitalize="none"><div class="rcp-help">Separate tags with commas.</div></div>
         <div class="rcp-field"><label>Ingredients</label><textarea class="rcp-ta" id="rcp-f-ings" rows="9" spellcheck="false" placeholder="1 1/2 cups flour&#10;2 eggs&#10;salt to taste">${v(F.ings)}</textarea><div class="rcp-help">One per line, like “1 1/2 cups flour” or “2 eggs”. A line ending in a colon starts a section, like “For the sauce:”.</div></div>
         <div class="rcp-field"><label>Steps</label><textarea class="rcp-ta" id="rcp-f-steps" rows="9" placeholder="Mix the dry ingredients.&#10;Add the eggs and milk.">${v(F.steps)}</textarea><div class="rcp-help">One step per line. To give a step a timer, end it with the time in brackets, like “Simmer the sauce. [10 min]”.</div></div>
+        <details class="rcp-more" ${F.notes || F.source || F.url ? 'open' : ''}><summary><span>More details</span></summary>
         <div class="rcp-field"><label>Notes</label><textarea class="rcp-ta" id="rcp-f-notes" rows="3" maxlength="4000" style="min-height:60px">${v(F.notes)}</textarea></div>
         <div class="rcp-two" style="grid-template-columns:1fr 2fr">
           <div class="rcp-field"><label>Source</label><input class="rcp-input" id="rcp-f-source" maxlength="80" value="${v(F.source)}"></div>
           <div class="rcp-field"><label>Web address</label><input class="rcp-input" id="rcp-f-url" type="url" inputmode="url" placeholder="https://" autocapitalize="none" value="${v(F.url)}"></div>
         </div>
-        <div class="rcp-field"><label>Photo</label><div class="rcp-row">
-          <div id="rcp-f-thumb">${r && r.photo ? `<img class="rcp-thumb" src="${esc(r.photo)}" alt="">` : ''}</div>
-          <label class="rcp-btn" style="cursor:pointer">Choose photo<input id="rcp-f-photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" style="display:none"></label>
-          ${r && r.photo ? `<button class="rcp-btn danger rcp-rmphoto" type="button">Remove photo</button>` : ''}
-        </div>
-        ${imageUrl && !r ? `<label class="rcp-pick" style="margin-top:8px"><input type="checkbox" id="rcp-f-useimg" ${useImage ? 'checked' : ''}><span>Use the picture from the page</span></label>` : ''}
-        </div>
+        </details>
         <div class="rcp-row" style="margin-top:6px"><button class="rcp-btn primary rcp-save2">Save</button><button class="rcp-btn rcp-cancel2">Cancel</button></div>
       </div>`;
 
@@ -658,7 +700,7 @@
       if (dirty()) writeDraft();                                                       // a restored draft stays stored until it is saved or discarded
 
       const leave = () => { clearTimeout(draftTimer); S.flushDraft = null; store.del(KEY_DRAFT); if (r) openRecipe(r.id); else loadList(); };
-      const cancel = () => { if (dirty() && !ask('Discard your changes?')) return; leave(); };
+      const cancel = async () => { if (dirty() && !await ask('Discard your changes?', 'Discard')) return; leave(); };
       inputs('.rcp-cancel, .rcp-cancel2').forEach((b) => b.addEventListener('click', cancel));
       const startOver = root.querySelector('.rcp-startover');
       if (startOver) startOver.addEventListener('click', () => { store.del(KEY_DRAFT); openEditor(r, { prefill: pre }); });

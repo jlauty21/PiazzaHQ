@@ -74,7 +74,7 @@ async function tbSignIn() {
 function tbToast(msg, ms) {
   let t = tbEl('tb-toast');
   if (!t) { t = document.createElement('div'); t.id = 'tb-toast'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--surface-hi);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px 20px;font-size:16px;z-index:40;max-width:90%;text-align:center'; document.body.appendChild(t); }
-  t.textContent = msg; t.style.display = 'block';
+  phqSay(t, msg); t.style.display = 'block';
   clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, ms || 3200);
 }
 

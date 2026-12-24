@@ -35,7 +35,7 @@ function renderSettings_Wire_sGoogleConnectBtn() {
 function renderSettings_Wire_sGoogleDisconnectBtnEtc() {
   if ($('s-google-disconnect-btn')) {
     $('s-google-disconnect-btn').addEventListener('click', async () => {
-      if (!confirm('Disconnect this Google account? New events will stop being pushed to it.')) return;
+      if (!await appConfirm('Disconnect this Google account? New events will stop being pushed to it.')) return;
       await apiFetch('/api/google-settings', { method: 'PUT', body: JSON.stringify({ disconnect: true }) });
       showToast('Google account disconnected');
       await renderSettingsKeepPlace();
@@ -120,7 +120,7 @@ function renderSettings_Wire_sHaDetectBtn(_c) {
         statusEl.textContent = "Couldn't reach the server to scan — enter the URL below manually.";
       }
       btn.disabled = false;
-      btn.textContent = '🔍 Detect automatically';
+      btn.textContent = 'Detect automatically';
     });
 }
 
@@ -129,7 +129,7 @@ function renderSettings_Wire_sHaTestBtn() {
       const url = $('s-ha-url').value.trim();
       const token = $('s-ha-token').value.trim();
       const resultEl = $('s-ha-test-result');
-      if (!url || !token) { resultEl.textContent = '❌ Enter a URL and token first'; resultEl.style.color = 'var(--muted)'; return; }
+      if (!url || !token) { resultEl.textContent = 'Enter a URL and token first'; resultEl.style.color = 'var(--muted)'; return; }
       $('s-ha-test-btn').textContent = 'Testing…';
       $('s-ha-test-btn').disabled = true;
       resultEl.textContent = '';
@@ -139,14 +139,14 @@ function renderSettings_Wire_sHaTestBtn() {
         // timing rather than the actual values on screen right now.
         const r = await apiFetch(`/api/ha/test?url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`);
         if (r.ok) {
-          resultEl.textContent = '✅ Connected';
+          resultEl.textContent = 'Connected';
           resultEl.style.color = 'var(--accent)';
         } else {
-          resultEl.textContent = '❌ ' + (r.error || 'Could not connect');
+          phqSay(resultEl, '❌ ' + (r.error || 'Could not connect'));
           resultEl.style.color = '#e85454';
         }
       } catch {
-        resultEl.textContent = '❌ Could not reach the server';
+        resultEl.textContent = 'Could not reach the server';
         resultEl.style.color = '#e85454';
       }
       $('s-ha-test-btn').textContent = 'Test Connection';
@@ -394,7 +394,7 @@ function renderSettings_Wire_sVoiceTokenShowBtnEtc() {
   if ($('s-voice-token-gen-btn')) {
     $('s-voice-token-gen-btn').addEventListener('click', async () => {
       const willReplace = !!$('s-voice-token').value;
-      if (willReplace && !confirm('This breaks any Shortcut already built with the current token until you update it there too. Continue?')) return;
+      if (willReplace && !await appConfirm('This breaks any Shortcut already built with the current token until you update it there too. Continue?')) return;
       $('s-voice-token-gen-btn').disabled = true;
       try {
         const r = await apiFetch('/api/voice-token/generate', { method: 'POST' });
@@ -409,7 +409,7 @@ function renderSettings_Wire_sVoiceTokenShowBtnEtc() {
   }
   if ($('s-voice-token-revoke-btn')) {
     $('s-voice-token-revoke-btn').addEventListener('click', async () => {
-      if (!confirm('This immediately breaks any Shortcut using the current token. Continue?')) return;
+      if (!await appConfirm('This immediately breaks any Shortcut using the current token. Continue?')) return;
       try {
         await apiFetch('/api/voice-token', { method: 'DELETE' });
         $('s-voice-token').value = '';
@@ -434,7 +434,7 @@ function renderSettings_Wire_sVoiceTokenShowBtnEtc() {
   if ($('s-automation-token-gen-btn')) {
     $('s-automation-token-gen-btn').addEventListener('click', async () => {
       const willReplace = !!$('s-automation-token').value;
-      if (willReplace && !confirm('This breaks any Home Assistant automation already using the current token until you update it there too. Continue?')) return;
+      if (willReplace && !await appConfirm('This breaks any Home Assistant automation already using the current token until you update it there too. Continue?')) return;
       $('s-automation-token-gen-btn').disabled = true;
       try {
         const r = await apiFetch('/api/automation-token/generate', { method: 'POST' });
@@ -449,7 +449,7 @@ function renderSettings_Wire_sVoiceTokenShowBtnEtc() {
   }
   if ($('s-automation-token-revoke-btn')) {
     $('s-automation-token-revoke-btn').addEventListener('click', async () => {
-      if (!confirm('This immediately breaks any Home Assistant automation using the current token. Continue?')) return;
+      if (!await appConfirm('This immediately breaks any Home Assistant automation using the current token. Continue?')) return;
       try {
         await apiFetch('/api/automation-token', { method: 'DELETE' });
         $('s-automation-token').value = '';
@@ -574,7 +574,7 @@ function renderSettings_Wire_sPinRemoveBtn() {
       // gone. Enforced server-side too (see PUT /api/settings), since a
       // client-side-only check wouldn't stop a scripted request that skips
       // this prompt entirely.
-      const entered = prompt('Enter the current PIN to confirm removing PIN protection:');
+      const entered = await appPrompt('Enter the current PIN to confirm removing PIN protection:', '', { secret: true });
       if (entered === null) return; // cancelled
       const res = await apiFetch('/api/settings', {
         method: 'PUT',
@@ -582,37 +582,11 @@ function renderSettings_Wire_sPinRemoveBtn() {
       });
       if (res && res.__authFailed) return; // apiFetch already handled (session itself invalid, unrelated to the confirm check below)
       if (res && res.error) {
-        alert(res.error);
+        await appAlert(res.error);
         return;
       }
       renderSettings(); // re-render so the field/button reflect "no PIN set" immediately, not on next visit
     });
-}
-
-function renderSettings_Wire_block4365(_c) {
-  const { saveAllSettings, saveAppPin, _st } = _c;
-  $('settings-save-btn').addEventListener('click', async () => {
-    const pinResult = await saveAppPin();
-    if (pinResult === 'mismatch' || pinResult === 'error') return;
-    const pinJustSet = pinResult === 'set';
-    // Real design flaw fixed here: this field is deliberately never
-    // pre-filled with the actual PIN (a password field showing the real
-    // secret back would defeat the point of it) — but that meant "blank"
-    // was being used to mean two completely different things: "I never
-    // touched this" (the normal case, every single time Settings is
-    // opened) and "please remove my PIN." Saving anything else while the
-    // field just sat at its default blank state used to trigger this exact
-    // confirm dialog every time, for no reason. Blank now genuinely means
-    // "no change" — removing the PIN is its own explicit button below,
-    // shown only when one is actually set (see s-pin-remove-btn).
-    if (_st._settingsAutoSaveTimer) { clearTimeout(_st._settingsAutoSaveTimer); _st._settingsAutoSaveTimer = null; }
-    await saveAllSettings();
-    $('bf-email-pass').value = '';
-    // Same as the remove-PIN button below: re-render so the field's placeholder
-    // and the "Remove PIN protection" button reflect the new state now, not the
-    // next time Settings is opened (it kept saying "No PIN set" until then).
-    if (pinJustSet) await renderSettingsKeepPlace();
-  });
 }
 
 function renderSettings_Wire_block4388Etc(_c) {
@@ -624,12 +598,12 @@ function renderSettings_Wire_block4388Etc(_c) {
   });
 
   $('bf-send-now-btn').addEventListener('click', async () => {
-    if (!confirm('Send the daily briefing to all enabled recipients right now?')) return;
+    if (!await appConfirm('Send the daily briefing to all enabled recipients right now?')) return;
     $('bf-send-now-btn').textContent = 'Sending…';
     $('bf-send-now-btn').disabled = true;
     await saveBriefingFields();
     const result = await apiFetch('/api/briefing-settings/send-now', { method: 'POST' });
-    $('bf-send-now-btn').textContent = '📤 Send Now';
+    $('bf-send-now-btn').textContent = 'Send Now';
     $('bf-send-now-btn').disabled = false;
     if (result.error) {
       showToast('❌ ' + result.error);
@@ -722,7 +696,7 @@ function renderSettings_Wire_sGoogleTasks() {
   }
   if ($('s-gtasks-disconnect-btn')) {
     $('s-gtasks-disconnect-btn').addEventListener('click', async () => {
-      if (!confirm('Disconnect Google Tasks? Tasks widgets that show a Google list will stop updating.')) return;
+      if (!await appConfirm('Disconnect Google Tasks? Tasks widgets that show a Google list will stop updating.')) return;
       await apiFetch('/api/google-tasks/disconnect', { method: 'POST', body: '{}' });
       showToast('Google Tasks disconnected');
       await renderSettingsKeepPlace();
@@ -734,7 +708,7 @@ function renderSettings_Wire_sGoogleTasks() {
 function renderSettings_Wire_sCameras() {
   const list = $('s-cam-list'), status = $('s-cam-status'), picker = $('s-cam-picker'), btn = $('s-cam-ha-btn');
   const say = (t, bad) => { status.textContent = t || ''; status.style.color = bad ? '#e85454' : 'var(--muted)'; };
-  const row = (c) => `<div class="s-cam-row" data-id="${c.id}" style="display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 10px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</div><div style="font-size:11px;color:var(--muted)">${c.kind === 'ha' ? 'Home Assistant · ' + escapeHtml(c.host_hint) : escapeHtml(c.host_hint || 'Stream address')}</div></div><button type="button" class="icon-btn s-cam-ren" title="Rename" style="width:30px;height:30px">✏️</button><button type="button" class="icon-btn del s-cam-del" title="Remove" style="width:30px;height:30px">🗑️</button></div>`;
+  const row = (c) => `<div class="s-cam-row" data-id="${c.id}" style="display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 10px"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</div><div style="font-size:11px;color:var(--muted)">${c.kind === 'ha' ? 'Home Assistant · ' + escapeHtml(c.host_hint) : escapeHtml(c.host_hint || 'Stream address')}</div></div><button type="button" class="icon-btn s-cam-ren" title="Rename" style="width:30px;height:30px">${phqIco('pencil')}</button><button type="button" class="icon-btn del s-cam-del" title="Remove" style="width:30px;height:30px">${phqIco('trash')}</button></div>`;
   async function load() {
     const cams = await apiFetch('/api/cameras').catch(() => null);
     if (!Array.isArray(cams)) { list.innerHTML = '<p style="font-size:12px;color:var(--muted);margin:0">Could not load the cameras.</p>'; return []; }
@@ -743,12 +717,12 @@ function renderSettings_Wire_sCameras() {
     list.querySelectorAll('.s-cam-row').forEach((r) => {
       const id = r.dataset.id, cam = cams.find((c) => String(c.id) === id);
       r.querySelector('.s-cam-ren').addEventListener('click', async () => {
-        const name = (prompt('Camera name', cam.name) || '').trim(); if (!name || name === cam.name) return;
+        const name = (await appPrompt('Camera name', cam.name) || '').trim(); if (!name || name === cam.name) return;
         const res = await apiFetch('/api/cameras/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ name }) }).catch(() => null);
         if (res && res.id) load(); else showToast('❌ ' + ((res && res.error) || 'Could not rename'));
       });
       r.querySelector('.s-cam-del').addEventListener('click', async () => {
-        if (!confirm('Remove this camera? Tiles and widgets that use it will stop showing it.')) return;
+        if (!await appConfirm('Remove this camera? Tiles and widgets that use it will stop showing it.')) return;
         const res = await apiFetch('/api/cameras/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => null);
         if (res && res.ok) load(); else showToast('❌ Could not remove');
       });
@@ -775,7 +749,7 @@ function renderSettings_Wire_sCameras() {
         if (res && res.id) added++; else failed = (res && res.error) || 'Could not add one of them';
       }
       picker.style.display = 'none'; await load();
-      say(added ? 'Added ' + added + (added === 1 ? ' camera. You can now put it on a tablet: Layout, Tablet, Add a tile, Camera.' : ' cameras. You can now put them on a tablet: Layout, Tablet, Add a tile, Camera.') : failed, !added);
+      say(added ? 'Added ' + added + (added === 1 ? ' camera. You can now put it on a tablet: Screens, Tablet and phone pages, Add a tile, Camera.' : ' cameras. You can now put them on a tablet: Screens, Tablet and phone pages, Add a tile, Camera.') : failed, !added);
       if (failed && added) showToast('Some cameras could not be added');
     });
   });

@@ -82,7 +82,7 @@ async function renderLayoutTabletSubTab() {
   const list = await apiFetch('/api/tablets').catch(() => []);
   TE.tablets = Array.isArray(list) ? list : [];
   if (!TE.tablets.length) {
-    box.innerHTML = `<div class="empty-state" style="padding:20px"><div class="emoji">📱</div><p>Turn a wall tablet into a touch dashboard for your lights, locks, scenes and family lists. Add a tablet, then open its address on the tablet itself.</p><button class="btn btn-primary" id="te-add-first" style="margin-top:10px">Add a tablet</button></div>`;
+    box.innerHTML = `<div class="empty-state" style="padding:20px"><div class="emoji">${phqIco('phone')}</div><p>Turn a wall tablet into a touch dashboard for your lights, locks, scenes and family lists. Add a tablet, then open its address on the tablet itself.</p><button class="btn btn-primary" id="te-add-first" style="margin-top:10px">Add a tablet</button></div>`;
     $('te-add-first').addEventListener('click', teAddTablet);
     return;
   }
@@ -103,7 +103,7 @@ async function renderLayoutTabletSubTab() {
   TE.ready = false;
   $('te-prevhost').innerHTML = `<div class="settings-card" style="padding:12px;margin-top:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><div style="font-weight:600;font-size:13px">Live preview</div>
-        <div style="display:flex;gap:6px"><button class="btn te-orient" data-l="1" style="width:auto;margin:0;padding:4px 12px;font-size:12px">Landscape</button><button class="btn te-orient" data-l="0" style="width:auto;margin:0;padding:4px 12px;font-size:12px">Portrait</button><button class="btn te-orient" data-l="p" style="width:auto;margin:0;padding:4px 12px;font-size:12px">Phone</button></div></div>
+        <div class="ws-seg" role="radiogroup" aria-label="Live preview"><button type="button" role="radio" class="te-orient" data-l="1">Landscape</button><button type="button" role="radio" class="te-orient" data-l="0">Portrait</button><button type="button" role="radio" class="te-orient" data-l="p">Phone</button></div></div>
       <div id="te-prevbox" style="position:relative;width:100%;max-width:${TE.phone ? 300 : TE.landscape ? 760 : 520}px;margin:0 auto;overflow:hidden;border-radius:12px;border:1px solid var(--border);background:#000"><iframe id="te-preview" title="Preview of the tablet" src="/tablet?preview=1" style="position:absolute;left:0;top:0;border:0;transform-origin:0 0"></iframe></div>
       <div style="font-size:11px;color:var(--muted);margin-top:6px;text-align:center">This is the real tablet page. Tiles here do nothing when touched.</div></div>`;
   document.querySelectorAll('.te-orient').forEach((b) => b.addEventListener('click', () => { TE.phone = b.dataset.l === 'p'; if (!TE.phone) TE.landscape = b.dataset.l === '1'; teOrientPaint(); tePreviewFit(); }));
@@ -111,7 +111,7 @@ async function renderLayoutTabletSubTab() {
   teDraw();
 }
 function teOrientPaint() {
-  document.querySelectorAll('.te-orient').forEach((b) => { const on = TE.phone ? b.dataset.l === 'p' : b.dataset.l !== 'p' && (b.dataset.l === '1') === TE.landscape; b.style.background = on ? '' : 'var(--card)'; b.style.border = on ? '' : '1px solid var(--border)'; });
+  document.querySelectorAll('.te-orient').forEach((b) => { const on = TE.phone ? b.dataset.l === 'p' : b.dataset.l !== 'p' && (b.dataset.l === '1') === TE.landscape; b.setAttribute('aria-checked', String(on)); });
   const w = $('te-prevbox'); if (w) w.style.maxWidth = (TE.phone ? 300 : TE.landscape ? 760 : 520) + 'px';
 }
 
@@ -142,73 +142,55 @@ function teDraw() {
     <div class="settings-card" style="padding:12px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select class="form-input" id="te-pick" style="flex:1;min-width:140px">${TE.tablets.map((x) => `<option value="${escapeHtml(x.id)}" ${x.id === TE.id ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select>
-        <button class="icon-btn" id="te-rename" title="Rename">✏️</button><button class="icon-btn" id="te-add" title="Add a tablet">＋</button><button class="icon-btn del" id="te-del" title="Remove this tablet">🗑️</button>
+        <button class="icon-btn" id="te-rename" title="Rename">${phqIco('pencil')}</button><button class="icon-btn" id="te-add" title="Add a tablet">＋</button><button class="icon-btn del" id="te-del" title="Remove this tablet">${phqIco('trash')}</button>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;margin-top:12px">
-        <div id="te-qr" style="background:#fff;padding:5px;border-radius:6px;width:110px;height:110px;flex-shrink:0"></div>
-        <div style="min-width:0"><div style="font-size:12px;color:var(--muted)">Open this address on the tablet or phone, then add it to the home screen:</div>
-          <div style="display:flex;gap:6px;margin:6px 0" role="group" aria-label="Which device"><button type="button" class="btn te-dev" data-p="/tablet" style="width:auto;margin:0;padding:4px 10px;font-size:12px;${TE.path === '/tablet' ? '' : 'background:var(--card);border:1px solid var(--border)'}">For a tablet</button><button type="button" class="btn te-dev" data-p="/phone" style="width:auto;margin:0;padding:4px 10px;font-size:12px;${TE.path === '/phone' ? '' : 'background:var(--card);border:1px solid var(--border)'}">For a phone</button></div>
-          ${TE.tail && TE.lan && TE.tail !== TE.lan ? `<div style="display:flex;gap:6px;margin:6px 0" role="group" aria-label="Which address"><button type="button" class="btn te-addr" data-b="tail" style="width:auto;margin:0;padding:4px 10px;font-size:12px;${TE.base === TE.tail ? '' : 'background:var(--card);border:1px solid var(--border)'}">Anywhere (Tailscale)</button><button type="button" class="btn te-addr" data-b="lan" style="width:auto;margin:0;padding:4px 10px;font-size:12px;${TE.base === TE.lan ? '' : 'background:var(--card);border:1px solid var(--border)'}">Home Wi-Fi</button></div>` : ''}
-          <div style="font-size:13px;word-break:break-all;margin:4px 0">${escapeHtml(url)}</div>
-          <button class="btn" id="te-copy" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Copy address</button>
-          <div style="font-size:11px;color:var(--muted);margin-top:6px">${escapeHtml(seen)}</div></div>
-      </div>
+      <div class="te-seen">${escapeHtml(seen)}</div>
+      <details class="ws-more te-connect" data-ws-more="Open it on a tablet or phone"${(wsFold.open['Open it on a tablet or phone'] ?? !TE.tablet.last_seen) ? ' open' : ''}><summary>Open it on a tablet or phone</summary>
+        <div class="ws-seg" role="radiogroup" aria-label="Which device"><button type="button" role="radio" class="te-dev" data-p="/tablet" aria-checked="${TE.path === '/tablet'}">For a tablet</button><button type="button" role="radio" class="te-dev" data-p="/phone" aria-checked="${TE.path === '/phone'}">For a phone</button></div>
+        ${TE.tail && TE.lan && TE.tail !== TE.lan ? `<div class="ws-seg" role="radiogroup" aria-label="Which address"><button type="button" role="radio" class="te-addr" data-b="tail" aria-checked="${TE.base === TE.tail}">Anywhere (Tailscale)</button><button type="button" role="radio" class="te-addr" data-b="lan" aria-checked="${TE.base === TE.lan}">Home Wi-Fi</button></div>` : ''}
+        <div class="te-address"><div id="te-qr"></div><div><small>Open this address on the tablet or phone, then add it to the home screen:</small><b>${escapeHtml(url)}</b><button type="button" class="btn" id="te-copy">Copy address</button></div></div>
+      </details>
     </div>
     <div class="settings-card" style="padding:12px;margin-top:10px">
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         ${L.pages.map((p, i) => `<button type="button" class="te-page-btn" data-i="${i}" style="border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;background:${i === TE.page ? 'var(--accent)' : 'transparent'};color:${i === TE.page ? '#fff' : 'var(--text)'}">${escapeHtml(p.name)}</button>`).join('')}
         <button class="icon-btn" id="te-page-add" title="Add a page">＋</button>
       </div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="te-page-rename" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Rename page</button><button class="btn" id="te-page-copy" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Copy page to…</button><button class="btn" id="te-tidy" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border)">Tidy up</button>${L.pages.length > 1 ? '<button class="btn" id="te-page-del" style="width:auto;margin:0;padding:6px 12px;background:var(--card);border:1px solid var(--border);color:#c0392b">Remove page</button>' : ''}</div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><label style="margin:0">This page shows<small style="display:block;font-size:11px;color:var(--muted)">Tiles, or one recipe on the whole screen to cook from.</small></label>
-        <select class="form-input" id="te-pkind" style="width:auto">${TM_PAGE_KINDS.map(([v, l]) => `<option value="${v}" ${sel(v, page.kind || 'tiles')}>${escapeHtml(l)}</option>`).join('')}</select></div>
-      ${rec ? `<div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">It opens with<small style="display:block;font-size:11px;color:var(--muted)">The screen stays on while a recipe is open. Pick another recipe with Recipes at the top of the page.</small></label>
-        <select class="form-input" id="te-pstart" style="width:auto">${TM_RECIPE_STARTS.map(([v, l]) => `<option value="${v}" ${sel(v, page.recipe_start || 'tonight')}>${escapeHtml(l)}</option>`).join('')}</select></div>` : '<div style="font-size:11px;color:var(--muted);margin-top:10px">Drag a tile to move it. Drag its corner to resize it.</div>'}
+      <div class="ws-btns te-btns" style="margin-top:10px"><button type="button" class="btn" id="te-page-rename">Rename page</button><button type="button" class="btn" id="te-page-copy">Copy page to…</button><button type="button" class="btn" id="te-tidy">Tidy up</button>${L.pages.length > 1 ? '<button type="button" class="btn te-rm-page" id="te-page-del">Remove page</button>' : ''}</div>
+      <div class="ws-pane te-flat">${teChoice('te-pkind', '', 'This page shows', TM_PAGE_KINDS, page.kind || 'tiles')}
+        ${rec ? teChoice('te-pstart', '', 'It opens with', TM_RECIPE_STARTS, page.recipe_start || 'tonight') + wsNote('The screen stays on while a recipe is open. Pick another recipe with Recipes at the top of the page.') : wsNote('Tap a tile to change it. Drag it to move it, drag its corner to resize it.')}</div>
       <div id="te-grid" aria-label="Tiles on this page" style="${hide}position:relative;margin-top:6px;width:100%;aspect-ratio:${(L.grid.cols * 1.25).toFixed(2)} / ${L.grid.rows};background-color:var(--bg);background-image:linear-gradient(to right,var(--border) 1px,transparent 1px),linear-gradient(to bottom,var(--border) 1px,transparent 1px);background-size:${(100 / L.grid.cols).toFixed(4)}% ${(100 / L.grid.rows).toFixed(4)}%;border:1px solid var(--border);border-radius:10px;touch-action:none;user-select:none">
         ${page.tiles.map((t) => teGridTile(t, L)).join('')}
       </div>
       <button class="btn btn-primary" id="te-tile-add" style="${hide}margin-top:12px">Add a tile</button>
     </div>`;
   const more = `
-    <div style="${hide}">${tePhoneCard(page, L)}</div>
-    <div class="settings-card" style="${hide}padding:12px;margin-top:10px">
-      <div style="font-weight:600;font-size:13px;margin-bottom:8px">Tiles on this page</div>
-      <div id="te-tiles" style="display:flex;flex-direction:column;gap:8px">${page.tiles.map((t, i) => teTileRow(t, i, page.tiles.length)).join('') || '<p style="font-size:12px;color:var(--muted);margin:0">No tiles on this page yet.</p>'}</div>
-    </div>
-    <div class="settings-card" style="padding:12px;margin-top:10px">
-      <div style="font-weight:600;font-size:13px;margin-bottom:8px">Look and idle screen</div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label style="margin:0">Theme</label>
-        <select class="form-input" id="te-mode" style="width:auto"><option value="dark" ${sel('dark', th.mode)}>Dark</option><option value="light" ${sel('light', th.mode)}>Light</option></select></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Colors</label>
-        <select class="form-input" id="te-palette" style="width:auto"><option value="" ${sel('', th.palette || '')}>Standard</option><option value="warm" ${sel('warm', th.palette)}>Warm</option><option value="forest" ${sel('forest', th.palette)}>Forest</option><option value="ocean" ${sel('ocean', th.palette)}>Ocean</option><option value="mono" ${sel('mono', th.palette)}>Black and white</option></select></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Text size</label>
-        <select class="form-input" id="te-text" style="width:auto"><option value="" ${sel('', th.text || '')}>Standard</option><option value="large" ${sel('large', th.text)}>Large</option><option value="xlarge" ${sel('xlarge', th.text)}>Extra large, for across the room</option></select></div>
-      ${TM_LOOKS.map((l) => `<div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">${l.label}</label><select class="form-input" id="te-look-${l.key}" style="width:auto">${l.choices.map(([v, n]) => `<option value="${v}" ${(th[l.key] || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('')}
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Buzz on touch</label><input type="checkbox" id="te-haptics" ${th.haptics === false ? '' : 'checked'}></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Click sound on touch</label><input type="checkbox" id="te-sound" ${th.sound ? 'checked' : ''}></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Show how to edit when the page opens<small style="display:block;font-size:11px;color:var(--muted)">A tip about pressing and holding the clock, for a few seconds.</small></label><input type="checkbox" id="te-starthint" ${L.start_hint === false ? '' : 'checked'}></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0" for="te-confirmmode">Ask before a tile acts<small style="display:block;font-size:11px;color:var(--muted)">A touch by accident then asks "Do this now?" first. A tile can also ask on its own, in More options.</small></label><select class="form-input" id="te-confirmmode" style="width:auto;padding:4px 6px">${TM_CONFIRM_MODES.map(([v, l]) => `<option value="${v}" ${(L.confirm_mode || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Swipe sideways to change page<small style="display:block;font-size:11px;color:var(--muted)">On a tablet with more than one page.</small></label><input type="checkbox" id="te-swipe" ${L.swipe === false ? '' : 'checked'}></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Ask for the PIN before changing the layout on the tablet<small style="display:block;font-size:11px;color:var(--muted)">Only when this household has a PIN set.</small></label><input type="checkbox" id="te-editpin" ${L.edit_pin === false ? '' : 'checked'}></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">When idle</label>
-        <select class="form-input" id="te-idle" style="width:auto"><option value="photos" ${L.idle.mode === 'photos' ? 'selected' : ''}>Show photos and the clock</option><option value="clock" ${L.idle.mode === 'clock' ? 'selected' : ''}>Show the clock</option><option value="off" ${L.idle.mode === 'off' ? 'selected' : ''}>Stay on the tiles</option></select></div>
-      <div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">Go idle after</label>
-        <select class="form-input" id="te-mins" style="width:auto">${tmIdleOptions(L.idle.minutes).map(([m, l]) => `<option value="${m}" ${L.idle.minutes === m ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      ${tePhotoRows(L)}
-    </div>
-    <div class="settings-card" style="padding:12px;margin-top:10px">
-      <div style="font-weight:600;font-size:13px">Time of day</div>
-      <div style="font-size:12px;color:var(--muted);margin:2px 0 8px">For example: dim the screen and show the clock after 9pm, or open the Kitchen page at 6am.</div>
-      <div id="te-rules" style="display:flex;flex-direction:column;gap:8px">${L.rules.map((r, i) => teRuleRow(r, i, L)).join('')}</div>
-      <button class="btn" id="te-rule-add" style="margin-top:8px;width:auto;padding:6px 12px;background:var(--card);border:1px solid var(--border)" ${L.rules.length >= 8 ? 'disabled' : ''}>Add a rule</button>
-    </div>
-    <details class="settings-card" id="te-tips" style="padding:12px;margin-top:10px"><summary style="font-weight:600;font-size:13px;cursor:pointer">Tips for the tablet</summary>
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px">
-        <p style="margin:0 0 8px"><b>iPad:</b> open the address in Safari, tap Share, then Add to Home Screen. To keep it awake, set Settings, Display &amp; Brightness, Auto-Lock to Never and keep it plugged in. To stop anyone leaving the page, turn on Guided Access in Settings, Accessibility.</p>
-        <p style="margin:0 0 8px"><b>Android:</b> open the address in Chrome, then Add to Home screen. To keep it awake, set the screen timeout to the longest setting or turn on Stay awake while charging. For a full-screen kiosk, Fully Kiosk Browser works well.</p>
-        <p style="margin:0">An address that starts with http can not keep the screen awake by itself, so the tablet's own setting does that. Tailscale or the remote access address (https) lets the page do it.</p>
-      </div></details>`;
+    <div class="settings-card ws-pane te-card" style="${hide}"><div class="ws-head">Tiles on this page</div>
+      <div id="te-tiles">${page.tiles.map((t, i) => teTileRow(t, i, page.tiles.length)).join('') || '<p class="ws-note">No tiles on this page yet.</p>'}</div></div>
+    <div class="settings-card ws-pane te-card"><div class="ws-group"><div class="ws-head">Look</div>
+        ${wsSeg('te-mode', 'Theme', [['dark', 'Dark'], ['light', 'Light']], th.mode === 'light' ? 'light' : 'dark')}
+        ${wsTiles('te-palette', 'Colors', tePalettes(th.mode), th.palette || '')}
+        ${teChoice('te-text', '', 'Text size', [['', 'Standard'], ['large', 'Large'], ['xlarge', 'Extra large, for across the room']], th.text || '')}</div>
+      ${wsMore('Look of the tiles', TM_LOOKS.map((l) => teChoice('te-look-' + l.key, '', l.label, l.choices, th[l.key] || '')).join(''))}</div>
+    <div class="settings-card ws-pane te-card"><div class="ws-group"><div class="ws-head">When nobody is using it</div>
+        ${teChoice('te-idle', '', 'When idle', [['photos', 'Show photos and the clock'], ['clock', 'Show the clock'], ['off', 'Stay on the tiles']], L.idle.mode)}
+        ${teChoice('te-mins', '', 'Go idle after', tmIdleOptions(L.idle.minutes), L.idle.minutes)}</div>
+      ${wsMore('Photos on the idle screen', tePhotoRows(L))}
+      ${wsMore('Time of day', `<p class="ws-note">For example: dim the screen and show the clock after 9pm, or open the Kitchen page at 6am.</p>
+        <div id="te-rules">${L.rules.map((r, i) => teRuleRow(r, i, L)).join('')}</div><div class="settings-row ws-btns te-btns"><button type="button" class="btn" id="te-rule-add"${L.rules.length >= 8 ? ' disabled' : ''}>Add a rule</button></div>`, L.rules.length > 0)}</div>
+    <div class="settings-card ws-pane te-card">
+      ${wsMore('Touch and safety', wsSwitch('te-haptics', 'Buzz on touch', th.haptics !== false) + wsSwitch('te-sound', 'Click sound on touch', th.sound)
+        + wsSwitch('te-swipe', 'Swipe sideways to change page', L.swipe !== false, { help: 'On a tablet with more than one page.' })
+        + teChoice('te-confirmmode', '', 'Ask before a tile acts', TM_CONFIRM_MODES, L.confirm_mode || '') + wsNote('A touch by accident then asks "Do this now?" first. A tile can also ask on its own, in its settings.')
+        + wsSwitch('te-editpin', 'Ask for the PIN before changing the layout on the tablet', L.edit_pin !== false, { help: 'Only when this household has a PIN set.' })
+        + wsSwitch('te-starthint', 'Show how to edit when the page opens', L.start_hint !== false, { help: 'A tip about pressing and holding the clock, for a few seconds.' }))}
+      ${rec ? '' : wsMore('How this page looks on a phone', tePhoneCard(page, L))}
+      <details class="ws-more" id="te-tips"><summary>Tips for the tablet</summary>
+        <p class="ws-note"><b>iPad:</b> open the address in Safari, tap Share, then Add to Home Screen. To keep it awake, set Settings, Display &amp; Brightness, Auto-Lock to Never and keep it plugged in. To stop anyone leaving the page, turn on Guided Access in Settings, Accessibility.</p>
+        <p class="ws-note"><b>Android:</b> open the address in Chrome, then Add to Home screen. To keep it awake, set the screen timeout to the longest setting or turn on Stay awake while charging. For a full-screen kiosk, Fully Kiosk Browser works well.</p>
+        <p class="ws-note">An address that starts with http can not keep the screen awake by itself, so the tablet's own setting does that. Tailscale or the remote access address (https) lets the page do it.</p></details></div>`;
   box.innerHTML = top; rest.innerHTML = more;
+  wsDress(box); wsDress(rest);
   if (scroller) scroller.scrollTop = kept;
   teWire();
   teFillCardOptions();
@@ -216,16 +198,19 @@ function teDraw() {
   if (scroller) { scroller.scrollTop = kept; requestAnimationFrame(() => { scroller.scrollTop = kept; }); }
 }
 
+const tePalettes = (mode) => TM_PALETTES.map(([v, name, dBg, dTile, lBg, lTile]) => {
+  const [bg, tile] = mode === 'light' ? [lBg, lTile] : [dBg, dTile];
+  return [v, name, wsPic(`<rect x="4" y="4" width="56" height="36" rx="6" fill="${bg}" stroke="currentColor" stroke-opacity=".25"/><g fill="${tile}"><rect x="9" y="9" width="21" height="12" rx="3"/><rect x="34" y="9" width="21" height="12" rx="3"/><rect x="9" y="24" width="46" height="11" rx="3"/></g>`)];
+});
 // The idle-photo choices (which photos, how long each stays, the order, the fit, skipping small ones). They apply when the tablet goes idle to photos.
 function tePhotoRows(L) {
-  const o = tmPhotoOpts(L.idle), row = (label, ctl) => `<div class="settings-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><label style="margin:0">${label}</label>${ctl}</div>`;
-  const sel = (id, opts, cur) => `<select class="form-input" id="${id}" style="width:auto">${opts.map(([v, l]) => `<option value="${escapeHtml(String(v))}" ${String(v) === String(cur) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+  const o = tmPhotoOpts(L.idle);
   const secs = [...new Set([...TM_PHOTO_SECONDS, o.seconds])].sort((a, b) => a - b).map((n) => [n, n < 60 ? n + ' seconds' : (n / 60) + (n === 60 ? ' minute' : ' minutes')]);
-  return row('Photos from', sel('te-ptag', [['', 'All the slideshow photos'], ...(o.tag ? [[o.tag, 'Tagged ' + o.tag]] : [])], o.tag))
-    + row('Change photo every', sel('te-psec', secs, o.seconds))
-    + row('Photo order', sel('te-porder', TM_PHOTO_ORDERS, o.order))
-    + row('Fit to the screen', sel('te-pfit', TM_PHOTO_FITS, o.fit))
-    + row('Skip small photos that would look blurry', `<input type="checkbox" id="te-pskip" ${o.skip_small ? 'checked' : ''}>`);
+  return teChoice('te-ptag', '', 'Photos from', [['', 'All the slideshow photos'], ...(o.tag ? [[o.tag, 'Tagged ' + o.tag]] : [])], o.tag)
+    + teChoice('te-psec', '', 'Change photo every', secs, o.seconds)
+    + teChoice('te-porder', '', 'Photo order', TM_PHOTO_ORDERS, o.order)
+    + teChoice('te-pfit', '', 'Fit to the screen', TM_PHOTO_FITS, o.fit)
+    + wsSwitch('te-pskip', 'Skip small photos that would look blurry', o.skip_small);
 }
 async function teFillPhotoTags() {
   const box = $('te-ptag'); if (!box) return;
@@ -247,7 +232,7 @@ function teInk(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255,
 function teRuleRow(r, i, L) {
   return `<div class="te-rule" data-i="${i}" style="border:1px solid var(--border);border-radius:12px;padding:10px">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px">From</span><input type="time" class="form-input te-r-from" value="${r.from}" style="width:auto;padding:6px"><span style="font-size:12px">to</span><input type="time" class="form-input te-r-to" value="${r.to}" style="width:auto;padding:6px">
-      <button class="icon-btn del te-r-rm" title="Remove this rule" style="margin-left:auto;width:30px;height:30px">🗑️</button></div>
+      <button class="icon-btn del te-r-rm" title="Remove this rule" style="margin-left:auto;width:30px;height:30px">${phqIco('trash')}</button></div>
     <div style="display:flex;gap:4px;margin-top:8px" role="group" aria-label="Days">${TE_DAYS.map((d, n) => `<button type="button" class="te-r-day" data-d="${n}" aria-pressed="${r.days.includes(n)}" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--border);cursor:pointer;background:${r.days.includes(n) ? 'var(--accent)' : 'transparent'};color:${r.days.includes(n) ? '#fff' : 'var(--text)'}">${d}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <label style="font-size:12px">Dim the screen<select class="form-input te-r-dim" style="margin-top:2px">${[[0, 'Not at all'], [25, 'A little'], [50, 'Quite a lot'], [75, 'Very dark']].map(([v, l]) => `<option value="${v}" ${(r.dim || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -260,66 +245,69 @@ function teRuleRow(r, i, L) {
 const TE_PMOCK_CSS = 'overflow:hidden;font-size:10px;line-height:1.1;border-radius:4px;border:1px solid var(--border);background:var(--card);padding:2px 4px;white-space:nowrap;text-overflow:ellipsis;box-sizing:border-box';
 function tePhoneCard(page, L) {
   const list = tmPhoneList(page), small = !!L.phone_small, shown = list.filter((t) => t.phone !== 'hide'), hidden = list.filter((t) => t.phone === 'hide');
-  const box = (t) => tmPhoneBox(t, small, 6);
-  const mock = shown.map((t) => { const b = box(t); return `<div class="te-pmock-tile" style="${TE_PMOCK_CSS};grid-column:span ${b.span};grid-row:span ${b.rows || 4};${b.compact ? 'padding:3px 6px;' : ''}">${escapeHtml(teTileName(t))}</div>`; }).join('');
-  return `<div class="settings-card" id="te-phone-card" style="padding:12px;margin-top:10px">
-    <div style="font-weight:600;font-size:13px">How this page looks on a phone</div>
-    <div style="font-size:11px;color:var(--muted);margin:2px 0 8px">Tiles go one after another. Choose how wide and how high each one is, move it, or hide it. The tablet is not changed.</div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
-      <div style="width:100%;max-width:260px;flex-shrink:0"><div id="te-pmock" aria-label="Picture of the page on a narrow phone" style="display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:14px;gap:4px;padding:8px;border:2px solid var(--border);border-radius:14px;background:var(--bg)">${mock || '<div style="grid-column:span 12;font-size:10px;color:var(--muted)">No tiles</div>'}</div>
-        ${hidden.length ? `<div style="font-size:10px;color:var(--muted);margin-top:4px">Hidden: ${hidden.map((t) => escapeHtml(teTileName(t))).join(', ')}</div>` : ''}</div>
-      <div style="flex:1;min-width:230px;display:flex;flex-direction:column;gap:6px">
-        <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;margin:0">Smaller tiles on phones<input type="checkbox" id="te-phonesmall" ${L.phone_small ? 'checked' : ''}></label>
-        <div style="font-size:11px;color:var(--muted)">Simple tiles are a third of a row wide and one line high. A tile below can choose its own size.</div>
-        ${list.map((t) => tePhoneRow(t, list)).join('') || ''}
-      </div>
-    </div></div>`;
+  const mock = shown.map((t) => { const b = tmPhoneBox(t, small, 6); return `<div class="te-pmock-tile" style="${TE_PMOCK_CSS};grid-column:span ${b.span};grid-row:span ${b.rows || 4};${b.compact ? 'padding:3px 6px;' : ''}">${escapeHtml(teTileName(t))}</div>`; }).join('');
+  return `<div id="te-phone-card"><p class="ws-note">Tiles go one after another. Choose how wide and how high each one is, move it, or hide it. The tablet is not changed.</p>
+    <div id="te-pmock" aria-label="Picture of the page on a narrow phone">${mock || '<div style="grid-column:span 12;font-size:10px;color:var(--muted)">No tiles</div>'}</div>
+    ${hidden.length ? `<p class="ws-note" style="text-align:center">Hidden: ${hidden.map((t) => escapeHtml(teTileName(t))).join(', ')}</p>` : ''}
+    ${wsSwitch('te-phonesmall', 'Smaller tiles on phones', L.phone_small, { help: 'Simple tiles are a third of a row wide and one line high. A tile below can choose its own size.' })}
+    <div id="te-plist">${list.map((t) => tePhoneRow(t, list.length)).join('')}</div></div>`;
 }
-function tePhoneRow(t, list) {
-  const k = list.findIndex((x) => x.id === t.id);
-  const btn = (cls, label, off) => `<button type="button" class="btn ${cls}" ${off ? 'disabled' : ''} style="width:auto;margin:0;padding:4px 10px;background:var(--card);color:var(--text);border:1px solid var(--border)">${label}</button>`;
-  return `<div class="te-prow" data-id="${escapeHtml(t.id)}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:6px;font-size:12px"><div style="flex:1 0 100%;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(teTileName(t))}</div><label>Width <select class="form-input te-phone" style="display:inline-block;width:auto;padding:4px 6px">${TM_PHONE_SIZES.map(([v, l]) => `<option value="${v}" ${(t.phone || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Height <select class="form-input te-phone-h" style="display:inline-block;width:auto;padding:4px 6px">${TM_PHONE_HEIGHTS.map(([v, l]) => `<option value="${v}" ${(t.phone_h || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${btn('te-pup', '▲ Earlier', k <= 0)}${btn('te-pdown', '▼ Later', k < 0 || k >= list.length - 1)}<span style="color:var(--muted)">${k + 1} of ${list.length}</span></div>`;
+function tePhoneRow(t, n) {
+  const pick = (cls, label, opts, cur) => `<label>${label}<select class="form-input ${cls}">${opts.map(([v, l]) => `<option value="${v}" ${(cur || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  return `<div class="te-prow" data-id="${escapeHtml(t.id)}"><b>${escapeHtml(teTileName(t))}</b>${n > 1 ? holdGripHtml() : ''}
+    <div>${pick('te-phone', 'Width', TM_PHONE_SIZES, t.phone)}${pick('te-phone-h', 'Height', TM_PHONE_HEIGHTS, t.phone_h)}</div></div>`;
 }
+
+// ── The pieces of the editor, in the look of the widget settings (widget-settings/00-parts.js) ──
+// A choice: buttons side by side when there are a few short ones, else a list. The select is what the wiring listens to either way; it carries the class (cls) the wiring looks for.
+function teChoice(id, cls, label, options, value) {
+  const cur = String(value === undefined || value === null ? '' : value);
+  const opts = options.map(([v, l]) => `<option value="${escapeHtml(String(v))}"${String(v) === cur ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('');
+  if (options.length < 2 || options.length > 5 || options.reduce((n, [, l]) => n + l.length, 0) > 34) return wsField(label, `<select class="form-input ${cls}" id="${id}">${opts}</select>`);
+  return `<div class="settings-row"><label>${label}</label><select id="${id}" class="ws-hidden ${cls}" tabindex="-1" aria-hidden="true">${opts}</select>
+    <div class="ws-seg" role="radiogroup" aria-label="${label}" data-ws-for="${id}">${options.map(([v, l]) => `<button type="button" role="radio" data-v="${escapeHtml(String(v))}"><span>${escapeHtml(l)}</span></button>`).join('')}</div></div>`;
+}
+const teSwitch = (cls, label, on, help, disabled) => `<label class="settings-row ws-switch"><span>${label}${help ? `<small>${help}</small>` : ''}</span><input type="checkbox" class="sw ${cls}"${on ? ' checked' : ''}${disabled ? ' disabled' : ''}></label>`;
+const teButtons = (list) => `<div class="settings-row ws-btns te-btns">${list.filter(Boolean).map(([cls, text, off]) => `<button type="button" class="btn ${cls}"${off ? ' disabled' : ''}>${text}</button>`).join('')}</div>`;
+
+// One tile: a line with its icon and name that opens to its settings.
 function teTileRow(t, i, n) {
-  const size = teSizeOf(t), name = t.label ? t.label : teTileName(t), dom = t.kind === 'ha' ? t.ref.split('.')[0] : '';
+  const size = teSizeOf(t), name = t.label ? t.label : teTileName(t), dom = t.kind === 'ha' ? t.ref.split('.')[0] : '', id = (k) => `te-${escapeHtml(t.id)}-${k}`;
   const sub = t.kind === 'ha' ? t.ref : t.kind === 'routine' ? 'Actions' : t.kind === 'group' ? `${(t.members || []).length} devices` : t.kind === 'camera' ? 'Camera' : 'Piazza HQ';
-  const iconKey = t.icon || teDefaultIcon(t), onHex = teHex(t.color_on), offHex = teHex(t.color_off);
-  const tapOpts = tmTapOptions(t);
-  return `<div class="te-row" data-i="${i}" data-id="${escapeHtml(t.id)}" style="border:1px solid ${TE.sel === t.id ? 'var(--accent)' : 'var(--border)'};border-radius:12px;padding:10px">
-    <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(name)}</div><div style="font-size:11px;color:var(--muted)">${escapeHtml(sub)}</div></div>
-      <button class="icon-btn te-label" title="Rename" style="width:30px;height:30px">✏️</button><button class="icon-btn te-up" ${i === 0 ? 'disabled' : ''} title="Move up" style="width:30px;height:30px">▲</button><button class="icon-btn te-down" ${i === n - 1 ? 'disabled' : ''} title="Move down" style="width:30px;height:30px">▼</button><button class="icon-btn del te-rm" title="Remove" style="width:30px;height:30px">🗑️</button></div>
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
-      <select class="form-input te-size" style="width:auto;padding:6px 8px;font-size:13px">${Object.entries(TE_SIZES).map(([k, v]) => `<option value="${k}" ${size === k ? 'selected' : ''}>${v[2]}</option>`).join('')}${size === 'custom' ? `<option value="custom" selected>${t.w}×${t.h}</option>` : ''}</select>
-      <div style="display:flex;gap:4px;align-items:center" role="group" aria-label="${tbIsStateless(t) ? 'Color' : 'Color when on'}">
-        <button type="button" class="te-color" data-c="" title="Default color" aria-label="Default color" style="width:24px;height:24px;border-radius:50%;border:2px solid ${!t.color_on ? 'var(--text)' : 'var(--border)'};background:transparent;font-size:11px;cursor:pointer">A</button>
-        ${Object.entries(TE_COLORS).map(([k, hex]) => `<button type="button" class="te-color" data-c="${k}" title="${k}" aria-label="${k}" style="width:24px;height:24px;border-radius:50%;border:2px solid ${t.color_on === k ? 'var(--text)' : 'transparent'};background:${hex};cursor:pointer"></button>`).join('')}</div>
-      ${t.kind === 'card' && TM_CARD_OPENABLE.includes(t.ref) ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" class="te-pin" ${t.needs_pin ? 'checked' : ''}> Needs the PIN</label>` : ''}
-      ${t.kind === 'ha' ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" class="te-pin" ${t.needs_pin || t.ref.startsWith('lock.') ? 'checked' : ''} ${t.ref.startsWith('lock.') ? 'disabled' : ''}> Needs the PIN</label>` : t.kind === 'group' || t.kind === 'routine' ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" class="te-pin" ${t.needs_pin ? 'checked' : ''}> Needs the PIN</label>` : ''}
-    </div>
-    <details class="te-more" style="margin-top:8px" ${TE.open.has(t.id) ? 'open' : ''}><summary style="font-size:12px;color:var(--muted);cursor:pointer">More options</summary>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;font-size:12px">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn te-icon" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;gap:6px"><span style="width:20px;height:20px;display:inline-block">${tbSvg(iconKey)}</span>Change icon</button>
-          <label style="display:flex;align-items:center;gap:6px">${tbIsStateless(t) ? 'Color' : 'Color when on'} <input type="color" class="te-hex-on" value="${onHex || '#ffc857'}" style="width:34px;height:28px;padding:0;border:0;background:none"></label>
-          ${tbIsStateless(t) ? '' : `<label style="display:flex;align-items:center;gap:6px">Color when off <input type="color" class="te-hex-off" value="${offHex || '#172033'}" style="width:34px;height:28px;padding:0;border:0;background:none"></label>
-          ${t.color_off ? '<button type="button" class="btn te-off-clear" style="width:auto;margin:0;padding:4px 8px;background:var(--card);border:1px solid var(--border)">Clear off color</button>' : ''}`}</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <label>Text <select class="form-input te-text-size" style="display:inline-block;width:auto;padding:4px 6px"><option value="small" ${t.text_size === 'small' ? 'selected' : ''}>Small</option><option value="normal" ${t.text_size === 'normal' ? 'selected' : ''}>Normal</option><option value="large" ${t.text_size === 'large' ? 'selected' : ''}>Large</option></select></label>
-          <label>When tapped <select class="form-input te-tap" style="display:inline-block;width:auto;padding:4px 6px">${tapOpts.map(([v, l]) => `<option value="${v}" ${(t.tap || 'toggle') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-        ${t.kind === 'group' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label>What it does <select class="form-input te-gmode" style="display:inline-block;width:auto;padding:4px 6px"><option value="toggle" ${t.group_mode === 'toggle' ? 'selected' : ''}>Switch them all together</option><option value="all_on" ${t.group_mode === 'all_on' ? 'selected' : ''}>Turn them all on</option><option value="all_off" ${t.group_mode === 'all_off' ? 'selected' : ''}>Turn them all off</option></select></label><button type="button" class="btn te-gpick" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Choose devices</button></div>` : ''}
-        ${tmCanSwitchWith(t) ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn te-swith" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Switch it with\u2026</button><span style="color:var(--muted);font-size:12px">Another scene, or turn something on or off. Each tap does the next one.</span></div>` : ''}
-        ${t.kind === 'routine' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>${tmRoutineLists(t.routine).map((l) => (l.title ? escapeHtml(l.title) + ': ' : '') + l.steps.length + (l.steps.length === 1 ? ' action' : ' actions')).join(' · ')}</span><button type="button" class="btn te-rpick" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Edit actions</button></div>` : ''}
-        ${t.kind === 'ha' && dom === 'remote' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="te-rinline" ${(t.remote || {}).inline ? 'checked' : ''}> Show the buttons on the tile (give it about 3 wide and 4 high)</label><select class="form-input te-rpreset" style="width:auto;padding:4px 6px" aria-label="Kind of remote">${TM_REMOTE_PRESET_LIST.map(([v, l]) => `<option value="${v}" ${((t.remote || {}).preset || 'custom') === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input class="form-input te-rdev" maxlength="60" placeholder="Device name, for example amplifier" value="${escapeHtml((t.remote || {}).device || '')}" aria-label="Device name" style="width:auto;min-width:0;padding:4px 6px"><button type="button" class="btn te-rkeys" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Choose commands</button><button type="button" class="btn te-rarrange" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Arrange buttons</button></div>` : ''}
-        ${t.kind === 'camera' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="form-input te-camfit" style="width:auto;padding:4px 6px" aria-label="Picture"><option value="">Fill the tile (may crop)</option><option value="contain" ${t.fit === 'contain' ? 'selected' : ''}>Show the whole picture</option></select></div>` : ''}
-        ${t.kind === 'camera' ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="te-live" ${t.live ? 'checked' : ''}> Play live video on the tile</label><span style="color:var(--muted);font-size:12px">Up to four at a time; it stops when the tablet goes idle.</span></div>` : ''}
-        ${teIsSensor(t) ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          ${dom === 'sensor' ? `<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="te-spark" ${t.spark ? 'checked' : ''}> Show a trend line</label><select class="form-input te-spark-h" style="width:auto;padding:4px 6px">${[1, 6, 12, 24, 48, 72].map((h) => `<option value="${h}" ${(t.spark_hours || 24) === h ? 'selected' : ''}>${h} ${h === 1 ? 'hour' : 'hours'}</option>`).join('')}</select>` : ''}
-          ${dom === 'sensor' || dom === 'climate' ? `<label>Turn red above <input type="number" class="form-input te-above" value="${t.alert_above != null ? t.alert_above : ''}" style="display:inline-block;width:80px;padding:4px 6px"></label><label>or below <input type="number" class="form-input te-below" value="${t.alert_below != null ? t.alert_below : ''}" style="display:inline-block;width:80px;padding:4px 6px"></label>` : ''}
-          ${dom === 'binary_sensor' ? `<label>Turn red when it reads <select class="form-input te-astate" style="display:inline-block;width:auto;padding:4px 6px"><option value="" ${!t.alert_state ? 'selected' : ''}>Never</option><option value="on" ${t.alert_state === 'on' ? 'selected' : ''}>On</option><option value="off" ${t.alert_state === 'off' ? 'selected' : ''}>Off</option></select></label>` : ''}</div>` : ''}
-        ${t.kind === 'card' && tmCardOptions(t.ref).length ? `<div class="te-card-opts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${tmCardOptions(t.ref).map((o) => { const cur = String((t.card_config || {})[o.key] || ''), opts = o.type === 'choice' ? o.choices : [[cur, cur ? '…' : ((TM_OPTION_SOURCES[o.type] || {}).blank || 'All lists')]]; if (o.type === 'text' || o.type === 'date') return `<label>${o.label} <input class="form-input te-co" ${o.type === 'date' ? 'type="date"' : 'maxlength="60"'} data-co="${o.key}" data-type="${o.type}" value="${escapeHtml(cur)}" style="display:inline-block;width:auto;padding:4px 6px"></label>`;
-      return `<label>${o.label} <select class="form-input te-co" data-co="${o.key}" data-type="${o.type}" style="display:inline-block;width:auto;padding:4px 6px">${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`; }).join('')}</div>` : ''}
-        ${tmCanConfirm(t) ? `<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="te-confirm" ${t.confirm ? 'checked' : ''}> Ask "Do this now?" before it acts</label>` : ''}
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn te-dup" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Duplicate</button><button type="button" class="btn te-copyto" style="width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)">Copy to…</button></div>
-      </div></details></div>`;
+  const onHex = teHex(t.color_on), offHex = teHex(t.color_off), stateless = tbIsStateless(t), colorName = stateless ? 'Color' : 'Color when on', lock = dom === 'lock';
+  const pin = t.kind === 'ha' || t.kind === 'group' || t.kind === 'routine' || (t.kind === 'card' && TM_CARD_OPENABLE.includes(t.ref));
+  const sizes = [...Object.entries(TE_SIZES).map(([k, v]) => [k, v[2]]), ...(size === 'custom' ? [['custom', `${t.w}×${t.h}`]] : [])], face = onHex || '#33456b';
+  const special = (t.kind === 'group' ? teChoice(id('gmode'), 'te-gmode', 'What it does', [['toggle', 'Switch them all together'], ['all_on', 'Turn them all on'], ['all_off', 'Turn them all off']], t.group_mode) + teButtons([['te-gpick', 'Choose devices']]) : '')
+    + (t.kind === 'routine' ? teButtons([['te-rpick', 'Edit actions']]) + `<p class="ws-note">${tmRoutineLists(t.routine).map((l) => (l.title ? escapeHtml(l.title) + ': ' : '') + l.steps.length + (l.steps.length === 1 ? ' action' : ' actions')).join(' · ')}</p>` : '')
+    + (dom === 'remote' ? teChoice(id('rpreset'), 'te-rpreset', 'Kind of remote', TM_REMOTE_PRESET_LIST, (t.remote || {}).preset || 'custom')
+      + teSwitch('te-rinline', 'Show the buttons on the tile', (t.remote || {}).inline, 'Give it about 3 wide and 4 high')
+      + wsField('Device name', `<input class="form-input te-rdev" maxlength="60" placeholder="Device name, for example amplifier" value="${escapeHtml((t.remote || {}).device || '')}" aria-label="Device name">`)
+      + teButtons([['te-rkeys', 'Choose commands'], ['te-rarrange', 'Arrange buttons']]) : '')
+    + (t.kind === 'camera' ? teChoice(id('camfit'), 'te-camfit', 'Picture', [['', 'Fill the tile (may crop)'], ['contain', 'Show the whole picture']], t.fit === 'contain' ? 'contain' : '')
+      + teSwitch('te-live', 'Play live video on the tile', t.live, 'Up to four at a time; it stops when the tablet goes idle.') : '')
+    + (dom === 'sensor' ? teSwitch('te-spark', 'Show a trend line', t.spark) + teChoice(id('sparkh'), 'te-spark-h', 'Trend over', [1, 6, 12, 24, 48, 72].map((h) => [h, `${h} ${h === 1 ? 'hour' : 'hours'}`]), t.spark_hours || 24) : '')
+    + (teIsSensor(t) && (dom === 'sensor' || dom === 'climate') ? `<div class="ws-pair">${wsField('Turn red above', `<input type="number" class="form-input te-above" value="${t.alert_above != null ? t.alert_above : ''}">`)}${wsField('or below', `<input type="number" class="form-input te-below" value="${t.alert_below != null ? t.alert_below : ''}">`)}</div>` : '')
+    + (teIsSensor(t) && dom === 'binary_sensor' ? teChoice(id('astate'), 'te-astate', 'Turn red when it reads', [['', 'Never'], ['on', 'On'], ['off', 'Off']], t.alert_state || '') : '')
+    + (t.kind === 'card' ? tmCardOptions(t.ref).map((o) => {
+      const cur = String((t.card_config || {})[o.key] || ''), opts = o.type === 'choice' ? o.choices : [[cur, cur ? '…' : ((TM_OPTION_SOURCES[o.type] || {}).blank || 'All lists')]];
+      return wsField(o.label, o.type === 'text' || o.type === 'date' ? `<input class="form-input te-co" ${o.type === 'date' ? 'type="date"' : 'maxlength="60"'} data-co="${o.key}" data-type="${o.type}" value="${escapeHtml(cur)}">`
+        : `<select class="form-input te-co" data-co="${o.key}" data-type="${o.type}">${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`);
+    }).join('') : '');
+  const color = (c, bg, on, text = '') => `<button type="button" class="te-color" data-c="${c}" title="${c || 'Default color'}" aria-label="${c || 'Default color'}" aria-pressed="${on}" style="background:${bg}">${text}</button>`;
+  return `<div class="te-row${TE.sel === t.id ? ' sel' : ''}" data-i="${i}" data-id="${escapeHtml(t.id)}">
+    <details class="te-more" ${TE.open.has(t.id) ? 'open' : ''}><summary><span class="te-row-ic" style="background:${face};color:${teInk(face)}">${tbSvg(t.icon || teDefaultIcon(t))}</span><span class="te-row-name"><b>${escapeHtml(name)}</b><small>${escapeHtml(sub)}</small></span>${n > 1 ? holdGripHtml() : ''}</summary>
+      ${special ? `<div class="ws-group">${special}</div>` : ''}
+      <div class="ws-group">${teChoice(id('size'), 'te-size', 'Size', sizes, size)}
+        <div class="settings-row"><label>${colorName}</label><div class="te-colors" role="group" aria-label="${colorName}">${color('', 'transparent', !t.color_on, 'A')}${Object.entries(TE_COLORS).map(([k, hex]) => color(k, hex, t.color_on === k)).join('')}<label class="te-swatch" title="Your own color">${phqIco('palette')}<input type="color" class="te-hex-on" aria-label="${colorName}" value="${onHex || '#ffc857'}"></label></div></div>
+        ${stateless ? '' : `<div class="settings-row"><label>Color when off</label><div class="te-colors"><input type="color" class="te-hex-off" aria-label="Color when off" value="${offHex || '#172033'}">${t.color_off ? '<button type="button" class="btn te-off-clear">Clear off color</button>' : ''}</div></div>`}
+        ${teChoice(id('text'), 'te-text-size', 'Text', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], t.text_size || 'normal')}
+        ${teButtons([['te-label', 'Rename'], ['te-icon', 'Change icon']])}</div>
+      <div class="ws-group">${teChoice(id('tap'), 'te-tap', 'When tapped', tmTapOptions(t), t.tap || 'toggle')}
+        ${tmCanSwitchWith(t) ? teButtons([['te-swith', 'Switch it with…']]) + '<p class="ws-note">Another scene, or turn something on or off. Each tap does the next one.</p>' : ''}
+        ${tmCanConfirm(t) ? teSwitch('te-confirm', 'Ask "Do this now?" before it acts', t.confirm) : ''}
+        ${pin ? teSwitch('te-pin', 'Needs the PIN', t.needs_pin || lock, '', lock) : ''}</div>
+      <div class="ws-group">${teButtons([['te-dup', 'Duplicate'], ['te-copyto', 'Copy to…'], ['te-rm', 'Remove']])}</div>
+    </details></div>`;
 }
 
 // ── wiring ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -329,12 +317,12 @@ function teWire() {
   $('te-pick').addEventListener('change', (e) => { TE.id = e.target.value; TE.page = 0; TE.sel = ''; try { localStorage.setItem('phq_edit_tablet', TE.id); } catch { /* ignore */ } renderLayoutTabletSubTab(); });
   $('te-add').addEventListener('click', teAddTablet);
   $('te-rename').addEventListener('click', async () => {
-    const name = (prompt('Tablet name', TE.tablet.name) || '').trim(); if (!name) return;
+    const name = (await appPrompt('Tablet name', TE.tablet.name) || '').trim(); if (!name) return;
     const r = await apiFetch('/api/tablets/' + encodeURIComponent(TE.id), { method: 'PUT', body: JSON.stringify({ name }) });
     if (r && r.id) renderLayoutTabletSubTab(); else showToast('❌ Could not rename');
   });
   $('te-del').addEventListener('click', async () => {
-    if (!confirm(`Remove "${TE.tablet.name}" and its layout? The tablet will ask which tablet it is again.`)) return;
+    if (!await appConfirm(`Remove "${TE.tablet.name}" and its layout? The tablet will ask which tablet it is again.`)) return;
     const r = await apiFetch('/api/tablets/' + encodeURIComponent(TE.id), { method: 'DELETE' });
     if (r && r.ok) { TE.id = ''; TE.page = 0; renderLayoutTabletSubTab(); } else showToast('❌ Could not remove');
   });
@@ -347,33 +335,46 @@ function teWire() {
   document.querySelectorAll('.te-page-btn').forEach((b) => b.addEventListener('click', () => { TE.page = Number(b.dataset.i); TE.sel = ''; teDraw(); }));
   $('te-page-add').addEventListener('click', async () => {
     if (L.pages.length >= 12) { showToast('That is the most pages a tablet can have.'); return; }
-    const name = (prompt('Page name, for example Kitchen') || '').trim(); if (!name) return;
+    const name = (await appPrompt('Page name, for example Kitchen') || '').trim(); if (!name) return;
     L.pages.push({ id: 'p' + Date.now().toString(36), name, tiles: [] }); TE.page = L.pages.length - 1; await change();
   });
-  $('te-page-rename').addEventListener('click', async () => { const name = (prompt('Page name', page.name) || '').trim(); if (!name) return; page.name = name; await change(); });
+  $('te-page-rename').addEventListener('click', async () => { const name = (await appPrompt('Page name', page.name) || '').trim(); if (!name) return; page.name = name; await change(); });
   $('te-pkind').addEventListener('change', async (e) => { if (e.target.value === 'recipes') page.kind = 'recipes'; else { delete page.kind; delete page.recipe_start; } TE.sel = ''; await change(); });
   const pst = $('te-pstart'); if (pst) pst.addEventListener('change', async (e) => { if (e.target.value === 'tonight') delete page.recipe_start; else page.recipe_start = e.target.value; await change(); });
   $('te-page-copy').addEventListener('click', () => teCopyTo({ page: JSON.parse(JSON.stringify(page)) }));
   $('te-tidy').addEventListener('click', async () => { tePack(page, L.grid.cols, L.grid.rows); await change(); });
   const del = $('te-page-del');
-  if (del) del.addEventListener('click', async () => { if (!confirm(`Remove the page "${page.name}" and its tiles?`)) return; L.pages.splice(TE.page, 1); L.rules.forEach((r) => { if (r.page === page.id) r.page = ''; }); TE.page = 0; await change(); });
+  if (del) del.addEventListener('click', async () => { if (!await appConfirm(`Remove the page "${page.name}" and its tiles?`)) return; L.pages.splice(TE.page, 1); L.rules.forEach((r) => { if (r.page === page.id) r.page = ''; }); TE.page = 0; await change(); });
 
-  // the phone layout card: a tile's width and height there, Earlier / Later, and the switch for smaller tiles
+  // the phone layout card: a tile's width and height there, and the switch for smaller tiles
   document.querySelectorAll('.te-prow').forEach((row) => {
     const t = page.tiles.find((x) => x.id === row.dataset.id); if (!t) return;
     row.querySelector('.te-phone').addEventListener('change', async (e) => { if (e.target.value) t.phone = e.target.value; else delete t.phone; await change(); });
     row.querySelector('.te-phone-h').addEventListener('change', async (e) => { if (e.target.value) t.phone_h = e.target.value; else delete t.phone_h; await change(); });
-    row.querySelector('.te-pup').addEventListener('click', async () => { if (tmPhoneMove(page, t.id, -1)) await change(); });
-    row.querySelector('.te-pdown').addEventListener('click', async () => { if (tmPhoneMove(page, t.id, 1)) await change(); });
   });
+  // Order by hold and drag, like the cards on Home. After an arrow key on a grip the list is drawn again, so the grip gets the focus back.
+  const refocus = (list, id, was) => { if (was) { const g = document.querySelector(`${list} > [data-id="${id}"] .hold-grip`); if (g) g.focus(); } };
+  const onGrip = () => !!(document.activeElement && document.activeElement.classList.contains('hold-grip'));
+  if ($('te-plist')) wireHoldDrag($('te-plist'), { items: () => [...$('te-plist').children], drop: async (row) => {
+    const next = row.nextElementSibling, by = next || row.previousElementSibling, id = row.dataset.id, was = onGrip();
+    if (by && tmPhoneReorder(page, id, by.dataset.id, !next)) { await change(); refocus('#te-plist', id, was); }
+  } });
+  const tiles = $('te-tiles');
+  tiles.addEventListener('pointerdown', (e) => { if (!e.target.closest('summary')) e.stopImmediatePropagation(); });      // only a tile's line is held, not the settings under it
+  if (page.tiles.length > 1) wireHoldDrag(tiles, { items: () => [...tiles.querySelectorAll('.te-row')], drop: async (row) => {
+    const to = [...tiles.querySelectorAll('.te-row')].indexOf(row), id = row.dataset.id, was = onGrip(), L2 = page.tiles;
+    let i = L2.findIndex((x) => x.id === id);
+    while (i !== to) {                                                       // one place at a time: the two tiles trade places on the grid as well
+      const j = i < to ? i + 1 : i - 1, a = L2[i], b = L2[j];
+      [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; L2[i] = b; L2[j] = a; i = j;
+    }
+    await change(); refocus('#te-tiles', id, was);
+  } });
   teDragWire(page, change);
   document.querySelectorAll('.te-row').forEach((row) => {
     const i = Number(row.dataset.i), t = page.tiles[i];
-    const swap = async (j) => { const o = page.tiles[j]; [t.x, o.x] = [o.x, t.x]; [t.y, o.y] = [o.y, t.y]; page.tiles[i] = o; page.tiles[j] = t; await change(); };
     const more = row.querySelector('.te-more'); more.addEventListener('toggle', () => { if (more.open) TE.open.add(t.id); else TE.open.delete(t.id); });
-    row.querySelector('.te-label').addEventListener('click', async () => { const v = prompt('Name on the tile (leave empty for the default)', t.label || ''); if (v === null) return; t.label = v.trim().slice(0, 40); await change(); });
-    row.querySelector('.te-up').addEventListener('click', () => swap(i - 1));
-    row.querySelector('.te-down').addEventListener('click', () => swap(i + 1));
+    row.querySelector('.te-label').addEventListener('click', async () => { const v = await appPrompt('Name on the tile (leave empty for the default)', t.label || ''); if (v === null) return; t.label = v.trim().slice(0, 40); await change(); });
     row.querySelector('.te-rm').addEventListener('click', async () => { page.tiles.splice(i, 1); await change(); });
     row.querySelector('.te-size').addEventListener('change', async (e) => {
       const s = TE_SIZES[e.target.value]; if (!s) return;
@@ -430,7 +431,7 @@ function teWire() {
   theme('te-haptics', (el) => { if (el.checked) delete L.theme.haptics; else L.theme.haptics = false; });
   theme('te-sound', (el) => { if (el.checked) L.theme.sound = true; else delete L.theme.sound; });
   $('te-starthint').addEventListener('change', async (ev) => { if (ev.target.checked) delete L.start_hint; else L.start_hint = false; await teSave(); });
-  $('te-phonesmall').addEventListener('change', async (ev) => { if (ev.target.checked) L.phone_small = true; else delete L.phone_small; await teSave(); });
+  if ($('te-phonesmall')) $('te-phonesmall').addEventListener('change', async (ev) => { if (ev.target.checked) L.phone_small = true; else delete L.phone_small; await teSave(); });      // not on a recipe page
   $('te-confirmmode').addEventListener('change', async (ev) => { if (ev.target.value) L.confirm_mode = ev.target.value; else delete L.confirm_mode; await teSave(); });
   $('te-swipe').addEventListener('change', async (ev) => { if (ev.target.checked) delete L.swipe; else L.swipe = false; await teSave(); });
   $('te-editpin').addEventListener('change', async (ev) => { if (ev.target.checked) delete L.edit_pin; else L.edit_pin = false; await teSave(); });
@@ -486,7 +487,7 @@ function teDragWire(page, change) {
       const up = async () => {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         if (moved && cur.ok && (cur.x !== start.tx || cur.y !== start.ty || cur.w !== start.tw || cur.h !== start.th)) { t.x = cur.x; t.y = cur.y; t.w = cur.w; t.h = cur.h; TE.sel = t.id; await change(); }
-        else { if (!moved) TE.sel = t.id; teDraw(); if (!moved) { const row = document.querySelector(`.te-row[data-id="${t.id}"]`); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); } }
+        else { if (!moved) { TE.sel = t.id; TE.open.clear(); TE.open.add(t.id); } teDraw(); if (!moved) requestAnimationFrame(() => requestAnimationFrame(() => { const row = document.querySelector(`.te-row[data-id="${t.id}"]`); if (row) row.scrollIntoView({ block: 'start', behavior: 'smooth' }); })); }      // after teDraw() has put the page back where it was
       };
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
@@ -494,8 +495,8 @@ function teDragWire(page, change) {
 }
 
 async function teAddTablet() {
-  const name = (prompt('Name this tablet or phone, for example Kitchen tablet or Dad\'s phone') || '').trim(); if (!name) return;
-  const from = TE.tablet && TE.tablets.length && confirm(`Start with a copy of the tiles on "${TE.tablet.name}"? (OK copies them, Cancel starts empty.)`) ? TE.id : '';
+  const name = (await appPrompt('Name this tablet or phone, for example Kitchen tablet or Dad\'s phone') || '').trim(); if (!name) return;
+  const from = TE.tablet && TE.tablets.length && await appConfirm(`Start with a copy of the tiles on "${TE.tablet.name}"? (OK copies them, Cancel starts empty.)`, { ok: 'OK' }) ? TE.id : '';
   const r = await apiFetch('/api/tablets', { method: 'POST', body: JSON.stringify(from ? { name, copy_from: from } : { name }) });
   if (r && r.id) { TE.id = r.id; TE.page = 0; renderLayoutTabletSubTab(); } else showToast('❌ ' + ((r && r.error) || 'Could not add'));
 }
@@ -503,7 +504,7 @@ async function teAddTablet() {
 // ── pickers: icon, group members, copy to another tablet ─────────────────────────────────────────────────────────────────
 function teIconPicker(t, change) {
   showSheet(`<h3 style="margin:0 0 8px">Choose an icon</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;max-height:50vh;overflow-y:auto">
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;max-height:50vh;overflow-y:auto;grid-auto-rows:max-content">
       <button type="button" class="te-ico" data-i="" title="Default" style="height:48px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-size:11px">Default</button>
       ${Object.keys(TB_ICONS).map((k) => `<button type="button" class="te-ico" data-i="${k}" title="${k}" aria-label="${k}" style="height:48px;border-radius:10px;border:2px solid ${t.icon === k ? 'var(--accent)' : 'var(--border)'};background:var(--card);color:var(--text);cursor:pointer;padding:10px"><span style="display:block;width:100%;height:100%">${tbSvg(k)}</span></button>`).join('')}</div>
     <button class="btn" id="te-sheet-cancel" style="width:100%;margin-top:12px;background:var(--card);border:1px solid var(--border)">Cancel</button>`);
@@ -554,7 +555,7 @@ async function teRoutineEditor(t, onDone) {
   const condRow = (s, id, i) => !TM_COND_ACTIONS.includes(s.do) ? '' : `<div style="display:flex;align-items:center;gap:6px;margin:0 0 6px 12px"><select class="form-input te-r-condis" data-list="${id}" data-i="${i}" aria-label="When to do it" style="width:auto;padding:4px 6px;font-size:13px"><option value="">Always</option><option value="off" ${s.only_if && s.only_if.is === 'off' ? 'selected' : ''}>Only if it is off</option><option value="on" ${s.only_if && s.only_if.is === 'on' ? 'selected' : ''}>Only if it is on</option></select>${s.only_if ? `<select class="form-input te-r-condref" data-list="${id}" data-i="${i}" aria-label="Which device" style="flex:1;min-width:0;padding:4px 6px;font-size:13px">${ents.filter((e) => TM_COND_DOMAINS.includes(e.entity_id.split('.')[0])).map((e) => `<option value="${escapeHtml(e.entity_id)}" ${s.only_if.ref === e.entity_id ? 'selected' : ''}>${escapeHtml(e.friendly_name)}</option>`).join('')}</select>` : ''}</div>`;
   const valueRow = (s, id, i) => !tmNeedsValue(s) ? '' : `<div style="display:flex;align-items:center;gap:6px;margin:0 0 6px 12px"><input class="form-input te-r-value" data-list="${id}" data-i="${i}" list="${dlId(s.ref)}" maxlength="100" autocomplete="off" value="${escapeHtml(s.value || '')}" placeholder="${tmValueHint(s)}" aria-label="${tmValueHint(s)}" style="flex:1;min-width:0;padding:4px 6px;font-size:13px"><select class="form-input te-r-wait" data-list="${id}" data-i="${i}" style="width:auto;padding:4px 6px;font-size:13px" aria-label="Wait before this action">${tmWaitOptions(s).map(([n, l]) => `<option value="${n}" ${tmWaitValue(s) === n ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${s.do !== 'speak' ? '' : `<div style="display:flex;align-items:center;gap:6px;margin:0 0 6px 12px"><select class="form-input te-r-device" data-list="${id}" data-i="${i}" aria-label="Speaker to say it on" style="flex:1;min-width:0;padding:4px 6px;font-size:13px"><option value="">Choose a speaker…</option>${ents.filter((e) => e.entity_id.startsWith('media_player.')).map((e) => `<option value="${escapeHtml(e.entity_id)}" ${s.device === e.entity_id ? 'selected' : ''}>${escapeHtml(e.friendly_name)}</option>`).join('')}</select></div>`}${s.do !== 'send_command' ? '' : `<div style="display:flex;align-items:center;gap:6px;margin:0 0 6px 12px"><input class="form-input te-r-device" data-list="${id}" data-i="${i}" maxlength="60" autocomplete="off" value="${escapeHtml(s.device || '')}" placeholder="Device name, for example amplifier" aria-label="Device the command was learned for" style="flex:1;min-width:0;padding:4px 6px;font-size:13px"><select class="form-input te-r-repeat" data-list="${id}" data-i="${i}" style="width:auto;padding:4px 6px;font-size:13px" aria-label="How many times">${tmRepeatOptions(s.repeat).map(([n, l]) => `<option value="${n}" ${String(s.repeat || 1) === n ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn te-r-act" data-a="learn" data-list="${id}" data-i="${i}" style="width:auto;margin:0;padding:4px 10px;font-size:13px;background:var(--card);border:1px solid var(--border)">Teach or test</button></div>`}`;
   const section = (title, id) => `<div style="margin-top:12px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">${title}</div>
-    ${listOf(id).map((s, i) => `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><select class="form-input te-r-do" data-list="${id}" data-i="${i}" style="width:auto;padding:4px 6px;font-size:13px" aria-label="What to do">${tmStepOptions(s.ref, t.needs_pin || s.do === 'unlock').map(([a, l]) => `<option value="${a}" ${a === s.do ? 'selected' : ''}>${l}</option>`).join('')}</select><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px">${escapeHtml(nm(s.ref))}</span><button type="button" class="icon-btn te-r-act" data-a="up" data-list="${id}" data-i="${i}" title="Move up" style="width:28px;height:28px">▲</button><button type="button" class="icon-btn te-r-act" data-a="down" data-list="${id}" data-i="${i}" title="Move down" style="width:28px;height:28px">▼</button><button type="button" class="icon-btn del te-r-act" data-a="rm" data-list="${id}" data-i="${i}" title="Remove" style="width:28px;height:28px">🗑️</button></div>${valueRow(s, id, i)}${condRow(s, id, i)}`).join('')}
+    <div class="te-r-steps" data-list="${id}" data-hold="te-${id}">${listOf(id).map((s, i) => `<div class="te-r-step" data-i="${i}"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><select class="form-input te-r-do" data-list="${id}" data-i="${i}" style="width:auto;padding:4px 6px;font-size:13px" aria-label="What to do">${tmStepOptions(s.ref, t.needs_pin || s.do === 'unlock').map(([a, l]) => `<option value="${a}" ${a === s.do ? 'selected' : ''}>${l}</option>`).join('')}</select><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px">${escapeHtml(nm(s.ref))}</span>${listOf(id).length > 1 ? holdGripHtml() : ''}<button type="button" class="icon-btn del te-r-act" data-a="rm" data-list="${id}" data-i="${i}" title="Remove" style="width:28px;height:28px">${phqIco('trash')}</button></div>${valueRow(s, id, i)}${condRow(s, id, i)}</div>`).join('')}</div>
     ${listOf(id).length < TM_MAX_STEPS ? `<button type="button" class="btn te-r-act" data-a="add" data-list="${id}" style="${small}">Add an action</button>` : ''}${id === 'off_steps' && tmOffFromOn(d.steps, d.off_steps).length > d.off_steps.length ? `<button type="button" class="btn te-r-act" data-a="fill" style="${small};margin-left:6px">Add the opposite of each "on" action</button>` : ''}</div>`;
   const render = () => {
     let body = `<select class="form-input" id="te-r-mode">${TM_ROUTINE_MODES.map(([v, l]) => `<option value="${v}" ${d.mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -565,7 +566,7 @@ async function teRoutineEditor(t, onDone) {
         + `<label style="display:block;font-size:12px;margin-top:12px">Lit when this is on<select class="form-input" id="te-r-ind" style="margin-top:2px"><option value="">${inds.length ? 'The first light or switch' : 'What the tile did last'}</option>${inds.map((r) => `<option value="${escapeHtml(r)}" ${d.indicator === r ? 'selected' : ''}>${escapeHtml(nm(r))}</option>`).join('')}</select></label>`;
     } else {
       if (d.mode === 'cycle') body += '<p style="margin:8px 0 0;color:var(--muted);font-size:12px">Each tap does the next press, then it starts over.</p>' + `<label style="display:block;font-size:12px;margin-top:10px">Start over after<select class="form-input" id="te-r-reset" style="margin-top:2px">${tmResetOptions(d.reset_after).map(([m, l]) => `<option value="${m}" ${Number(d.reset_after || 0) === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
-      body += d.choices.map((c, n) => `<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px"><div style="display:flex;gap:6px"><input class="form-input te-r-label" data-n="${n}" maxlength="40" value="${escapeHtml(c.label)}" aria-label="${d.mode === 'cycle' ? 'Name of this press' : 'Name of the choice'}">${d.choices.length > 1 ? `<button type="button" class="icon-btn del te-r-act" data-a="rmchoice" data-n="${n}" title="Remove this choice">🗑️</button>` : ''}</div>${section('Actions', 'c' + n)}</div>`).join('')
+      body += d.choices.map((c, n) => `<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px"><div style="display:flex;gap:6px"><input class="form-input te-r-label" data-n="${n}" maxlength="40" value="${escapeHtml(c.label)}" aria-label="${d.mode === 'cycle' ? 'Name of this press' : 'Name of the choice'}">${d.choices.length > 1 ? `<button type="button" class="icon-btn del te-r-act" data-a="rmchoice" data-n="${n}" title="Remove this choice">${phqIco('trash')}</button>` : ''}</div>${section('Actions', 'c' + n)}</div>`).join('')
         + (d.choices.length < TM_MAX_CHOICES ? `<button type="button" class="btn te-r-act" data-a="addchoice" style="${small};margin-top:10px">${d.mode === 'cycle' ? 'Add a press' : 'Add a choice'}</button>` : '');
     }
     showSheet(`<h3 style="margin:0 0 8px">Actions</h3><div style="max-height:56vh;overflow-y:auto">${body}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="te-sheet-cancel" style="flex:1;margin:0;background:var(--card);border:1px solid var(--border)">Cancel</button><button class="btn btn-primary" id="te-r-done" style="flex:1;margin:0">Done</button></div>`);
@@ -586,14 +587,13 @@ async function teRoutineEditor(t, onDone) {
       const dl = document.createElement('datalist'); dl.id = dlId(ref); dl.className = 'te-dl'; document.body.appendChild(dl);
       teChoicesFor(ref).then((list) => { dl.innerHTML = list.map((x) => `<option value="${escapeHtml(x)}"></option>`).join(''); });
     });
+    document.querySelectorAll('.te-r-steps').forEach((box) => { if (box.children.length > 1) wireHoldDrag(box, { items: () => [...box.children], drop: () => { holdOrder(box.children, listOf(box.dataset.list)); render(); } }); });
     document.querySelectorAll('.te-r-act').forEach((el) => el.addEventListener('click', async () => {
       const a = el.dataset.a, id = el.dataset.list, i = Number(el.dataset.i);
       if (a === 'add') { const ref = await tePickStep(ents); if (ref) listOf(id).push(tmNewStep(ref)); }
       else if (a === 'learn') { const s = listOf(id)[i]; if (s) await teRemoteLearn(s, nm(s.ref)); }
       else if (a === 'fill') d.off_steps = tmOffFromOn(d.steps, d.off_steps);
       else if (a === 'rm') listOf(id).splice(i, 1);
-      else if (a === 'up') tmMoveIn(listOf(id), i, -1);
-      else if (a === 'down') tmMoveIn(listOf(id), i, 1);
       else if (a === 'addchoice') d.choices.push({ label: (d.mode === 'cycle' ? 'Press ' : 'Choice ') + (d.choices.length + 1), steps: [] });
       else if (a === 'rmchoice') d.choices.splice(Number(el.dataset.n), 1);
       render();
@@ -609,7 +609,7 @@ async function teRoutineEditor(t, onDone) {
   render();
 }
 // The commands of an on-screen remote: one row per button with the name of the command it sends (empty: the kind of remote's own), and Teach for a learning remote. Done stores them on the tile.
-// Arrange the buttons of an on-screen remote: the ones that have a command, in a list that can be moved up and down; the pad then shows them in that order. "Usual layout" goes back to the shape of a real remote.
+// Arrange the buttons of an on-screen remote: the ones that have a command, in a list to put in order by hand; the pad then shows them in that order. "Usual layout" goes back to the shape of a real remote.
 function teRemoteArrange(t) {
   return new Promise((resolve) => {
     const cfg = { ...(t.remote || { preset: 'custom' }) }, names = Object.fromEntries(TM_REMOTE_KEYS);
@@ -618,11 +618,9 @@ function teRemoteArrange(t) {
     const label = (id) => { if (names[id]) return names[id]; const ci = (cfg.custom || []).findIndex((c, i) => tmCustomId(c, i) === id), c = (cfg.custom || [])[ci]; return c ? (c.label || c.command) : id; };
     const small = 'width:auto;margin:0;padding:4px 10px;font-size:13px;background:var(--card);border:1px solid var(--border)';
     const open = () => {
-      const rows = ids.map((id, i) => `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="flex:1;font-size:13px">${escapeHtml(label(id))}</span><button type="button" class="btn te-a-up" data-i="${i}" aria-label="Move ${escapeHtml(label(id))} earlier" style="${small}" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="btn te-a-down" data-i="${i}" aria-label="Move ${escapeHtml(label(id))} later" style="${small}" ${i === ids.length - 1 ? 'disabled' : ''}>▼</button></div>`).join('');
-      showSheet(`<h3 style="margin:0 0 8px">Arrange the buttons of ${escapeHtml(teTileName(t))}</h3><p style="font-size:13px;color:var(--muted);margin:0 0 8px">Move a button up or down. The remote shows its buttons in this order.</p><div style="max-height:56vh;overflow-y:auto">${rows || '<p style="font-size:12px;color:var(--muted)">This remote has no buttons yet.</p>'}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="te-a-usual" style="flex:1;margin:0;background:var(--card);border:1px solid var(--border)">Usual layout</button><button class="btn btn-primary" id="te-a-done" style="flex:1;margin:0">Done</button></div>`);
-      const move = (i, j) => { if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; open(); } };
-      document.querySelectorAll('.te-a-up').forEach((el) => el.addEventListener('click', () => move(Number(el.dataset.i), Number(el.dataset.i) - 1)));
-      document.querySelectorAll('.te-a-down').forEach((el) => el.addEventListener('click', () => move(Number(el.dataset.i), Number(el.dataset.i) + 1)));
+      const rows = ids.map((id, i) => `<div class="te-a-row" data-i="${i}"><span>${escapeHtml(label(id))}</span>${holdGripHtml()}</div>`).join('');
+      showSheet(`<h3 style="margin:0 0 8px">Arrange the buttons of ${escapeHtml(teTileName(t))}</h3><p style="font-size:13px;color:var(--muted);margin:0 0 8px">Hold a button and drag it to its place. The remote shows its buttons in this order.</p><div id="te-a-list" data-hold="te-a" style="max-height:56vh;overflow-y:auto">${rows || '<p style="font-size:12px;color:var(--muted)">This remote has no buttons yet.</p>'}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="te-a-usual" style="flex:1;margin:0;background:var(--card);border:1px solid var(--border)">Usual layout</button><button class="btn btn-primary" id="te-a-done" style="flex:1;margin:0">Done</button></div>`);
+      if (ids.length > 1) wireHoldDrag($('te-a-list'), { items: () => [...$('te-a-list').children], drop: () => { holdOrder($('te-a-list').children, ids); [...$('te-a-list').children].forEach((r, i) => { r.dataset.i = i; }); } });
       $('te-a-usual').addEventListener('click', () => { delete cfg.order; t.remote = cfg; closeSheet(); resolve(); });
       $('te-a-done').addEventListener('click', () => { cfg.order = ids.slice(); t.remote = cfg; closeSheet(); resolve(); });
     };
@@ -647,7 +645,7 @@ function teRemoteKeys(t) {
     const inp = 'min-width:0;padding:4px 6px;font-size:13px';
     const open = () => {
       const rows = TM_REMOTE_KEYS.map(([k, l]) => `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="flex:0 0 90px;font-size:13px">${escapeHtml(l)}</span><input class="form-input te-k-in" data-k="${k}" list="${dl(t.ref)}" maxlength="60" value="${escapeHtml(buttons[k] || '')}" placeholder="${escapeHtml(preset[k] || 'command name')}" aria-label="Command for ${escapeHtml(l)}" style="flex:1;${inp}" ${hidden.has(k) ? 'disabled' : ''}><button type="button" class="btn te-k-teach" data-k="${k}" style="${small}" ${hidden.has(k) ? 'disabled' : ''}>Teach</button><button type="button" class="btn te-k-hide" data-k="${k}" aria-label="${hidden.has(k) ? 'Show ' + escapeHtml(l) + ' again' : 'Remove ' + escapeHtml(l) + ' from the remote'}" style="${small}">${hidden.has(k) ? 'Show' : '✕'}</button></div>`).join('');
-      const crows = custom.map((c, i) => `<div style="border:1px solid var(--border);border-radius:8px;padding:6px;margin-bottom:6px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><input class="form-input te-c-label" data-i="${i}" maxlength="20" value="${escapeHtml(c.label || '')}" placeholder="Button name" aria-label="Button name" style="flex:1;${inp}"><select class="form-input te-c-ref" data-i="${i}" aria-label="Which remote sends it" style="width:auto;${inp}"><option value="">This remote</option>${remotes.map((e) => `<option value="${escapeHtml(e.entity_id)}" ${c.ref === e.entity_id ? 'selected' : ''}>${escapeHtml(e.friendly_name)}</option>`).join('')}</select><button type="button" class="icon-btn del te-c-rm" data-i="${i}" title="Remove" style="width:28px;height:28px">🗑️</button></div><div style="display:flex;align-items:center;gap:6px"><input class="form-input te-c-dev" data-i="${i}" maxlength="60" value="${escapeHtml(c.device || '')}" placeholder="${escapeHtml(c.ref ? 'Device name, for example amplifier' : cfg.device || 'Device name')}" aria-label="Device name" style="flex:1;${inp}"><input class="form-input te-c-cmd" data-i="${i}" list="${dl(c.ref || t.ref)}" maxlength="60" value="${escapeHtml(c.command || '')}" placeholder="command name" aria-label="Command for ${escapeHtml(c.label || 'this button')}" style="flex:1;${inp}"><button type="button" class="btn te-c-teach" data-i="${i}" style="${small}">Teach</button></div></div>`).join('');
+      const crows = custom.map((c, i) => `<div style="border:1px solid var(--border);border-radius:8px;padding:6px;margin-bottom:6px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><input class="form-input te-c-label" data-i="${i}" maxlength="20" value="${escapeHtml(c.label || '')}" placeholder="Button name" aria-label="Button name" style="flex:1;${inp}"><select class="form-input te-c-ref" data-i="${i}" aria-label="Which remote sends it" style="width:auto;${inp}"><option value="">This remote</option>${remotes.map((e) => `<option value="${escapeHtml(e.entity_id)}" ${c.ref === e.entity_id ? 'selected' : ''}>${escapeHtml(e.friendly_name)}</option>`).join('')}</select><button type="button" class="icon-btn del te-c-rm" data-i="${i}" title="Remove" style="width:28px;height:28px">${phqIco('trash')}</button></div><div style="display:flex;align-items:center;gap:6px"><input class="form-input te-c-dev" data-i="${i}" maxlength="60" value="${escapeHtml(c.device || '')}" placeholder="${escapeHtml(c.ref ? 'Device name, for example amplifier' : cfg.device || 'Device name')}" aria-label="Device name" style="flex:1;${inp}"><input class="form-input te-c-cmd" data-i="${i}" list="${dl(c.ref || t.ref)}" maxlength="60" value="${escapeHtml(c.command || '')}" placeholder="command name" aria-label="Command for ${escapeHtml(c.label || 'this button')}" style="flex:1;${inp}"><button type="button" class="btn te-c-teach" data-i="${i}" style="${small}">Teach</button></div></div>`).join('');
       const lists = refsUsed().map((ref) => `<datalist id="${dl(ref)}"></datalist>`).join('');
       showSheet(`<h3 style="margin:0 0 8px">Commands for ${escapeHtml(name)}</h3><p style="font-size:13px;color:var(--muted);margin:0 0 8px">Leave a box empty to use the ${escapeHtml(kindName)} command shown in grey. A button with no command is left off the remote.</p><div style="max-height:56vh;overflow-y:auto">${rows}<div style="font-size:12px;font-weight:600;margin:12px 0 2px">Custom buttons</div><p style="font-size:12px;color:var(--muted);margin:0 0 6px">Your own buttons, such as one for each input of an amplifier. A button can be sent by a different remote, for example an amplifier's next to an Apple TV's buttons. They show under the other buttons.</p>${crows}${custom.length < TM_REMOTE_CUSTOM_MAX ? `<button type="button" class="btn" id="te-c-add" style="${small}">Add a button</button>` : ''}</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" id="te-k-done" style="flex:1;margin:0">Done</button></div>${lists}`);
       fillLists();
@@ -820,7 +818,7 @@ async function teAddTile() {
     const base = (kind, ref) => tmNewTile(kind, ref, teId());
     document.querySelectorAll('.te-choice').forEach((b) => b.addEventListener('click', async () => {
       const tile = base(b.dataset.kind, b.dataset.ref);
-      if (tile.ref === 'send_message') { const text = (prompt('What should this button send to the message board?', "Dinner's ready") || '').trim(); if (!text) return; tile.card_config = { text: text.slice(0, 80) }; tile.label = text.slice(0, 40); }
+      if (tile.ref === 'send_message') { const text = (await appPrompt('What should this button send to the message board?', "Dinner's ready") || '').trim(); if (!text) return; tile.card_config = { text: text.slice(0, 80) }; tile.label = text.slice(0, 40); }
       await add(tile);
     }));
     document.querySelectorAll('.te-newcam').forEach((b) => b.addEventListener('click', async () => {                // a Home Assistant camera that is not on Piazza's list yet: add it, then its tile

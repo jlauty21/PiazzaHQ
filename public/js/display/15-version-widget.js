@@ -23,7 +23,7 @@ function verEnsure() {
 // "Up to date" / "Update available: 1.94.0" / "Checking…" for one device's status object
 function verChip(s) {
   if (!s) return '<span class="ver-chip">Could not check</span>';
-  if (s.updateAvailable) return '<span class="ver-chip warn">⬆ <span>Update available</span>' + (s.latest ? ': <b>' + escapeHtmlD(s.latest) + '</b>' : '') + '</span>';
+  if (s.updateAvailable) return '<span class="ver-chip warn">' + phqIco('up') + ' <span>Update available</span>' + (s.latest ? ': <b>' + escapeHtmlD(s.latest) + '</b>' : '') + '</span>';
   if (!s.checked) return '<span class="ver-chip">Checking for updates…</span>';
   return '<span class="ver-chip ok">✓ <span>Up to date</span></span>';
 }
@@ -54,7 +54,7 @@ function renderVersion(widget) {
   let screens = '';
   if (w.verShowScreens && Array.isArray(s.screens) && s.screens.length) {
     screens = '<div class="ver-screens"><div class="ver-sub">Screens</div>' + s.screens.map((x) => '<div class="ver-screen' + (x.online ? '' : ' off') + '"><span class="ver-sname">' + escapeHtmlD(x.name) + '</span><span class="ver-num">' + escapeHtmlD(x.version || '?') + '</span>'
-      + (x.outdated ? '<span class="ver-chip warn">⬆</span>' : x.version ? '<span class="ver-chip ok">✓</span>' : '') + '</div>').join('') + '</div>';
+      + (x.outdated ? '<span class="ver-chip warn">' + phqIco('up') + '</span>' : x.version ? '<span class="ver-chip ok">✓</span>' : '') + '</div>').join('') + '</div>';
   }
   return '<div class="w-version" style="' + style + '"><div class="ver-title">' + escapeHtmlD(title) + '</div>' + rows + hint + screens + '</div>';
 }

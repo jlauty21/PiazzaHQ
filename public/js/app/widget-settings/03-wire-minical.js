@@ -1,291 +1,9 @@
-function drawWidgetSettingsPanel_Wire_minical(_c) {
-  const { w } = _c;
-    wireAccordion('minical-settings-acc');
-    $('cal-layout-select').addEventListener('change', (e) => {
-      w.calLayout = e.target.value;
-      _calSettingsOpenSection = 'layout'; // stay open in the section the control that triggered this redraw lives in
-      drawWidgetSettingsPanel(); // re-render so the right sub-settings show for the chosen layout
-    });
-    $('cal-color-coding-toggle').addEventListener('change', (e) => {
-      w.calColorCoding = e.target.checked; // stored as false only when explicitly off — matches the !== false check used at render time
-      // Full-Day Event Style's row visibility depends on this.
-      _calSettingsOpenSection = 'colors';
-      drawWidgetSettingsPanel();
-    });
-    $('cal-view-select').addEventListener('change', (e) => {
-      w.calView = e.target.value;
-    });
-    $('cal-week-start-select').addEventListener('change', (e) => {
-      w.calWeekStart = e.target.value; // 'default' | '0' | '1'
-    });
-    $('cal-date-format-select').addEventListener('change', (e) => {
-      w.calDateFormat = e.target.value;
-    });
-    if ($('cal-ampm-case-select')) {
-      $('cal-ampm-case-select').addEventListener('change', (e) => {
-        w.calAmpmCase = e.target.value;
-      });
-    }
-    $('cal-multiday-style-select').addEventListener('change', (e) => {
-      w.calMultiDayStyle = e.target.value; // 'bar' | 'dot' | 'start' | 'line' | 'stripe'
-    });
-    if ($('cal-fullday-style-select')) {
-      $('cal-fullday-style-select').addEventListener('change', (e) => {
-        w.calFullDayColorStyle = e.target.value; // 'highlight' | 'dot' | 'none'
-      });
-    }
-    if ($('cal-today-style-select')) {
-      $('cal-today-style-select').addEventListener('change', (e) => {
-        w.calTodayStyle = e.target.value; // 'circle' | 'outline' | 'fill' | 'underline' | 'text' | 'none'
-      });
-    }
-    if ($('cal-today-color-swatches')) {
-      renderColorSwatches('cal-today-color-swatches', 'cal-today-color-custom', w.calTodayColor, (val) => {
-        w.calTodayColor = val;
-        autoSaveLayout(); // swatches are buttons, not native inputs — see the audit note by panelExpandBtn above
-        _calSettingsOpenSection = 'colors'; // safe by construction (only reachable while Colors & Style is open) but set explicitly
-        drawWidgetSettingsPanel(); // re-render so "Use Theme Default" appears and label updates
-      });
-      $('cal-today-color-custom').addEventListener('input', (e) => {
-        w.calTodayColor = e.target.value;
-      });
-      $('cal-today-color-custom').addEventListener('change', () => {
-        _calSettingsOpenSection = 'colors';
-        drawWidgetSettingsPanel(); // commit re-render once the picker closes, avoids redrawing mid-drag
-      });
-    }
-    if ($('cal-today-color-reset-btn')) {
-      $('cal-today-color-reset-btn').addEventListener('click', () => {
-        delete w.calTodayColor;
-        autoSaveLayout();
-        _calSettingsOpenSection = 'colors';
-        drawWidgetSettingsPanel();
-      });
-    }
-    $('cal-font-range').addEventListener('input', (e) => {
-      w.calFontPx = parseInt(e.target.value);
-      $('cal-font-val').textContent = w.calFontPx + 'px';
-    });
-    if ($('cal-wrap-mode')) {
-      $('cal-wrap-mode').addEventListener('change', (e) => {
-        w.calWrap = e.target.value; // 'off' | 'on' | 'clamp2'
-        // Adaptive Font Sizing's checkbox is enabled/disabled based on wrap
-        // mode — that only gets recomputed by re-rendering this settings
-        // panel, so (unlike most fields here) this one needs an explicit
-        // redraw rather than relying on the panel's general autosave.
-        _calSettingsOpenSection = 'layout'; // safe by construction (this control only exists in the DOM while Layout is already open) but set explicitly rather than relying on that
-        drawWidgetSettingsPanel();
-      });
-    }
-    if ($('cal-adaptive-font-toggle')) {
-      $('cal-adaptive-font-toggle').addEventListener('change', (e) => {
-        w.calAdaptiveFontSizing = e.target.checked;
-      });
-    }
-    if ($('cal-dim-past-toggle')) {
-      $('cal-dim-past-toggle').addEventListener('change', (e) => {
-        w.calDimPast = e.target.checked;
-      });
-    }
-    if ($('cal-show-end-time-toggle')) {
-      $('cal-show-end-time-toggle').addEventListener('change', (e) => {
-        w.calShowEndTime = e.target.checked;
-      });
-    }
-    if ($('cal-decor-select')) {
-      $('cal-decor-select').addEventListener('change', (e) => {
-        w.calDecor = e.target.value;
-      });
-    }
-    if ($('cal-show-stickers-toggle')) {
-      $('cal-show-stickers-toggle').addEventListener('change', (e) => {
-        w.calShowStickers = e.target.checked;
-        // Badge Position's row visibility depends on this.
-        _calSettingsOpenSection = 'stickers';
-        drawWidgetSettingsPanel();
-      });
-    }
-    if ($('cal-sticker-position-select')) {
-      $('cal-sticker-position-select').addEventListener('change', (e) => {
-        w.calStickerPosition = e.target.value;
-      });
-    }
-    if ($('cal-sticker-size-range')) {
-      $('cal-sticker-size-range').addEventListener('input', (e) => {
-        w.calStickerSizePx = parseInt(e.target.value, 10);
-        $('cal-sticker-size-val').textContent = w.calStickerSizePx + 'px';
-      });
-    }
-    if ($('cal-show-weather-toggle')) {
-      $('cal-show-weather-toggle').addEventListener('change', (e) => {
-        w.calShowWeather = e.target.checked;
-        // Style/Position/Size rows' visibility depends on this.
-        _calSettingsOpenSection = 'weather';
-        drawWidgetSettingsPanel();
-      });
-    }
-    if ($('cal-weather-style-select')) {
-      $('cal-weather-style-select').addEventListener('change', (e) => {
-        w.calWeatherStyle = e.target.value;
-      });
-    }
-    if ($('cal-weather-unit-select')) {
-      $('cal-weather-unit-select').addEventListener('change', (e) => {
-        w.wxUnit = e.target.value || undefined;   // '' = follow Settings -> Weather, the same field the Weather widgets use
-      });
-    }
-    if ($('cal-weather-position-select')) {
-      $('cal-weather-position-select').addEventListener('change', (e) => {
-        w.calWeatherPosition = e.target.value;
-      });
-    }
-    if ($('cal-weather-size-range')) {
-      $('cal-weather-size-range').addEventListener('input', (e) => {
-        w.calWeatherSizePx = parseInt(e.target.value, 10);
-        $('cal-weather-size-val').textContent = w.calWeatherSizePx + 'px';
-      });
-    }
-    if ($('cal-show-reminders-toggle')) {
-      $('cal-show-reminders-toggle').addEventListener('change', (e) => {
-        w.calShowReminders = e.target.checked;
-        // Badge Position/Size rows' visibility depends on this.
-        _calSettingsOpenSection = 'reminders';
-        drawWidgetSettingsPanel();
-      });
-    }
-    if ($('cal-reminder-position-select')) {
-      $('cal-reminder-position-select').addEventListener('change', (e) => {
-        w.calReminderPosition = e.target.value;
-      });
-    }
-    if ($('cal-reminder-size-range')) {
-      $('cal-reminder-size-range').addEventListener('input', (e) => {
-        w.calReminderSizePx = parseInt(e.target.value, 10);
-        $('cal-reminder-size-val').textContent = w.calReminderSizePx + 'px';
-      });
-    }
-    if ($('cal-reminder-textsize-range')) {
-      $('cal-reminder-textsize-range').addEventListener('input', (e) => {
-        w.calReminderTextSizePct = parseInt(e.target.value, 10);
-        $('cal-reminder-textsize-val').textContent = w.calReminderTextSizePct + '%';
-      });
-    }
-    if ($('cal-past-events-select')) {
-      $('cal-past-events-select').addEventListener('change', (e) => {
-        w.pastEvents = e.target.value;
-      });
-    }
-    if ($('cal-max-events-range')) {
-      $('cal-max-events-range').addEventListener('input', (e) => {
-        w.calMaxEventsPerDay = parseInt(e.target.value);
-        $('cal-max-events-val').textContent = w.calMaxEventsPerDay === 0 ? 'Auto' : w.calMaxEventsPerDay;
-      });
-    }
-    if ($('cal-max-lines-range')) {
-      $('cal-max-lines-range').addEventListener('input', (e) => {
-        w.calMaxLines = parseInt(e.target.value);
-        $('cal-max-lines-val').textContent = w.calMaxLines === 0 ? 'Auto' : w.calMaxLines;
-      });
-    }
-    if ($('cal-agenda-days-range')) {
-      $('cal-agenda-days-range').addEventListener('input', (e) => {
-        w.calAgendaDays = parseInt(e.target.value);
-        $('cal-agenda-days-val').textContent = w.calAgendaDays;
-      });
-    }
-    if ($('cal-strip-days-range')) {
-      $('cal-strip-days-range').addEventListener('input', (e) => {
-        w.calStripDays = parseInt(e.target.value);
-        $('cal-strip-days-val').textContent = w.calStripDays;
-      });
-    }
-}
-
-function drawWidgetSettingsPanel_Wire_radar(_c) {
-  const { w } = _c;
-    if ($('radar-title')) $('radar-title').addEventListener('input', (e) => { w.radarTitle = e.target.value; });
-    const radarOvToggle = $('radar-loc-override');
-    if (radarOvToggle) {
-      radarOvToggle.addEventListener('change', (e) => {
-        const fields = $('radar-loc-override-fields');
-        if (e.target.checked) {
-          fields.style.display = '';
-        } else {
-          fields.style.display = 'none';
-          delete w.radarLat; delete w.radarLon;
-          showToast('Using global weather location');
-        }
-      });
-    }
-    if ($('radar-loc-lookup')) {
-      $('radar-loc-lookup').addEventListener('click', async () => {
-        const zip = $('radar-loc-zip').value.trim();
-        if (!zip) { $('radar-loc-status').textContent = 'Enter a ZIP/postal code first.'; return; }
-        $('radar-loc-status').textContent = 'Looking up…';
-        try {
-          const r = await apiFetch(`/api/geocode?save=0&zip=${encodeURIComponent(zip)}`);
-          if (r && r.ambiguous && Array.isArray(r.candidates)) {
-            const statusEl = $('radar-loc-status');
-            statusEl.textContent = '';
-            const prompt = document.createElement('div');
-            prompt.textContent = 'That matched more than one place — which is yours?';
-            prompt.style.marginBottom = '6px';
-            statusEl.appendChild(prompt);
-            for (const c of r.candidates) {
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'ghost small';
-              btn.textContent = '📍 ' + (c.label || c.display_name || '');
-              btn.style.display = 'block';
-              btn.style.width = '100%';
-              btn.style.textAlign = 'left';
-              btn.style.marginTop = '4px';
-              btn.addEventListener('click', () => {
-                w.radarLat = String(c.lat); w.radarLon = String(c.lon);
-                statusEl.textContent = `📍 ${c.label || (c.lat + ', ' + c.lon)}`;
-                showToast('Location set — Save Layout to keep it');
-              });
-              statusEl.appendChild(btn);
-            }
-          } else if (r && r.lat && r.lon) {
-            w.radarLat = String(r.lat); w.radarLon = String(r.lon);
-            $('radar-loc-status').textContent = `📍 ${r.label || (r.lat + ', ' + r.lon)}`;
-            showToast('Location set — Save Layout to keep it');
-          } else {
-            $('radar-loc-status').textContent = r && r.error ? r.error : 'Could not find that location.';
-          }
-        } catch {
-          $('radar-loc-status').textContent = 'Lookup failed — check your connection.';
-        }
-      });
-    }
-    if ($('radar-zoom-range')) $('radar-zoom-range').addEventListener('input', (e) => {
-      w.radarZoom = parseInt(e.target.value);
-      $('radar-zoom-val').textContent = w.radarZoom;
-    });
-    if ($('radar-opacity-range')) $('radar-opacity-range').addEventListener('input', (e) => {
-      w.radarOpacity = parseInt(e.target.value);
-      $('radar-opacity-val').textContent = w.radarOpacity + '%';
-    });
-    if ($('radar-show-time')) $('radar-show-time').addEventListener('change', (e) => { w.radarShowTime = e.target.checked; });
-    if ($('radar-animate')) $('radar-animate').addEventListener('change', (e) => {
-      w.radarAnimate = e.target.checked;
-      if ($('radar-frames-row')) $('radar-frames-row').style.display = w.radarAnimate ? 'block' : 'none';
-    });
-    if ($('radar-frames-range')) $('radar-frames-range').addEventListener('input', (e) => {
-      w.radarFrameCount = parseInt(e.target.value);
-      $('radar-frames-val').textContent = w.radarFrameCount;
-    });
-    if ($('radar-font-range')) $('radar-font-range').addEventListener('input', (e) => {
-      w.radarFontPx = parseInt(e.target.value);
-      $('radar-font-val').textContent = w.radarFontPx + 'px';
-    });
-}
-
 function drawWidgetSettingsPanel_Wire_timer(_c) {
   const { w } = _c;
     if ($('tm-title')) $('tm-title').addEventListener('input', (e) => { w.timerTitle = e.target.value; });
     if ($('tm-minutes')) $('tm-minutes').addEventListener('input', (e) => { w.timerMinutes = parseInt(e.target.value) || 5; });
+    document.querySelectorAll('[data-tm-min]').forEach((b) => b.addEventListener('click', () => { $('tm-minutes').value = b.dataset.tmMin; $('tm-minutes').dispatchEvent(new Event('input', { bubbles: true })); }));
+    if ($('tm-minutes')) $('tm-minutes').addEventListener('input', () => document.querySelectorAll('[data-tm-min]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tmMin) === w.timerMinutes))));
     if ($('tm-buttons')) $('tm-buttons').addEventListener('change', (e) => { if (e.target.checked) delete w.timerButtons; else w.timerButtons = false; autoSaveLayout(); });
     if ($('tm-sound')) $('tm-sound').addEventListener('change', (e) => { if (e.target.checked) delete w.timerSound; else w.timerSound = false; autoSaveLayout(); });
     if ($('tm-font-range')) $('tm-font-range').addEventListener('input', (e) => {
@@ -453,7 +171,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
       const listEl = $('ls-preset-list');
       if (listEl) {
         if (!Array.isArray(presets) || !presets.length) {
-          listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">No saved layouts yet — save one from the Layout tab first.</div>`;
+          listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">No templates yet. Save one in the layout editor first.</div>`;
         } else {
           listEl.innerHTML = presets.map(p => `
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
@@ -545,12 +263,11 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
                  ${intervalInputsHtml}
                  <span style="font-size:11px;color:var(--muted)">per display</span>
                </div>
-               <div class="ls-rotation-targets" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+               <div class="ls-rotation-targets" data-hold="ls-${idx}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
                  ${(Array.isArray(rule.targets) ? rule.targets : []).map((t, tIdx) => `
-                   <div class="ls-rotation-target-row" data-tidx="${tIdx}" style="display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px">
+                   <div class="ls-rotation-target-row fls-row" data-tidx="${tIdx}" data-i="${tIdx}" style="display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px">
                      <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(targetLabel(t))}</span>
-                     <button type="button" class="ls-rot-move-up" aria-label="Move up" ${tIdx === 0 ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:14px;padding:2px 6px;flex-shrink:0">↑</button>
-                     <button type="button" class="ls-rot-move-down" aria-label="Move down" ${tIdx === (rule.targets.length - 1) ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:14px;padding:2px 6px;flex-shrink:0">↓</button>
+                     ${holdGripHtml()}
                      <button type="button" class="ls-rot-remove-target" aria-label="Remove" ${rule.targets.length <= 2 ? 'disabled' : ''} style="background:none;border:none;color:var(--muted);font-size:16px;padding:2px 6px;flex-shrink:0">✕</button>
                    </div>
                  `).join('')}
@@ -574,7 +291,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
               </label>
               <button type="button" class="ls-rule-remove" aria-label="Remove" style="background:none;border:none;color:var(--muted);font-size:18px;padding:4px 8px;flex-shrink:0">✕</button>
             </div>
-            ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">⚠️ Same time and day as another rule below — whichever fires last will win.</div>` : ''}
+            ${hasConflict ? `<div style="font-size:11px;color:#ffb020;background:rgba(255,176,32,0.12);border-radius:6px;padding:6px 8px;margin-bottom:10px">${phqIco('warn')} Same time and day as another rule below — whichever fires last will win.</div>` : ''}
             <div style="display:flex;gap:6px;margin-bottom:8px">
               <button type="button" class="ls-rule-mode-btn${mode === 'time' ? ' active' : ''}" data-mode="time"
                 style="flex:1;padding:7px 0;border-radius:6px;border:1px solid var(--border);font-size:11px;font-weight:600;
@@ -667,20 +384,10 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
             w.switcherSchedule[idx].targets.push({ type, id: type === 'saved' ? Number(id) : id });
             renderScheduleRules();
           });
+          const order = rowEl.querySelector('.ls-rotation-targets'), orderRows = () => [...order.querySelectorAll('.ls-rotation-target-row')];
+          if (order) wireHoldDrag(order, { items: orderRows, drop: () => { holdOrder(orderRows(), w.switcherSchedule[idx].targets); renderScheduleRules(); } });
           rowEl.querySelectorAll('.ls-rotation-target-row').forEach(trEl => {
             const tIdx = Number(trEl.dataset.tidx);
-            const upBtn = trEl.querySelector('.ls-rot-move-up');
-            if (upBtn) upBtn.addEventListener('click', () => {
-              const targets = w.switcherSchedule[idx].targets;
-              [targets[tIdx - 1], targets[tIdx]] = [targets[tIdx], targets[tIdx - 1]];
-              renderScheduleRules();
-            });
-            const downBtn = trEl.querySelector('.ls-rot-move-down');
-            if (downBtn) downBtn.addEventListener('click', () => {
-              const targets = w.switcherSchedule[idx].targets;
-              [targets[tIdx + 1], targets[tIdx]] = [targets[tIdx], targets[tIdx + 1]];
-              renderScheduleRules();
-            });
             trEl.querySelector('.ls-rot-remove-target').addEventListener('click', () => {
               // Mirrors the disabled state on this same button above —
               // rotation has a hard minimum of 2 targets, so removing down
@@ -726,7 +433,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
       if (!dests.length) { showToast('Choose a live display for a button first.'); return; }
       const label = (s) => names.get(s) || s;
       const destNames = dests.map(label).join(', ');
-      if (!confirm(`Add a matching switcher, with a button back here, to: ${destNames}? A layout that already has a switcher is left alone.`)) return;
+      if (!await appConfirm(`Add a matching switcher, with a button back here, to: ${destNames}? A layout that already has a switcher is left alone.`)) return;
       try {
         const r = await copySwitcherToDestinations(w, currentDisplaySlug, {
           fetchLayout: (slug, o) => apiFetch('/api/layouts/' + o + '?display=' + encodeURIComponent(slug)),
@@ -745,7 +452,7 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
       // bug to the dropdown's own value/population rather than anything
       // after confirming — removed by explicit request once no longer
       // needed, along with every other leftover diagnostic from that era.
-      if (!confirm(`Copy this Layout Switcher onto "${targetName}"?`)) return;
+      if (!await appConfirm(`Copy this Layout Switcher onto "${targetName}"?`)) return;
       try {
         for (const orientation of ['landscape', 'portrait']) {
           const existing = await apiFetch(`/api/layouts/${orientation}?display=${encodeURIComponent(target)}`);
@@ -773,196 +480,6 @@ function drawWidgetSettingsPanel_Wire_layoutswitcher(_c) {
         showToast('❌ Could not copy — try again.');
       }
     });
-}
-
-function drawWidgetSettingsPanel_Wire_stocks(_c) {
-  const { w } = _c;
-    $('stock-font-range').addEventListener('input', (e) => {
-      w.stockFontPx = parseInt(e.target.value);
-      $('stock-font-val').textContent = w.stockFontPx + 'px';
-    });
-    // Checkboxes are framed as "show", stored as "hide" (so the default of
-    // undefined/false = shown, matching "shown by default").
-    $('stock-show-dow').addEventListener('change', (e) => { w.hideDow = !e.target.checked; });
-    $('stock-show-nasdaq').addEventListener('change', (e) => { w.hideNasdaq = !e.target.checked; });
-    $('stock-show-sp').addEventListener('change', (e) => { w.hideSP = !e.target.checked; });
-
-    // ── Ticker chips (per-widget — moved in from the old device-wide Data
-    // Sources setting; see fetchStocks()/renderStocks() equivalents in
-    // display.html for the fetch-union/render-filter halves of this) ───────
-    if (!Array.isArray(w.stockTickers)) w.stockTickers = [];
-    const renderWTickerChips = () => {
-      const container = $('w-ticker-chips');
-      if (!container) return;
-      if (!w.stockTickers.length) {
-        container.innerHTML = `<span style="font-size:12px;color:var(--muted)">No custom tickers added yet</span>`;
-        return;
-      }
-      container.innerHTML = w.stockTickers.map(t => `
-        <span style="display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--border);
-          border-radius:20px;padding:6px 8px 6px 14px;font-size:13px;font-weight:500">
-          ${t}
-          <button class="w-ticker-remove-btn" data-ticker="${t}" style="background:none;border:none;color:var(--muted);
-            font-size:16px;line-height:1;cursor:pointer;padding:0 4px">×</button>
-        </span>
-      `).join('');
-      container.querySelectorAll('.w-ticker-remove-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          w.stockTickers = w.stockTickers.filter(t => t !== btn.dataset.ticker);
-          renderWTickerChips();
-          autoSaveLayout(); // button click, not a native input/change event — see panel's delegated listener above
-        });
-      });
-    };
-    renderWTickerChips();
-    const addWTicker = (val) => {
-      val = (val || '').trim().toUpperCase();
-      if (!val || w.stockTickers.includes(val)) return;
-      w.stockTickers.push(val);
-      renderWTickerChips();
-      autoSaveLayout();
-    };
-    if ($('w-ticker-add-btn')) $('w-ticker-add-btn').addEventListener('click', () => {
-      addWTicker($('w-ticker-input').value);
-      $('w-ticker-input').value = '';
-    });
-    if ($('w-ticker-input')) $('w-ticker-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); addWTicker($('w-ticker-input').value); $('w-ticker-input').value = ''; }
-    });
-    document.querySelectorAll('.w-crypto-quickadd').forEach(btn => {
-      btn.addEventListener('click', () => addWTicker(btn.dataset.sym));
-    });
-}
-
-function drawWidgetSettingsPanel_Wire_photo(_c) {
-  const { w } = _c;
-    const modeSel = $('photo-mode-select');
-    if (modeSel) {
-      modeSel.addEventListener('change', (e) => {
-        w.photoMode = e.target.value;
-        $('photo-pick-row').style.display = w.photoMode === 'selected' ? '' : 'none';
-        if (w.photoMode === 'selected') loadPhotoPickGrid(w);
-      });
-    }
-    if ($('photo-fullscreen-bg-toggle')) {
-      $('photo-fullscreen-bg-toggle').addEventListener('change', (e) => {
-        w.photoFullscreenBg = e.target.checked;
-        // rebuildCanvas() re-renders every editor widget (picking up the new
-        // position/z-index override from makeEditorWidget()) AND saves — a
-        // plain 'change' event alone would save fine via the panel's own
-        // delegated listener, but wouldn't visually reposition anything
-        // without this.
-        rebuildCanvas();
-      });
-    }
-    if ($('photo-fit-select')) {
-      $('photo-fit-select').addEventListener('change', (e) => {
-        w.photoFit = e.target.value;
-        const row = $('photo-autoblurbg-row');
-        if (row) row.style.display = e.target.value === 'auto' ? 'flex' : 'none';
-      });
-    }
-    if ($('photo-autoblurbg')) $('photo-autoblurbg').addEventListener('change', (e) => { w.photoAutoBlurBg = e.target.checked; });
-    if ($('photo-fadetransition')) $('photo-fadetransition').addEventListener('change', (e) => {
-      w.photoFadeTransition = e.target.checked;
-      const row = $('photo-fadeduration-row');
-      if (row) row.style.display = e.target.checked ? '' : 'none';
-    });
-    if ($('photo-fadeduration-select')) $('photo-fadeduration-select').addEventListener('change', (e) => { w.photoFadeDuration = parseFloat(e.target.value); });
-    if ($('photo-tag-select')) {
-      $('photo-tag-select').addEventListener('change', (e) => { w.photoTag = e.target.value; });
-    }
-    if ($('photo-interval-select')) {
-      $('photo-interval-select').addEventListener('change', (e) => {
-        w.photoInterval = e.target.value ? parseInt(e.target.value) : null;
-      });
-    }
-    if ($('photo-shuffle')) {
-      $('photo-shuffle').addEventListener('change', (e) => { w.photoShuffle = e.target.checked; });
-    }
-    ['top','bottom','left','right'].forEach(edge => {
-      const el = $(`pw-fade-${edge}`);
-      if (el) el.addEventListener('input', (e) => {
-        const key = 'fade' + edge.charAt(0).toUpperCase() + edge.slice(1);
-        w[key] = parseInt(e.target.value);
-        $(`pw-fade-${edge}-val`).textContent = e.target.value + 'px';
-      });
-    });
-    if ((w.photoMode || 'all') === 'selected') loadPhotoPickGrid(w);
-}
-
-function drawWidgetSettingsPanel_Wire_text(_c) {
-  const { w } = _c;
-    if ($('text-content')) {
-      $('text-content').addEventListener('input', (e) => { w.textContent = e.target.value; });
-    }
-    if ($('text-preset')) {
-      $('text-preset').addEventListener('change', (e) => {
-        w.textPreset = e.target.value;
-        // Apply sensible defaults for the chosen preset, then let the user tweak.
-        if (w.textPreset === 'heading') { w.textFontPx = 48; w.textWeight = 'bold'; }
-        else if (w.textPreset === 'label') { w.textFontPx = 16; w.textWeight = '500'; }
-        else { w.textFontPx = 28; w.textWeight = 'normal'; }
-        drawWidgetSettingsPanel(); // refresh the size/weight controls to match
-      });
-    }
-    if ($('text-font-range')) {
-      $('text-font-range').addEventListener('input', (e) => {
-        w.textFontPx = parseInt(e.target.value);
-        $('text-font-val').textContent = w.textFontPx + 'px';
-      });
-    }
-    if ($('text-font-family')) {
-      const applySample = () => {
-        const sample = $('text-font-sample');
-        if (sample) sample.style.fontFamily = cssFontStack(w.textFontFamily || 'Inter');
-      };
-      ensureWebFont(w.textFontFamily || 'Inter');
-      applySample();
-      $('text-font-family').addEventListener('change', (e) => {
-        w.textFontFamily = e.target.value;
-        ensureWebFont(w.textFontFamily);
-        applySample();
-      });
-    }
-    if ($('text-weight')) {
-      $('text-weight').addEventListener('change', (e) => { w.textWeight = e.target.value; });
-    }
-    if ($('text-align')) {
-      $('text-align').addEventListener('change', (e) => { w.textAlign = e.target.value; });
-    }
-}
-
-function drawWidgetSettingsPanel_Wire_decoration(_c) {
-  const { w } = _c;
-    document.querySelectorAll('.decor-quickpick').forEach(btn => {
-      btn.addEventListener('click', () => {
-        w.decorEmoji = btn.dataset.emoji;
-        autoSaveLayout(); // same missing-save class of bug found across this whole panel
-        drawWidgetSettingsPanel(); // refresh so the picked button highlights and the text input updates
-      });
-    });
-    if ($('decor-emoji-input')) {
-      $('decor-emoji-input').addEventListener('input', (e) => { w.decorEmoji = e.target.value; });
-    }
-    if ($('decor-font-range')) {
-      $('decor-font-range').addEventListener('input', (e) => {
-        w.decorFontPx = parseInt(e.target.value);
-        $('decor-font-val').textContent = w.decorFontPx + 'px';
-      });
-    }
-    if ($('decor-opacity-range')) {
-      $('decor-opacity-range').addEventListener('input', (e) => {
-        w.decorOpacity = parseInt(e.target.value);
-        $('decor-opacity-val').textContent = w.decorOpacity + '%';
-      });
-    }
-    if ($('decor-rotation-range')) {
-      $('decor-rotation-range').addEventListener('input', (e) => {
-        w.decorRotation = parseInt(e.target.value);
-        $('decor-rotation-val').textContent = w.decorRotation + '°';
-      });
-    }
 }
 
 function drawWidgetSettingsPanel_Wire_smarthomeDashboard(_c) {

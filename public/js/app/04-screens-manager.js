@@ -9,15 +9,15 @@
 const openScreenAccordions = new Set();
 // Asks for a name in a popup until it is not the same as another's (case and spaces don't count). Returns the name, or null when cancelled. `what` is "screen" or "layout".
 // A name that is already a copy of another's is not accepted either, so a screen that already has a twin cannot be saved until it is renamed. Gives up after 5 tries.
-function askUniqueName(message, current, others, what) {
+async function askUniqueName(message, current, others, what) {
   const taken = new Set((others || []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean));
   let text = current || '';
   for (let tries = 0; tries < 5; tries++) {
-    const answer = prompt(message, text);
+    const answer = await appPrompt(message, text);
     if (answer === null) return null;
     text = answer.trim();
     if (!text || !taken.has(text.toLowerCase())) return text;
-    alert(what === 'screen' ? "You can't have a name the same as another screen. Pick a different name." : "You can't have a name the same as another layout. Pick a different name.");
+    await appAlert(what === 'screen' ? "You can't have a name the same as another screen. Pick a different name." : "You can't have a name the same as another layout. Pick a different name.");
   }
   return null;
 }
@@ -102,7 +102,7 @@ async function loadScreens() {
     return;
   }
   if (!Array.isArray(screens) || !screens.length) {
-    list.innerHTML = `<div class="empty-state" style="padding:16px"><div class="emoji">🖥️</div>
+    list.innerHTML = `<div class="empty-state" style="padding:16px"><div class="emoji">${phqIco('screen')}</div>
       <p>No displays have connected yet.<br>Any screen with a browser works — see "Add a Display" below.</p></div>`;
     return;
   }
@@ -160,7 +160,7 @@ async function loadScreens() {
     + (showOfflineScreens ? offlineScreens.map(renderScreenCard).join('') : '')
     + previewToggleHtml
     + previewSectionHtml;
-  if (typeof shRenderSlots === 'function') shRenderSlots();      // fill each card's Health section from the last health answer, so a redraw never blanks it
+  if (typeof shRenderSlots === 'function') { SH_ONLINE = Object.fromEntries(realScreens.map((s) => [s.device_id, !!s.online])); shRenderSlots(); }      // fill each card's Health section from the last health answer, so a redraw never blanks it
   if ($('preview-cleanup-days')) {
     $('preview-cleanup-days').addEventListener('change', async (e) => {
       await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ preview_screen_cleanup_days: Number(e.target.value) }) });
@@ -240,7 +240,7 @@ async function loadScreens() {
           <option value="on"  ${slot.action==='on'?'selected':''}>Power on</option>
           <option value="off" ${slot.action==='off'?'selected':''}>Power off</option>
         </select>
-        <button type="button" class="icon-btn del tv-slot-del" data-slot-id="${slot.id}" title="Remove this time">🗑️</button>
+        <button type="button" class="icon-btn del tv-slot-del" data-slot-id="${slot.id}" title="Remove this time">${phqIco('trash')}</button>
       </div>
     `).join('') : '<p style="font-size:12px;color:var(--muted);margin:0">No scheduled times yet.</p>';
     wireTvScheduleSlotHandlers(deviceId);
@@ -261,10 +261,10 @@ async function loadScreens() {
   list.querySelectorAll('.screen-rename-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const others = [...list.querySelectorAll('.screen-rename-btn')].filter(b => b !== btn).map(b => b.dataset.name);
-      const name = askUniqueName('Name this display:', btn.dataset.name || '', others, 'screen');
+      const name = await askUniqueName('Name this display:', btn.dataset.name || '', others, 'screen');
       if (name === null) return;
       const r = await apiFetch(`/api/screens/${btn.dataset.id}`, { method:'PUT', body: JSON.stringify({ name }) });
-      if (r && r.error) { alert(r.error); return; }
+      if (r && r.error) { await appAlert(r.error); return; }
       loadScreens();
     });
   });
@@ -293,7 +293,7 @@ async function loadScreens() {
 loadScreens._prompted = new Set();
 
 async function forgetScreen(id, name) {
-  if (!confirm(`Forget "${name}"? It will reappear if it reconnects.`)) { loadScreens(); return; }
+  if (!await appConfirm(`Forget "${name}"? It will reappear if it reconnects.`)) { loadScreens(); return; }
   await apiFetch(`/api/screens/${id}`, { method:'DELETE' });
   showToast('Display forgotten');
   loadScreens();

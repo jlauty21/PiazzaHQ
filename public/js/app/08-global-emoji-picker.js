@@ -913,7 +913,7 @@ async function renderSettings() {
   // configured — worse than the card just quietly not existing.
   const hasSupportLinks = !!(supportLinks && (supportLinks.stripeUrl || supportLinks.paypalUrl || supportLinks.venmoUrl));
   const supportButtonsHtml = [
-    supportLinks && supportLinks.stripeUrl ? `<a href="${supportLinks.stripeUrl.replace(/"/g,'&quot;')}" target="_blank" rel="noopener" class="settings-save" style="text-decoration:none;text-align:center;flex:1;min-width:140px">☕ Buy me a coffee</a>` : '',
+    supportLinks && supportLinks.stripeUrl ? `<a href="${supportLinks.stripeUrl.replace(/"/g,'&quot;')}" target="_blank" rel="noopener" class="settings-save" style="text-decoration:none;text-align:center;flex:1;min-width:140px">Buy me a coffee</a>` : '',
     supportLinks && supportLinks.paypalUrl ? `<a href="${supportLinks.paypalUrl.replace(/"/g,'&quot;')}" target="_blank" rel="noopener" class="settings-save" style="text-decoration:none;text-align:center;flex:1;min-width:140px;background:var(--card);border:1px solid var(--border);color:var(--text)">PayPal</a>` : '',
     supportLinks && supportLinks.venmoUrl ? `<a href="${supportLinks.venmoUrl.replace(/"/g,'&quot;')}" target="_blank" rel="noopener" class="settings-save" style="text-decoration:none;text-align:center;flex:1;min-width:140px;background:var(--card);border:1px solid var(--border);color:var(--text)">Venmo</a>` : '',
   ].filter(Boolean).join('');
@@ -936,7 +936,7 @@ async function renderSettings() {
   // are the right shape there); this file's whole point is organization BY
   // beta build, so headers need to render, not disappear. Handles just
   // what this one file actually uses: #/##/### headers, "- [ ] "/"- [x] "
-  // checklist items (☐/✅, tappable — see wireBetaChecklistTaps below),
+  // checklist items (a box, tappable — see wireBetaChecklistTaps below),
   // plain "- " bullets, "---" dividers, and **bold** inline.
   //
   // Real bug fixed here: items in this file are word-wrapped across
@@ -1011,7 +1011,7 @@ async function renderSettings() {
         if (!inList) { html += '<ul style="list-style:none;margin:0;padding:0">'; inList = true; }
         const idx = chkIndex++;
         const done = checkedIndices.has(idx);
-        html += `<li class="beta-checklist-item" data-index="${idx}" data-done="${done ? '1' : '0'}" style="display:flex;gap:8px;margin-bottom:6px;cursor:pointer;${done?'opacity:.55;text-decoration:line-through':''}"><span class="beta-checklist-mark">${done?'✅':'☐'}</span><span>${inline(b.text)}</span></li>`;
+        html += `<li class="beta-checklist-item" data-index="${idx}" data-done="${done ? '1' : '0'}" style="display:flex;gap:8px;margin-bottom:6px;cursor:pointer;${done?'opacity:.55;text-decoration:line-through':''}"><span class="beta-checklist-mark">${phqIco(done ? 'boxon' : 'boxoff')}</span><span>${inline(b.text)}</span></li>`;
         continue;
       }
       if (b.type === 'li') {
@@ -1095,7 +1095,7 @@ async function renderSettings() {
     body.querySelectorAll('[data-revoke-id]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.revokeId, name = btn.dataset.revokeName;
-        if (!confirm(`Remove "${name}" from this license?\n\nOnly do this for hardware you've actually retired or don't recognize — a device still genuinely in use will just get flagged again the next time it checks in.`)) return;
+        if (!await appConfirm(`Remove "${name}" from this license?\n\nOnly do this for hardware you've actually retired or don't recognize — a device still genuinely in use will just get flagged again the next time it checks in.`)) return;
         const r = await apiFetch(`/api/license-devices/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
         if (r && r.error) { showToast('Could not remove: ' + r.error); return; }
         showToast(`Removed "${name}"`);
@@ -1129,6 +1129,7 @@ async function renderSettings() {
   // toggle buttons already exist to index against.
   buildSettingsSearchIndex();
   wireSettingsSearch();
+  if (_settingsOpenNext) { const next = _settingsOpenNext; _settingsOpenNext = null; settingsOpenSection(next); }
 
   // ── Software Update wiring ──────────────────────────────────────────────────
   // Turn raw changelog text into tidy HTML: drop the "## version" header line, and
@@ -1249,7 +1250,7 @@ async function renderSettings() {
       btn.addEventListener('click', async () => {
         wrap.textContent = 'Saving…';
         try { await saveWeatherLocation(c, zipText || c.label); }
-        catch { wrap.textContent = '❌ Could not save that selection — check your connection.'; }
+        catch { phqSay(wrap, '❌ Could not save that selection — check your connection.'); }
       });
       wrap.appendChild(btn);
     }
@@ -1265,12 +1266,12 @@ async function renderSettings() {
     try { r = await apiFetch(url); } catch (e) { r = { error: (e && e.message) || 'Lookup failed' }; }
     btn.textContent = idle;
     btn.disabled = false;
-    if (!r || r.error) { $('zip-result').textContent = '❌ ' + ((r && r.error) || 'Lookup failed'); return; }
+    if (!r || r.error) { phqSay($('zip-result'), '❌ ' + ((r && r.error) || 'Lookup failed')); return; }
     const list = r.candidates || [];
-    if (!list.length) { $('zip-result').textContent = '❌ Place not found.'; return; }
+    if (!list.length) { phqSay($('zip-result'), '❌ Place not found.'); return; }
     if (list.length === 1 && !confirmSingle) {
       try { await saveWeatherLocation(list[0], zipText); }
-      catch { $('zip-result').textContent = '❌ Could not save that location — check your connection.'; }
+      catch { phqSay($('zip-result'), '❌ Could not save that location — check your connection.'); }
       return;
     }
     renderZipCandidates(zipText, list, list.length === 1 ? confirmPrompt : undefined);
@@ -1579,7 +1580,7 @@ async function renderSettings() {
   // while someone's mid-typing (e.g. briefly empty between keystrokes) rather than
   // from a deliberate button press. Every other field here is safe to auto-save:
   // worst case of an accidental change is easy to just change back.
-  async function saveAllSettings({ silent = false } = {}) {
+  async function saveAllSettings() {
     if (window.__languageSwitching) return;   // the page is about to reload into another language; see the Language picker
     const run = async () => {
       // Built HERE, right before the request actually goes out — not when
@@ -1588,7 +1589,8 @@ async function renderSettings() {
       // form state, never a stale snapshot from whenever it was originally
       // queued.
       const body = collectSettingsBody();
-      await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
+      saveState('saving');
+      const saved = await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
       // Photo defaults live on a separate endpoint — moved here from the old
       // Photos tab, which is now just upload+tagging.
       if ($('s-ps-brightness')) {
@@ -1603,7 +1605,7 @@ async function renderSettings() {
         });
       }
       await saveBriefingFields();
-      if (!silent) showToast('Settings saved ✓');
+      saveState(saveFailed(saved) ? 'failed' : 'saved', () => saveAllSettings());
       // Reflect Family Hub's own enabled/disabled features immediately (no
       // refresh needed) — see updateFamilyHubVisibility()'s own comment for
       // why this replaced three near-identical per-tab blocks.
@@ -1646,7 +1648,7 @@ async function renderSettings() {
   _st._settingsAutoSaveTimer = null;
   function scheduleSettingsAutoSave(delayMs) {
     if (_st._settingsAutoSaveTimer) clearTimeout(_st._settingsAutoSaveTimer);
-    _st._settingsAutoSaveTimer = setTimeout(() => { saveAllSettings({ silent: true }); }, delayMs);
+    _st._settingsAutoSaveTimer = setTimeout(() => { saveAllSettings(); }, delayMs);
   }
   // Exposed globally (saveAllSettings/collectSettingsBody are otherwise only
   // reachable from inside this closure) so the tab-switching handler further
@@ -1665,7 +1667,7 @@ async function renderSettings() {
     if (!_st._settingsAutoSaveTimer) return;
     clearTimeout(_st._settingsAutoSaveTimer);
     _st._settingsAutoSaveTimer = null;
-    saveAllSettings({ silent: true });
+    saveAllSettings();
   };
   const settingsFormEl = document.getElementById('content');
   if (settingsFormEl) {
@@ -1778,16 +1780,15 @@ async function renderSettings() {
     $('s-tpin-save-btn').addEventListener('click', saveTabletPin);
     for (const id of ['s-tpin', 's-tpin-confirm']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveTabletPin(); } });
     if ($('s-tpin-remove-btn')) $('s-tpin-remove-btn').addEventListener('click', async () => {
-      const entered = prompt('Enter the current tablet PIN to remove it:');
+      const entered = await appPrompt('Enter the current tablet PIN to remove it:', '', { secret: true });
       if (entered === null) return;
       const res = await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ tablet_pin: '', current_tablet_pin_confirm: entered.trim() }) });
       if (res && res.__authFailed) return;
-      if (res && res.error) { alert(res.error); return; }
+      if (res && res.error) { await appAlert(res.error); return; }
       renderSettings();
     });
   }
 
-  renderSettings_Wire_block4365({ saveAllSettings, saveAppPin, _st });
 
   renderSettings_Wire_block4388Etc({ saveBriefingFields });
 }

@@ -31,6 +31,7 @@ let miniCalOffsets = {};
 let _miniCalResetTimers = {};
 const MINICAL_AUTO_RESET_MS = 90 * 1000;
 function navigateMiniCal(widgetId, delta) {
+  if (typeof _calListDays === 'object' && _calListDays[widgetId]) { clearTimeout(_calListDays[widgetId].timer); delete _calListDays[widgetId]; }
   if (delta === 0) { delete miniCalOffsets[widgetId]; } // "Today" — jump straight back
   else { miniCalOffsets[widgetId] = (miniCalOffsets[widgetId] || 0) + delta; }
   renderLayout();
@@ -70,7 +71,7 @@ function wireMiniCalNav() {
   // whatever a future date-tap interaction might do there. Covers all four
   // navigable views: grid (month + week), Agenda, and Strip all render one
   // of these three container classes with data-widget-id when navigable.
-  document.querySelectorAll('.w-minical[data-widget-id], .w-minical-agenda[data-widget-id], .w-minical-strip[data-widget-id]').forEach(el => {
+  document.querySelectorAll('.w-minical[data-widget-id], .w-minical-agenda[data-widget-id], .w-minical-strip[data-widget-id], .w-minical-days[data-widget-id]').forEach(el => {
     if (el._swipeWired) return; el._swipeWired = true;
     let startX = null, startY = null, pointerId = null;
     el.addEventListener('pointerdown', (e) => {
@@ -90,6 +91,8 @@ function wireMiniCalNav() {
   });
   wireEventAddSheet();
   wireCalCellLongPress();
+  wireCalListDays();
+  wireCalendarDays();
 }
 let editModeActive = false;
 let _editModeExitedAt = 0; // see exitEditMode()'s own comment and checkSchedules()'s grace-period check
@@ -221,7 +224,7 @@ function enterEditMode() {
   // the host itself, or the app pointed at the host, is unaffected by any
   // of this and is the correct way to make changes that reach every slave.
   if (isSlaveDevice) {
-    showDisplayToast('✋ This is a mirror display — edit from the host device or the app instead.');
+    showDisplayToast('This is a mirror display — edit from the host device or the app instead.');
     return;
   }
   editModeActive = true;
@@ -1465,6 +1468,7 @@ async function openWidgetAdvancedPanel(id) {
     body.innerHTML = renderGroupControlAdvancedSettings(w);
     wireGroupControlAdvancedSettings(w);
   }
+  wasDress(body);
   const closeBtn = document.getElementById('widget-advanced-close');
   if (closeBtn && !closeBtn._wired) {
     closeBtn._wired = true;

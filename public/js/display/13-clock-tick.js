@@ -75,7 +75,7 @@ function tickClock() {
     const statusEl = card && card.querySelector('.timer-status');
     if (remaining <= 0) {
       if (card && !card.classList.contains('timer-done')) card.classList.add('timer-done');
-      if (statusEl) statusEl.textContent = '⏰ Time\'s Up!';
+      if (statusEl) statusEl.textContent = 'Time\'s Up!';
       // the alarm: once per run, only if it ended just now, never while editing the layout
       const host = card && card.closest('[data-widget-id]'), tw = host && (state.layout || []).find((x) => String(x.id) === String(host.dataset.widgetId));
       if (tw && tw.timerSound !== false && !editModeActive && Date.now() - endsAt < 20000 && typeof phqTimerSound !== 'undefined') phqTimerSound.start(tw.id + '@' + tw.timerEndsAt);

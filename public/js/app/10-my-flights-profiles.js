@@ -10,7 +10,7 @@ async function openMyFlightsSheet(profile) {
   back.className = 'pf-sheet-back myflights-back';
   back.style.zIndex = '10050';
   back.innerHTML = `<div class="pf-sheet">
-    <h3>✈️ ${escapeHtml(profile.name || 'Profile')}'s flights</h3>
+    <h3>${phqIco('plane')} ${escapeHtml(profile.name || 'Profile')}'s flights</h3>
     <div id="mf-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px"></div>
     <div class="pf-field"><label>Add a flight</label>
       <div style="display:flex;gap:6px;margin-bottom:6px">
@@ -203,7 +203,7 @@ async function renderRemoteAuthPanel() {
   }));
   const all = box.querySelector("#ra-signout-all");
   if (all) all.addEventListener("click", async () => {
-    if (!confirm("Sign out every remote device?")) return;
+    if (!await appConfirm("Sign out every remote device?")) return;
     await apiFetch("/api/remote-auth/sessions", { method: "DELETE" });
     renderRemoteAuthPanel();
   });
@@ -244,10 +244,10 @@ async function renderRemoteAuthPanel() {
     savePassword("ra-chg", cur ? { current_password: cur.value } : null);
   });
   box.querySelector("#ra-remove").addEventListener("click", async () => {
-    if (!confirm("Remove the remote password? Remote sign-in will stop working, and remote access will be turned off, until you set a new one.")) return;
+    if (!await appConfirm("Remove the remote password? Remote sign-in will stop working, and remote access will be turned off, until you set a new one.")) return;
     let body;
     if (st.remote) {
-      const cur = prompt("Enter the current remote password to confirm:");
+      const cur = await appPrompt("Enter the current remote password to confirm:", "", { secret: true });
       if (cur === null) return;
       body = JSON.stringify({ current_password: cur });
     }
@@ -447,7 +447,7 @@ async function renderRemoteLinkPanel(force) {
   });
   const rel = box.querySelector("#rl-release");
   if (rel) rel.addEventListener("click", async () => {
-    if (!confirm("Turn off remote access and give this address back? You will get a new, different address if you turn it on again, and any links you shared stop working.")) return;
+    if (!await appConfirm("Turn off remote access and give this address back? You will get a new, different address if you turn it on again, and any links you shared stop working.")) return;
     rel.disabled = true;
     const r = await apiFetch("/api/remote-access/disable", { method: "POST", body: JSON.stringify({ release: true }) });
     if (r && r.error) { say(r.error, true); rel.disabled = false; return; }
@@ -465,7 +465,7 @@ async function renderRemoteLinkPanel(force) {
   if (rn) rn.addEventListener("click", async () => {
     const name = box.querySelector("#rl-rename").value.trim();
     if (!name) { say("Type the words you want in the address.", true); return; }
-    if (!confirm("Change the address? Your old link stops working right away, so anyone you shared it with will need the new one.")) return;
+    if (!await appConfirm("Change the address? Your old link stops working right away, so anyone you shared it with will need the new one.")) return;
     rn.disabled = true; say("Changing\u2026");
     const r = await apiFetch("/api/remote-access/rename", { method: "POST", body: JSON.stringify({ name }) });
     rn.disabled = false;
@@ -502,7 +502,7 @@ function renderProfilesSettingsBody() {
       <span style="color:var(--muted);font-size:12px">${PROFILE_PRESET_LABELS[p.preset] || 'Custom'}</span>
     </button>`;
   const list = canMgr
-    ? PROFILES.map(p => rowFor(p, (p.is_manager ? ' <span style="font-size:10px;color:var(--muted)">manager</span>' : '') + (p.has_pin ? ' 🔒' : ''))).join('')
+    ? PROFILES.map(p => rowFor(p, (p.is_manager ? ' <span style="font-size:10px;color:var(--muted)">manager</span>' : '') + (p.has_pin ? ' ' + phqIco('lock') : ''))).join('')
     : (activeProfile ? rowFor(activeProfile, ' <span style="font-size:10px;color:var(--muted)">you</span>') : '');
   box.innerHTML = `
     <div style="font-size:12px;color:var(--muted);margin-bottom:2px">${activeProfile ? 'Active on this device: <b>' + escapeHtml(activeProfile.name) + '</b>' : 'No profile chosen on this device.'}</div>

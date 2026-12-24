@@ -104,7 +104,7 @@ async function tscSave() {
     if (t.classList.contains('tsc-toggle')) { const r = _tsc.rules.find((x) => x.id === id); if (!r) return; await apiFetch('/api/theme-rules/' + id, { method: 'PUT', body: JSON.stringify({ enabled: !r.enabled }) }); cachedDisplays = null; return tsShowSchedule(); }
     if (t.classList.contains('tsc-del')) {
       const r = _tsc.rules.find((x) => x.id === id); if (!r) return;
-      if (!confirm(`Delete the schedule "${r.name}"? If it is on now, the layouts go back to the theme they had.`)) return;
+      if (!await appConfirm(`Delete the schedule "${r.name}"? If it is on now, the layouts go back to the theme they had.`)) return;
       await apiFetch('/api/theme-rules/' + id, { method: 'DELETE' }); cachedDisplays = null; showToast('Schedule deleted'); return tsShowSchedule();
     }
   });

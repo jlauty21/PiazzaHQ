@@ -187,7 +187,7 @@ function tmNewTile(kind, ref, id, opts) {
 // t.remote = { preset, device, buttons }: preset says which key set the buttons use ("roku", "samsung", or "custom" for a learning remote such as a BroadLink, where each button
 // gets the name of a command that was taught), device is the name commands were learned for (BroadLink), buttons are the tile's own names for some buttons.
 // src/tablet.js has the same key sets (test/unit/tablet-layout.test.js keeps them equal).
-const TM_REMOTE_KEYS = [['power', 'Power'], ['source', 'Input'], ['mute', 'Mute'], ['vol_up', 'Vol +'], ['vol_down', 'Vol −'], ['ch_up', 'Ch +'], ['ch_down', 'Ch −'], ['up', '▲'], ['down', '▼'], ['left', '◀'], ['right', '▶'], ['ok', 'OK'], ['back', 'Back'], ['home', 'Home'], ['menu', 'Menu'], ['info', 'Info'], ['play_pause', 'Play/Pause'], ['rewind', 'Rewind'], ['forward', 'Forward'], ['sleep', 'Sleep']];
+const TM_REMOTE_KEYS = [['power', 'Power'], ['source', 'Input'], ['mute', 'Mute'], ['vol_up', 'Vol +'], ['vol_down', 'Vol −'], ['ch_up', 'Ch +'], ['ch_down', 'Ch −'], ['up', '▲'], ['down', '▼'], ['left', '◀\uFE0E'], ['right', '▶\uFE0E'], ['ok', 'OK'], ['back', 'Back'], ['home', 'Home'], ['menu', 'Menu'], ['info', 'Info'], ['play_pause', 'Play/Pause'], ['rewind', 'Rewind'], ['forward', 'Forward'], ['sleep', 'Sleep']];
 const TM_REMOTE_PRESETS = {
     roku: { power: 'power', mute: 'volume_mute', vol_up: 'volume_up', vol_down: 'volume_down', ch_up: 'channel_up', ch_down: 'channel_down', up: 'up', down: 'down', left: 'left', right: 'right', ok: 'select', back: 'back', home: 'home', menu: 'info', info: 'info', play_pause: 'play', rewind: 'reverse', forward: 'forward' },
     samsung: { power: 'KEY_POWER', source: 'KEY_SOURCE', mute: 'KEY_MUTE', vol_up: 'KEY_VOLUP', vol_down: 'KEY_VOLDOWN', ch_up: 'KEY_CHUP', ch_down: 'KEY_CHDOWN', up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER', back: 'KEY_RETURN', home: 'KEY_HOME', menu: 'KEY_MENU', info: 'KEY_INFO', play_pause: 'KEY_PLAY', rewind: 'KEY_REWIND', forward: 'KEY_FF' },
@@ -417,6 +417,8 @@ const TM_LOOKS = [
   { key: 'details', label: 'Small print on tiles', choices: [['', 'Show'], ['simple', 'Hide']] },
   { key: 'backdrop', label: 'Background', choices: [['', 'Plain'], ['gradient', 'Soft glow']] },
 ];
+// The color sets of the tablet page (css/tablet.css), each as a little picture of tiles on its background.
+const TM_PALETTES = [['', 'Standard', '#0b1220', '#1b2740', '#f3f6fb', '#ffffff'], ['warm', 'Warm', '#1b1410', '#382a20', '#f7efe6', '#f0e3d3'], ['forest', 'Forest', '#0d1712', '#1d3327', '#edf5ef', '#dcebe0'], ['ocean', 'Ocean', '#08161d', '#16323f', '#e9f4f8', '#d6eaf1'], ['mono', 'Black and white', '#0b0b0c', '#242427', '#f1f1f2', '#e6e6e8']];
 // How long the tablet waits without a touch before the idle screen comes on (layout.idle.minutes, 1 to 480; 0 is never). tmIdleOptions keeps a stored value that is not on the usual list, so it is never lost.
 const TM_IDLE_MINUTES = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480];
 const tmIdleLabel = (m) => (!m ? 'Never' : m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} ${m === 1 ? 'minute' : 'minutes'}`);

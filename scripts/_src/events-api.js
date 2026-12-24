@@ -206,6 +206,7 @@ module.exports = function registerEventsApi({ app, demoCleanText, db, broadcastU
     pushLocalEventToGoogle(updated);
   });
 
+  const removing = new Map();                              // event id -> the removal of its Google / iCloud copy, while that is going on
   // DELETE /api/events/:id
   app.delete('/api/events/:id', (req, res) => {
     const existing = db.prepare(`SELECT * FROM events WHERE id = ?`).get(req.params.id); // read BEFORE delete — need caldav_url
@@ -213,7 +214,16 @@ module.exports = function registerEventsApi({ app, demoCleanText, db, broadcastU
     if (result.changes === 0) return res.status(404).json({ error: 'Event not found' });
     broadcastUpdate('events');
     res.json({ ok: true });
-    if (existing) { deleteEventFromCalDAV(existing); deleteEventFromGoogle(existing); } // fire-and-forget; each no-ops if this event was never pushed there
+    if (existing) {                                        // fire-and-forget; each no-ops if this event was never pushed there
+      const p = Promise.all([deleteEventFromCalDAV(existing), deleteEventFromGoogle(existing)]).catch(() => {}).then(() => { if (removing.get(existing.id) === p) removing.delete(existing.id); });
+      removing.set(existing.id, p);
+    }
   });
-  return { coerceOwnerProfileId, listEvents };
+  // An undone delete: send the event to its calendar again, but only after the copy there is gone (the two would cross otherwise).
+  async function eventRestored(id) {
+    await removing.get(id);
+    const row = db.prepare(`SELECT * FROM events WHERE id = ?`).get(id);
+    if (row) { pushLocalEventToCalDAV(row); pushLocalEventToGoogle(row); }
+  }
+  return { coerceOwnerProfileId, listEvents, eventRestored };
 };

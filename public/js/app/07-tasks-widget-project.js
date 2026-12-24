@@ -8,7 +8,7 @@ async function populateTasksProjectDropdown(w) {
       // Error case (no token configured, invalid token, etc.)
       const sel = $('tasks-project-select');
       if (sel) {
-        sel.innerHTML = `<option value="">⚠️ ${result.error || 'Could not load projects'}</option>`;
+        sel.innerHTML = `<option value="">${result.error || 'Could not load projects'}</option>`;
       }
       return;
     }
@@ -39,7 +39,7 @@ async function populateTasksCombinedProjectList(w) {
       cachedTodoistProjects = result;
     } else {
       const container = $('tc-project-list');
-      if (container) container.innerHTML = `<p style="font-size:12px;color:var(--muted);margin:0">⚠️ ${result.error || 'Could not load projects'}</p>`;
+      if (container) container.innerHTML = `<p style="font-size:12px;color:var(--muted);margin:0">${phqIco('warn')} ${result.error || 'Could not load projects'}</p>`;
       return;
     }
   }
@@ -658,35 +658,32 @@ const STICKER_EMOJI_OPTS = ['🌟','✨','🎉','🏆','💎','🎯','🥇','�
 const REWARD_ICONS = ['🎁','🍦','🍕','🎮','🎬','🏊','🧸','📱','🚲','🎨','🛍️','🎢','🍿','⭐','💵'];
 
 async function renderTodoTab() {
-  const content = $('content');
+  const content = familyBody();
   const todoLists = await apiFetch('/api/todo-lists').catch(() => []);
   await Promise.all((todoLists || []).map(async (l) => {
     l.items = await apiFetch(`/api/todo-lists/${l.id}/items`).catch(() => []);
   }));
   window._linkedTodoKeys = new Set((todoLists || []).filter((l) => l.source).map((l) => l.source + '|' + l.remote_id));
+  if (!content.isConnected) return;
   const svcName = (src) => (src === 'google' ? 'Google Tasks' : 'Todoist');
   const hubLink = `${window.location.origin}/hub`;
   content.innerHTML = `
-    <div style="padding:14px">
+    <div style="padding:4px 0 14px">
       <div class="settings-card" style="font-size:12px;color:var(--muted);margin-bottom:12px;padding:14px 16px">
-        🏠 Want to manage this without opening the full app? Family Hub (<b>${hubLink}</b> <button class="hub-link-copy-btn" data-url="${hubLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">📋</button>) has a To-Do tab too — see Settings → Family Hub for a QR code.
+        ${phqIco('home')} Want to manage this without opening the full app? Family Hub (<b>${hubLink}</b> <button class="hub-link-copy-btn" data-url="${hubLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">${phqIco('copy')}</button>) has a To-Do tab too — see Settings → Get the app for a QR code.
       </div>
       <div id="todo-lists-manager">
         ${(todoLists && todoLists.length) ? todoLists.map(l => `
           <div class="acc-section" data-acc="todolist-${l.id}" style="margin-bottom:8px">
             <button class="acc-head" data-acc-toggle="todolist-${l.id}">
-              <span class="acc-ic">${l.source ? '🔗' : '📝'}</span>
+              <span class="acc-ic">${l.source ? phqIco('link') : phqIco('list')}</span>
               <span class="acc-text"><span class="acc-label">${escapeHtml(l.name)}</span><span class="acc-sub">${l.items.length} item${l.items.length===1?'':'s'}${l.source ? ' · ' + svcName(l.source) : ''}</span></span>
               <span class="acc-caret">▸</span>
             </button>
             <div class="acc-body" data-acc-body="todolist-${l.id}" style="display:none;padding:10px">
               <div id="todo-items-${l.id}" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
                 ${l.items.length ? l.items.map(it => `
-                  <div style="display:flex;align-items:center;gap:8px" data-item-id="${it.id}">
-                    <input type="checkbox" class="todo-item-done" data-item-id="${it.id}" ${it.done?'checked':''} style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0">
-                    <span style="flex:1;${it.done?'text-decoration:line-through;color:var(--muted)':''}">${escapeHtml(it.text)}</span>
-                    <button type="button" class="icon-btn del small todo-item-del" data-item-id="${it.id}" title="Delete item">🗑️</button>
-                  </div>`).join('') : '<p style="font-size:12px;color:var(--muted);margin:0">No items yet.</p>'}
+${itemRowHtml('todo', it)}`).join('') : '<p style="font-size:12px;color:var(--muted);margin:0">No items yet.</p>'}
               </div>
               <div style="display:flex;gap:8px">
                 <input class="form-input todo-item-input" data-list-id="${l.id}" placeholder="Add an item…" style="flex:1">
@@ -695,12 +692,12 @@ async function renderTodoTab() {
               <button type="button" class="todo-list-del-btn" data-list-id="${l.id}" data-list-name="${escapeHtml(l.name)}" data-list-source="${l.source || ''}" style="background:none;border:none;color:var(--danger,#ff5d5d);font-size:12px;cursor:pointer;margin-top:10px;padding:0">${l.source ? 'Remove this link' : 'Delete this list'}</button>${l.source && l.problem ? `<div style="font-size:12px;color:#e5484d;margin-top:8px">${escapeHtml(l.problem)}</div>` : ''}
             </div>
           </div>
-        `).join('') : '<div class="empty-state"><div class="emoji">📝</div><p>No lists yet. Add one below, then place a To-Do List widget from the Layout tab.</p></div>'}
+        `).join('') : '<div class="empty-state"><div class="emoji">' + phqIco('list') + '</div><p>No lists yet. Add one below, then add a To-Do List widget to a layout.</p></div>'}
         <div style="display:flex;gap:8px;margin-top:8px">
           <input class="form-input" id="todo-newlist-input" placeholder="New list name, e.g. Groceries" style="flex:1">
           <button type="button" id="todo-newlist-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer">Add List</button>
         </div>
-        <div style="margin-top:12px"><button type="button" id="todo-link-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer">🔗 Link a Todoist or Google Tasks list</button></div>
+        <div style="margin-top:12px"><button type="button" id="todo-link-btn" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer">${phqIco('link')} Link a Todoist or Google Tasks list</button></div>
         <div id="todo-link-panel" style="display:none;margin-top:8px"></div>
       </div>
     </div>
@@ -729,7 +726,7 @@ function buyUrlFor(itemText, store) {
 // Which shopping list the tab is showing — remembered across visits.
 let _shopSelectedList = null;
 async function renderShoppingTab() {
-  const content = $('content');
+  const content = familyBody();
   let lists = [], items = [], settings = {};
   try { [lists, settings] = await Promise.all([apiFetch('/api/shopping-lists'), apiFetch('/api/settings')]); } catch {}
   if (!Array.isArray(lists)) lists = [];
@@ -740,17 +737,18 @@ async function renderShoppingTab() {
   try { items = await apiFetch('/api/shopping-list' + (cur ? '?list=' + cur.id : '')); } catch {}
   if (!Array.isArray(items)) items = [];
   const store = (settings && settings.shopping_store) || 'walmart';
+  if (!content.isConnected) return;
   content.innerHTML = `
-    <div style="padding:14px">
+    <div style="padding:4px 0 14px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <select class="form-input" id="shop-list-select" style="flex:1;min-width:140px">
           ${lists.map(l => `<option value="${l.id}" ${cur && cur.id === l.id ? 'selected' : ''}>${escapeHtml(l.name)}${l.open_count ? ' (' + l.open_count + ')' : ''}</option>`).join('')}
         </select>
         <button type="button" id="shop-list-new-btn" class="ghost small" title="Add a list">＋ New list</button>
         <button type="button" id="shop-list-rename-btn" class="ghost small" title="Rename this list">Rename</button>
-        ${lists.length > 1 ? '<button type="button" id="shop-list-delete-btn" class="icon-btn del small" title="Delete this list">🗑️</button>' : ''}
+        ${lists.length > 1 ? '<button type="button" id="shop-list-delete-btn" class="icon-btn del small" title="Delete this list">' + phqIco('trash') + '</button>' : ''}
       </div>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:8px 10px;margin-bottom:14px;flex-wrap:wrap">
         <label style="font-size:13px;color:var(--muted);flex-shrink:0">Buy links search</label>
         <select class="form-input" id="shop-store-select" style="width:auto">
           <option value="walmart" ${store==='walmart'?'selected':''}>Walmart</option>
@@ -759,24 +757,19 @@ async function renderShoppingTab() {
           <option value="amazon" ${store==='amazon'?'selected':''}>Amazon</option>
         </select>
         <div class="spacer"></div>
-        <button type="button" id="shop-pantry-btn" class="ghost small">🥫 Pantry staples</button>
+        <button type="button" id="shop-pantry-btn" class="ghost small">${phqIco('can')} Pantry staples</button>
         <button type="button" id="shop-clear-btn" class="ghost small">Clear checked</button>
       </div>
       <div id="shop-pantry-host"></div>
       <div id="shop-items" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
         ${(items && items.length) ? items.map(it => `
-          <div class="settings-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px" data-item-id="${it.id}">
-            <input type="checkbox" class="shop-item-done" data-item-id="${it.id}" ${it.done?'checked':''} style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0">
-            <span class="shop-item-text" style="flex:1;${it.done?'text-decoration:line-through;color:var(--muted)':''}">${escapeHtml(it.text)}</span>
-            <a class="ghost small" href="${buyUrlFor(it.text, store)}" target="_blank" rel="noopener" style="text-decoration:none">🛍️ Buy</a>
-            <button type="button" class="icon-btn del small shop-item-del" data-item-id="${it.id}" title="Delete item">🗑️</button>
-          </div>`).join('') : '<div class="empty-state"><div class="emoji">🛒</div><p>Nothing on the list yet.</p></div>'}
+${itemRowHtml('shop', it, `<a class="ghost small" href="${buyUrlFor(it.text, store)}" target="_blank" rel="noopener" style="text-decoration:none">${phqIco('bag')} Buy</a>`)}`).join('') : '<div class="empty-state"><div class="emoji">' + phqIco('cart') + '</div><p>Nothing on the list yet.</p></div>'}
       </div>
       <div style="display:flex;gap:8px">
         <input class="form-input" id="shop-newitem-input" placeholder="Add an item…" style="flex:1">
         <button type="button" id="shop-newitem-btn" style="background:var(--accent);border:none;border-radius:10px;padding:0 16px;color:#fff;font-size:14px;font-weight:600;cursor:pointer">Add</button>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:14px">Also available as its own installable app at <b>/hub</b> (Shopping tab), and as a wall-display widget from the Layout tab — each widget shows one list.</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:14px">Also available as its own installable app at <b>/hub</b> (Shopping tab), and as a widget on the wall display — each widget shows one list.</p>
     </div>
   `;
   wireShoppingListManager(store, cur);
@@ -792,7 +785,7 @@ function wireShoppingListManager(store, cur) {
     renderShoppingTab();
   });
   if ($('shop-list-new-btn')) $('shop-list-new-btn').addEventListener('click', async () => {
-    const name = (prompt('Name for the new list (e.g. Costco):') || '').trim();
+    const name = (await appPrompt('Name for the new list (e.g. Costco):') || '').trim();
     if (!name) return;
     const r = await apiFetch('/api/shopping-lists', { method: 'POST', body: JSON.stringify({ name }) });
     if (r && r.error) { showToast('❌ ' + r.error); return; }
@@ -802,7 +795,7 @@ function wireShoppingListManager(store, cur) {
   });
   if ($('shop-list-rename-btn')) $('shop-list-rename-btn').addEventListener('click', async () => {
     if (!cur) return;
-    const name = (prompt('Rename this list:', cur.name) || '').trim();
+    const name = (await appPrompt('Rename this list:', cur.name) || '').trim();
     if (!name || name === cur.name) return;
     const r = await apiFetch(`/api/shopping-lists/${cur.id}`, { method: 'PUT', body: JSON.stringify({ name }) });
     if (r && r.error) { showToast('❌ ' + r.error); return; }
@@ -810,12 +803,8 @@ function wireShoppingListManager(store, cur) {
   });
   if ($('shop-list-delete-btn')) $('shop-list-delete-btn').addEventListener('click', async () => {
     if (!cur) return;
-    if (!confirm(`Delete "${cur.name}" and everything on it?`)) return;
-    const r = await apiFetch(`/api/shopping-lists/${cur.id}`, { method: 'DELETE' });
-    if (r && r.error) { showToast('❌ ' + r.error); return; }
-    _shopSelectedList = null;
-    try { localStorage.removeItem('shopping_selected_list'); } catch {}
-    renderShoppingTab();
+    if (!await appConfirm(`Delete "${cur.name}" and everything on it?`)) return;
+    await deleteWithUndo(`/api/shopping-lists/${cur.id}`, 'List deleted ✓', () => { _shopSelectedList = null; try { localStorage.removeItem('shopping_selected_list'); } catch {} return renderShoppingTab(); }, '#shop-newitem-input');
   });
 
   if ($('shop-store-select')) $('shop-store-select').addEventListener('change', async (e) => {
@@ -838,17 +827,14 @@ function wireShoppingListManager(store, cur) {
   wrap.querySelectorAll('.shop-item-done').forEach(cb => cb.addEventListener('change', async (e) => {
     const id = e.target.dataset.itemId;
     await apiFetch(`/api/shopping-items/${id}`, { method: 'PUT', body: JSON.stringify({ done: e.target.checked }) });
-    const span = wrap.querySelector(`[data-item-id="${id}"] .shop-item-text`);
-    if (span) span.style.cssText = e.target.checked ? 'flex:1;text-decoration:line-through;color:var(--muted)' : 'flex:1';
   }));
-  wrap.querySelectorAll('.shop-item-del').forEach(btn => btn.addEventListener('click', async () => {
-    await apiFetch(`/api/shopping-items/${btn.dataset.itemId}`, { method: 'DELETE' });
-    renderShoppingTab();
-  }));
+  const dropShopItem = (id) => deleteWithUndo(`/api/shopping-items/${id}`, 'Item deleted', renderShoppingTab, '#shop-newitem-input');
+  wrap.querySelectorAll('.shop-item-del').forEach(btn => btn.addEventListener('click', () => dropShopItem(btn.dataset.itemId)));
+  wrap.querySelectorAll('.item-row').forEach(row => wireRowSwipe(row, { left: () => dropShopItem(row.dataset.itemId) }));
 
   if ($('shop-pantry-btn')) $('shop-pantry-btn').addEventListener('click', () => { if (window.PantryUI) PantryUI.open($('shop-pantry-host'), { api: (p, i) => apiFetch(p, i), say: (m) => showToast(m) }); });
   if ($('shop-clear-btn')) $('shop-clear-btn').addEventListener('click', async () => {
-    if (!confirm('Clear every checked-off item on this list?')) return;
+    if (!await appConfirm('Clear every checked-off item on this list?')) return;
     await apiFetch('/api/shopping-list/clear-done' + (listId !== undefined ? '?list=' + listId : ''), { method: 'POST' });
     renderShoppingTab();
   });
@@ -857,7 +843,7 @@ function wireShoppingListManager(store, cur) {
 let _choreState = { kids: [], chores: [] };
 
 async function renderChoresTab() {
-  const content = $('content');
+  const content = familyBody();
   let kids = [], chores = [], choreChart = null, rewards = [], stickerMode = 'manual', drawOn = true, drawApproval = false, drawLive = true, drawWaiting = [], drawRecent = [];
   try {
     [kids, chores, choreChart, rewards] = await Promise.all([apiFetch('/api/kids'), apiFetch('/api/chores'), apiFetch('/api/chore-chart'), apiFetch('/api/rewards')]);
@@ -869,6 +855,7 @@ async function renderChoresTab() {
   } catch {}
   try { const w = await apiFetch('/api/drawings/pending'); if (Array.isArray(w)) drawWaiting = w; } catch {}
   try { const w = await apiFetch('/api/drawings/all'); if (Array.isArray(w)) drawRecent = w.filter(d => d.status === 'shown').slice(0, 24); } catch {}
+  [kids, chores, rewards] = [kids, chores, rewards].map(x => Array.isArray(x) ? x : []);      // an error answer is not a list
   _choreState.kids = kids; _choreState.chores = chores;
 
   const kidName = id => { const k = kids.find(x => x.id === parseInt(id)); return k ? k.name : 'Unknown'; };
@@ -894,124 +881,132 @@ async function renderChoresTab() {
   const todayItems = (choreChart && choreChart.kids) ? choreChart.kids.flatMap(k =>
     (k.chores || []).map(c => ({ ...c, kid_id: k.id, kid_name: k.name, kid_avatar: k.avatar, kid_color: k.color }))
   ) : [];
-  const otherKidOptions = (forKidId) => kids.filter(k => k.id !== forKidId)
-    .map(k => `<option value="${k.id}">${escapeHtml(k.name)}</option>`).join('');
-  const todayRows = todayItems.length ? todayItems.map(c => `
-    <div class="settings-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;${c.done?'opacity:.5':''}">
-      <span style="font-size:22px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${choreIconHtmlApp(c.icon, 26)}</span>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:600">${escapeHtml(c.title)}${c.done?' ✓':''}${c.overdue?' <span style="color:#ffb454">(from before)</span>':''}</div>
-        <div style="font-size:11px;color:${c.kid_color||'var(--muted)'}">${c.kid_avatar||''} ${escapeHtml(c.kid_name)}</div>
-      </div>
-      ${c.done ? '' : `
-        <select class="form-input today-reassign" data-inst="${c.instance_id}" data-kid="${c.kid_id}" style="width:auto;font-size:12px;padding:6px 8px">
-          <option value="">Reassign to…</option>
-          ${otherKidOptions(c.kid_id)}
-        </select>`}
-    </div>`).join('') : `<div class="empty-state"><div class="emoji">📆</div><p>No chores today.</p></div>`;
+  // Today, one group per kid: tap a chore to check it off (or back on), ⇄ gives one that is not done yet to another kid.
+  const todayGroups = ((choreChart && choreChart.kids) || []).filter(k => (k.chores || []).length).map(k => {
+    const done = k.chores.filter(c => c.done).length;
+    return `
+    <div class="today-kid" data-kid="${k.id}">
+      <div class="today-kid-head"><span class="today-kid-av">${k.avatar||'🙂'}</span><span style="color:${k.color||'var(--text)'}">${escapeHtml(k.name)}</span><span class="today-count${done === k.chores.length ? ' all' : ''}">${done}/${k.chores.length}</span></div>
+      <div class="settings-card today-list">${k.chores.map(c => `
+        <div class="today-row${c.done ? ' done' : ''}">
+          <button type="button" class="today-check" role="checkbox" aria-checked="${c.done ? 'true' : 'false'}" data-inst="${c.instance_id}">
+            <span class="today-tick" aria-hidden="true"></span>
+            <span class="today-ic">${choreIconHtmlApp(c.icon, 24)}</span>
+            <span class="today-title"><span>${escapeHtml(c.title)}</span>${c.overdue ? ' <span class="today-late">(from before)</span>' : ''}</span>
+          </button>
+          ${!c.done && kids.length > 1 ? `<button type="button" class="icon-btn today-move" data-inst="${c.instance_id}" data-kid="${k.id}" title="Give to someone else" aria-label="Give to someone else">⇄</button>` : ''}
+        </div>`).join('')}</div>
+    </div>`;
+  }).join('') || `<div class="empty-state"><div class="emoji">${phqIco('calday')}</div><p>No chores today.</p></div>`;
 
-  const kidCards = kids.length ? kids.map(k => `
-    <div class="settings-card" style="display:flex;align-items:center;gap:12px">
-      <span style="font-size:34px">${k.avatar||'🙂'}</span>
-      <div style="flex:1">
-        <div style="font-weight:600;color:${k.color}">${escapeHtml(k.name)}</div>
-        <div style="font-size:12px;color:var(--muted)">${k.display_mode === 'pictures' ? 'Pictures' : k.display_mode === 'words' ? 'Words' : 'Pictures + words'}${k.allowance_enabled ? ' · 💰 allowance on' : ''} · ⭐ ${stickerBalanceFor(k.id)}</div>
-      </div>
-      <button class="icon-btn kid-stickers" data-id="${k.id}" title="Stickers &amp; Rewards">${stickerBadgeHtmlApp(k, 20)}</button>
-      ${k.allowance_enabled ? `<button class="icon-btn kid-allowance" data-id="${k.id}" title="Allowance">💰</button>` : ''}
-      <button class="icon-btn kid-stats" data-id="${k.id}" title="History">📊</button>
-      <button class="icon-btn kid-edit" data-id="${k.id}" title="Edit">✏️</button>
-      <button class="icon-btn del kid-del" data-id="${k.id}" title="Remove">🗑️</button>
-    </div>`).join('') : `<div class="empty-state"><div class="emoji">🧒</div><p>No kids yet. Add one to start.</p></div>`;
+  const kidCards = kids.map(k => `
+    <button type="button" class="kid-chip" data-id="${k.id}">
+      <span class="kid-chip-av">${k.avatar||'🙂'}</span>
+      <span class="kid-chip-nm" style="color:${k.color}">${escapeHtml(k.name)}</span>
+      <span class="kid-chip-st">${phqIco('star')} ${stickerBalanceFor(k.id)}</span>
+    </button>`).join('');
 
-  const choreCards = chores.length ? chores.map(c => `
-    <div class="settings-card" style="display:flex;align-items:center;gap:12px;${c.active?'':'opacity:.5'}">
+  const choreCards = chores.length ? chores.map(c => swipeRowHtml('chore-row', c.id, `
       <span style="font-size:30px;width:36px;height:36px;display:flex;align-items:center;justify-content:center">${choreIconHtmlApp(c.icon, 34)}</span>
       <div style="flex:1;min-width:0">
-        <div style="font-weight:600">${escapeHtml(c.title)}${c.bonus ? ' 🎁' : ''}</div>
+        <div style="font-weight:600">${escapeHtml(c.title)}${c.bonus ? ' ' + phqIco('gift') : ''}</div>
         <div style="font-size:12px;color:var(--muted)">
-          ${c.bonus ? 'Bonus — shared pool' : `${c.rotate && c.freq !== 'once' ? '🔄 Takes turns: ' : ''}${assigneeLabel(c.assignee)} · ${freqLabel(c)}${c.at_time ? ' · ' + c.at_time : ''}${c.carryover ? ' · carries over' : ''}`}${c.celebrate ? '' : ' · no celebration'}${c.pay_amount ? ` · 💰 ${i18n.money(Number(c.pay_amount))}` : ''}${c.photo_required ? ' · 📷 photo required' : ''}
+          ${c.bonus ? 'Bonus — shared pool' : `${c.rotate && c.freq !== 'once' ? 'Takes turns: ' : ''}${assigneeLabel(c.assignee)} · ${freqLabel(c)}${c.at_time ? ' · ' + c.at_time : ''}${c.carryover ? ' · carries over' : ''}`}${c.celebrate ? '' : ' · no celebration'}${c.pay_amount ? ` · ${i18n.money(Number(c.pay_amount))}` : ''}${c.photo_required ? ' · photo required' : ''}
         </div>
-      </div>
-      <button class="icon-btn chore-edit" data-id="${c.id}" title="Edit">✏️</button>
-      <button class="icon-btn del chore-del" data-id="${c.id}" title="Delete">🗑️</button>
-    </div>`).join('') : `<div class="empty-state"><div class="emoji">📋</div><p>No chores yet. Add one below.</p></div>`;
+      </div>`, !c.active)).join('') : `<div class="empty-state"><div class="emoji">${phqIco('tasks')}</div><p>No chores yet. Add one below.</p></div>`;
 
-  const rewardCards = rewards.length ? rewards.map(r => `
-    <div class="settings-card" style="display:flex;align-items:center;gap:12px;${r.active?'':'opacity:.5'}">
+  const rewardCards = rewards.length ? rewards.map(r => swipeRowHtml('reward-row', r.id, `
       <span style="font-size:28px;width:34px;height:34px;display:flex;align-items:center;justify-content:center">${r.icon}</span>
       <div style="flex:1;min-width:0">
         <div style="font-weight:600">${escapeHtml(r.title)}</div>
-        <div style="font-size:12px;color:var(--muted)">⭐ ${r.star_cost} · ${assigneeLabel(r.assignee)}</div>
-      </div>
-      <button class="icon-btn reward-edit" data-id="${r.id}" title="Edit">✏️</button>
-      <button class="icon-btn del reward-del" data-id="${r.id}" title="Delete">🗑️</button>
-    </div>`).join('') : `<div class="empty-state"><div class="emoji">🎁</div><p>No rewards yet. Add one below — e.g. "Ice cream trip" for 10 stars.</p></div>`;
+        <div style="font-size:12px;color:var(--muted)">${phqIco('star')} ${r.star_cost} · ${assigneeLabel(r.assignee)}</div>
+      </div>`, !r.active)).join('') : `<div class="empty-state"><div class="emoji">${phqIco('gift')}</div><p>No rewards yet. Add one below — e.g. "Ice cream trip" for 10 stars.</p></div>`;
+  const swipeHint = '<p class="swipe-hint">Tap to edit. Swipe left to delete.</p>';
 
   const kidLink = `${window.location.origin}/kids`;
   const hubLink = `${window.location.origin}/hub`;
 
-  content.innerHTML = `
-    <div class="section-header">Today's Chores</div>
-    <div id="today-chores-acc">
-      ${accordionSection({ id:'today-chores', icon:'📆', label:"Today's Chores", sub: todayItems.length ? `${todayItems.filter(c=>c.done).length}/${todayItems.length} done` : 'Nothing due', inner: todayRows })}
-    </div>
-
-    <div class="section-header" style="margin-top:22px">Kids</div>
-    <div class="settings-card" style="font-size:12px;color:var(--muted);padding:14px 16px">
-      📱 Kids open <b>${kidLink}</b> <button class="hub-link-copy-btn" data-url="${kidLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">📋</button> on their tablet (over Tailscale), tap their name, and check off chores. The page remembers each kid per device.
-      <br><br>🏠 Want Chores, To-Do, and Shopping together in one installable app instead of the full calendar? That's <b>${hubLink}</b> <button class="hub-link-copy-btn" data-url="${hubLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">📋</button> — see Settings → Family Hub for a QR code.
-    </div>
-    <div id="kids-list">${kidCards}</div>
-    <button class="btn" id="add-kid-btn" style="background:var(--card);border:1px solid var(--border);margin-top:8px">+ Add Kid</button>
-
-    <div class="section-header" style="margin-top:22px">🎨 Drawing pad</div>
-    <div class="settings-card" style="padding:14px 16px">
-      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:600">Kids can draw <input type="checkbox" id="draw-on" ${drawOn ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"></label>
-      <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">A 🎨 button on the kids page opens a drawing pad. Send to the wall shows the drawing on a Kids' Drawing widget (the most recent one sent is the one shown). A kid can open any of their earlier drawings from the pad, change it and send it again.</div>
-      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:600">Kids can draw live on the wall's whiteboards <input type="checkbox" id="draw-live" ${drawLive ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"></label>
+  // Set-up things sit in closed sections at the bottom, so the page starts with today. A re-render keeps whatever was open open.
+  const optPages = `<div style="font-size:12px;color:var(--muted)">
+      ${phqIco('phone')} Kids open <b>${kidLink}</b> <button class="hub-link-copy-btn" data-url="${kidLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">${phqIco('copy')}</button> on their tablet (over Tailscale), tap their name, and check off chores. The page remembers each kid per device.
+      <br><br>${phqIco('home')} Want Chores, To-Do, and Shopping together in one installable app instead of the full calendar? That's <b>${hubLink}</b> <button class="hub-link-copy-btn" data-url="${hubLink}" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer;vertical-align:middle">${phqIco('copy')}</button> — see Settings → Get the app for a QR code.
+    </div>`;
+  const optDraw = `
+      <label class="sw-row">Kids can draw <input type="checkbox" class="sw" id="draw-on" ${drawOn ? 'checked' : ''}></label>
+      <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">A Draw button on the kids page opens a drawing pad. Send to the wall shows the drawing on a Kids' Drawing widget (the most recent one sent is the one shown). A kid can open any of their earlier drawings from the pad, change it and send it again.</div>
+      <label class="sw-row">Kids can draw live on the wall's whiteboards <input type="checkbox" class="sw" id="draw-live" ${drawLive ? 'checked' : ''}></label>
       <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">The kids' pad can draw straight onto a Whiteboard widget's board, and it shows on the wall as they draw. Off: they only draw their own picture and send it.</div>
-      <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:600">A grown-up approves a drawing first <input type="checkbox" id="draw-approval" ${drawApproval ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"></label>
+      <label class="sw-row">A grown-up approves a drawing first <input type="checkbox" class="sw" id="draw-approval" ${drawApproval ? 'checked' : ''}></label>
       <div style="font-size:11px;color:var(--muted);margin-top:2px">Off: a sent drawing goes straight to the wall.</div>
-      <div id="draw-waiting" style="margin-top:12px">${drawWaiting.length ? `<div style="font-size:13px;font-weight:600;margin-bottom:6px">Waiting for you (${drawWaiting.length})</div>` + drawWaiting.map(p => `<div class="draw-wait" data-id="${p.id}" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><img src="/uploads/${encodeURIComponent(p.filename)}" alt="" style="width:84px;height:64px;object-fit:cover;border-radius:8px;background:#fff"><div style="flex:1;font-size:13px">${escapeHtml(p.label || '')}</div><button class="btn btn-primary draw-ok" style="padding:6px 12px">Show it</button><button class="icon-btn del draw-no" title="Delete">🗑️</button></div>`).join('') : ''}</div>
-      <div id="draw-recent" style="margin-top:12px">${drawRecent.length ? `<div style="font-size:13px;font-weight:600;margin-bottom:6px">Recent drawings</div>` + drawRecent.map(p => `<div class="draw-rec" data-id="${p.id}" data-pinned="${p.pinned ? '1' : ''}" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><img src="/uploads/${encodeURIComponent(p.filename)}" alt="" style="width:84px;height:64px;object-fit:cover;border-radius:8px;background:#fff"><div style="flex:1;font-size:13px">${escapeHtml(p.label || '')}${p.showing ? ` <span style="font-size:11px;font-weight:700;color:#06240f;background:#3ec97a;border-radius:8px;padding:1px 7px;margin-left:4px">Now showing</span>` : ''}${p.pinned ? ` <span style="font-size:11px">📌 Pinned</span>` : ''}</div><button class="btn draw-pin" style="padding:6px 10px;background:var(--card);border:1px solid var(--border)">${p.pinned ? 'Unpin' : '📌 Pin'}</button><button class="icon-btn del draw-del" title="Delete">🗑️</button></div>`).join('') + `<div style="font-size:11px;color:var(--muted)">Pin one drawing to keep it on the wall whatever is sent after it.</div>` : ''}</div>
-    </div>
-
-    <div class="section-header" style="margin-top:22px">Chores</div>
-    <div id="chores-list">${choreCards}</div>
-    <button class="btn btn-primary" id="add-chore-btn" style="margin-top:8px">+ Add Chore</button>
-
-    <div class="section-header" style="margin-top:22px">⭐ Stickers &amp; Rewards</div>
-    <div class="settings-card" style="padding:14px 16px">
+      <div id="draw-recent" style="margin-top:12px">${drawRecent.length ? `<div style="font-size:13px;font-weight:600;margin-bottom:6px">Recent drawings</div>` + drawRecent.map(p => `<div class="draw-rec" data-id="${p.id}" data-pinned="${p.pinned ? '1' : ''}" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><img src="/uploads/${encodeURIComponent(p.filename)}" alt="" style="width:84px;height:64px;object-fit:cover;border-radius:8px;background:#fff"><div style="flex:1;font-size:13px">${escapeHtml(p.label || '')}${p.showing ? ` <span style="font-size:11px;font-weight:700;color:#06240f;background:#3ec97a;border-radius:8px;padding:1px 7px;margin-left:4px">Now showing</span>` : ''}${p.pinned ? ` <span style="font-size:11px">${phqIco('tack')} Pinned</span>` : ''}</div><button class="btn draw-pin" style="padding:6px 10px;background:var(--card);border:1px solid var(--border)">${p.pinned ? 'Unpin' : 'Pin'}</button><button class="icon-btn del draw-del" title="Delete">${phqIco('trash')}</button></div>`).join('') + `<div style="font-size:11px;color:var(--muted)">Pin one drawing to keep it on the wall whatever is sent after it.</div>` : ''}</div>
+  `;
+  const optStickers = `
       <div style="font-weight:600;font-size:13px">How are stickers awarded?</div>
       <div style="font-size:11px;color:var(--muted);margin-top:2px">Tap ${stickerBadgeHtmlApp({sticker_style:'star',color:'#4A90D9',name:'?'},13)} on a kid's card to give one anytime, either way.</div>
       <select class="form-input" id="sticker-mode-select" style="margin-top:10px">
         <option value="manual" ${stickerMode==='manual'?'selected':''}>Manual</option>
         <option value="auto" ${stickerMode==='auto'?'selected':''}>Auto (on chore completion)</option>
       </select>
-    </div>
-    <div class="section-header" style="margin-top:14px;font-size:13px">Rewards</div>
-    <div id="rewards-list">${rewardCards}</div>
-    <button class="btn btn-primary" id="add-reward-btn" style="margin-top:8px">+ Add Reward</button>
+  `;
+  if (!content.isConnected) return;                                          // another tab was opened while this one was loading
+  const wasOpen = [...content.querySelectorAll('.fam-options > .acc-section.open')].map((x) => x.dataset.acc);
+  const pane = (id, html) => `<div class="chores-pane" data-pane="${id}" ${_choresPane === id ? '' : 'hidden'}>${html}</div>`;
+  const left = todayItems.filter(c => !c.done).length;
+
+  content.innerHTML = `
+    <div class="kid-strip" id="kids-list">${kidCards}<button type="button" class="kid-chip kid-chip-add" id="add-kid-btn"><span class="kid-chip-av">＋</span><span class="kid-chip-nm">Add Kid</span></button></div>
+    <div class="seg" id="chores-seg" role="tablist">${[['today', 'Today'], ['chores', 'Chores'], ['rewards', 'Rewards']].map(([k, l]) => `<button type="button" class="seg-btn ${_choresPane === k ? 'active' : ''}" role="tab" aria-selected="${_choresPane === k}" data-pane="${k}"><span>${l}</span>${k === 'today' && left ? ` <span class="seg-n">${left}</span>` : ''}</button>`).join('')}</div>
+
+    ${pane('today', `
+      <div id="draw-waiting" class="${drawWaiting.length ? 'settings-card' : ''}" style="${drawWaiting.length ? 'padding:12px 14px' : ''}">${drawWaiting.length ? `<div style="font-size:13px;font-weight:600;margin-bottom:6px">Waiting for you (${drawWaiting.length})</div>` + drawWaiting.map(p => `<div class="draw-wait" data-id="${p.id}" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><img src="/uploads/${encodeURIComponent(p.filename)}" alt="" style="width:84px;height:64px;object-fit:cover;border-radius:8px;background:#fff"><div style="flex:1;font-size:13px">${escapeHtml(p.label || '')}</div><button class="btn btn-primary draw-ok" style="padding:6px 12px">Show it</button><button class="icon-btn del draw-no" title="Delete">${phqIco('trash')}</button></div>`).join('') : ''}</div>
+      <div id="today-chores">${todayGroups}</div>`)}
+
+    ${pane('chores', `
+      <div id="chores-list">${choreCards}</div>
+      <button class="btn btn-primary" id="add-chore-btn" style="margin-top:8px">+ Add Chore</button>
+      ${chores.length ? swipeHint : ''}
+      <div class="settings-heading" style="margin-top:22px">Options</div>
+      <div id="family-options-acc" class="accordion fam-options">
+        ${accordionSection({ id: 'fam-pages', icon: phqIco('phone'), label: 'Kids page and Family Hub app', inner: optPages }, wasOpen.includes('fam-pages'))}
+        ${accordionSection({ id: 'fam-draw', icon: phqIco('palette'), label: 'Drawing pad', inner: optDraw }, wasOpen.includes('fam-draw'))}
+      </div>`)}
+
+    ${pane('rewards', `
+      <div id="rewards-list">${rewardCards}</div>
+      <button class="btn btn-primary" id="add-reward-btn" style="margin-top:8px">+ Add Reward</button>
+      ${rewards.length ? swipeHint : ''}
+      <div class="settings-heading" style="margin-top:22px">Options</div>
+      <div id="family-stickers-acc" class="accordion fam-options">
+        ${accordionSection({ id: 'fam-stickers', icon: phqIco('star'), label: 'Stickers', inner: optStickers }, wasOpen.includes('fam-stickers'))}
+      </div>`)}
   `;
 
-  wireAccordion('today-chores-acc');
+  wireAccordion('family-stickers-acc');
+  wireAccordion('family-options-acc');
   document.querySelectorAll('.hub-link-copy-btn').forEach(btn => {
     btn.addEventListener('click', () => copyToClipboard(btn.dataset.url));
   });
-  content.querySelectorAll('.today-reassign').forEach(sel => sel.addEventListener('change', async (e) => {
-    const newKidId = e.target.value;
-    if (!newKidId) return;
-    const instId = e.target.dataset.inst;
-    e.target.disabled = true;
-    const r = await apiFetch(`/api/chore-instances/${instId}/reassign`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ kid_id: Number(newKidId) }) });
-    if (r && r.ok) {
-      showToast('✓ Reassigned');
-      renderChoresTab();
-    } else {
-      showToast('❌ ' + ((r && r.error) || 'Could not reassign'));
-      e.target.value = ''; e.target.disabled = false;
-    }
+  const choreSend = (path, method, body) => apiFetch(path, { method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }).catch(() => null);
+  content.querySelectorAll('#chores-seg .seg-btn').forEach(b => b.addEventListener('click', () => {
+    _choresPane = b.dataset.pane;
+    content.querySelectorAll('#chores-seg .seg-btn').forEach(x => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-selected', on); });
+    content.querySelectorAll('.chores-pane').forEach(p => { p.hidden = p.dataset.pane !== _choresPane; });
+  }));
+  content.querySelectorAll('.today-check').forEach(b => b.addEventListener('click', async () => {
+    const done = b.getAttribute('aria-checked') !== 'true', row = b.closest('.today-row');
+    b.disabled = true; row.classList.toggle('done', done); b.setAttribute('aria-checked', done);      // at once; put back below if it did not save
+    const r = await choreSend(`/api/chore-instances/${b.dataset.inst}/toggle`, 'POST', { done });
+    if (r && r.ok) { renderChoresTab(); return; }
+    b.disabled = false; row.classList.toggle('done', !done); b.setAttribute('aria-checked', !done);
+    showToast('❌ ' + ((r && r.error) || 'Could not save'));
+  }));
+  content.querySelectorAll('.today-move').forEach(b => b.addEventListener('click', () => {
+    showSheet(`<h3 style="margin:0 0 12px">Give to someone else</h3><div class="sheet-list">${kids.filter(k => k.id !== Number(b.dataset.kid)).map(k => `<button type="button" class="sheet-row today-to" data-id="${k.id}"><span class="sheet-ic">${k.avatar||'🙂'}</span><span>${escapeHtml(k.name)}</span></button>`).join('')}</div>`);
+    document.querySelectorAll('#chore-sheet .today-to').forEach(x => x.addEventListener('click', async () => {
+      closeSheet();
+      const r = await choreSend(`/api/chore-instances/${b.dataset.inst}/reassign`, 'PUT', { kid_id: Number(x.dataset.id) });
+      if (r && r.ok) { showToast('✓ Reassigned'); renderChoresTab(); } else showToast('❌ ' + ((r && r.error) || 'Could not reassign'));
+    }));
   }));
   const saveDraw = async (key, val, undo) => {
     const r = await apiFetch('/api/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ [key]: val }) });
@@ -1024,10 +1019,10 @@ async function renderChoresTab() {
     const id = row.dataset.id;
     row.querySelector('.draw-ok').addEventListener('click', async () => {
       const r = await apiFetch('/api/drawings/' + id + '/approve', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
-      if (r && r.ok) { showToast('🖼️ On the wall'); renderChoresTab(); } else showToast('❌ Could not do that');
+      if (r && r.ok) { showToast('On the wall'); renderChoresTab(); } else showToast('❌ Could not do that');
     });
     row.querySelector('.draw-no').addEventListener('click', async () => {
-      if (!confirm('Delete this drawing?')) return;
+      if (!await appConfirm('Delete this drawing?')) return;
       const r = await apiFetch('/api/drawings/' + id, { method:'DELETE' });
       if (r && r.ok) { showToast('Deleted'); renderChoresTab(); } else showToast('❌ Could not do that');
     });
@@ -1036,10 +1031,10 @@ async function renderChoresTab() {
     const id = row.dataset.id, pinned = row.dataset.pinned === '1';
     row.querySelector('.draw-pin').addEventListener('click', async () => {
       const r = pinned ? await apiFetch('/api/drawings/pin', { method:'DELETE' }) : await apiFetch('/api/drawings/' + id + '/pin', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
-      if (r && r.ok) { showToast(pinned ? 'Unpinned' : '📌 Pinned to the wall'); renderChoresTab(); } else showToast('❌ Could not do that');
+      if (r && r.ok) { showToast(pinned ? 'Unpinned' : 'Pinned to the wall'); renderChoresTab(); } else showToast('❌ Could not do that');
     });
     row.querySelector('.draw-del').addEventListener('click', async () => {
-      if (!confirm('Delete this drawing?')) return;
+      if (!await appConfirm('Delete this drawing?')) return;
       const r = await apiFetch('/api/drawings/' + id, { method:'DELETE' });
       if (r && r.ok) { showToast('Deleted'); renderChoresTab(); } else showToast('❌ Could not do that');
     });
@@ -1050,18 +1045,53 @@ async function renderChoresTab() {
   $('sticker-mode-select').addEventListener('change', async (e) => {
     const mode = e.target.value;
     const r = await apiFetch('/api/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ sticker_award_mode: mode }) });
-    if (r && !r.__authFailed) showToast(mode === 'auto' ? '⭐ Auto-award on' : '⭐ Manual award only');
+    if (r && !r.__authFailed) showToast(mode === 'auto' ? 'Auto-award on' : 'Manual award only');
     else { showToast('❌ Could not save'); e.target.value = stickerMode; }
   });
-  content.querySelectorAll('.kid-edit').forEach(b => b.addEventListener('click', () => openKidEditor(kids.find(k => k.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.kid-del').forEach(b => b.addEventListener('click', () => deleteKid(parseInt(b.dataset.id))));
-  content.querySelectorAll('.kid-stickers').forEach(b => b.addEventListener('click', () => openStickerSheet(kids.find(k => k.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.kid-allowance').forEach(b => b.addEventListener('click', () => openAllowanceSheet(kids.find(k => k.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.kid-stats').forEach(b => b.addEventListener('click', () => openStatsSheet(kids.find(k => k.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.chore-edit').forEach(b => b.addEventListener('click', () => openChoreEditor(chores.find(c => c.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.chore-del').forEach(b => b.addEventListener('click', () => deleteChore(parseInt(b.dataset.id))));
-  content.querySelectorAll('.reward-edit').forEach(b => b.addEventListener('click', () => openRewardEditor(rewards.find(r => r.id === parseInt(b.dataset.id)))));
-  content.querySelectorAll('.reward-del').forEach(b => b.addEventListener('click', () => deleteReward(parseInt(b.dataset.id))));
+  content.querySelectorAll('.kid-chip[data-id]').forEach(b => b.addEventListener('click', () => openKidSheet(kids.find(k => k.id === Number(b.dataset.id)), stickerBalanceFor(Number(b.dataset.id)))));
+  wireSwipeRows(content, '.chore-row', (id) => openChoreEditor(chores.find(c => c.id === id)), deleteChore);
+  wireSwipeRows(content, '.reward-row', (id) => openRewardEditor(rewards.find(r => r.id === id)), deleteReward);
+}
+let _choresPane = 'today';
+
+// Everything about one kid, a tap away: the row of kids itself only shows who they are and their stars.
+function openKidSheet(kid, stars) {
+  if (!kid) return;
+  const row = (cls, icon, label, extra) => `<button type="button" class="sheet-row ${cls}"><span class="sheet-ic">${icon}</span><span>${label}</span>${extra ? `<span class="sheet-extra">${extra}</span>` : ''}</button>`;
+  showSheet(`
+    <div class="kid-sheet-head"><span style="font-size:40px">${kid.avatar||'🙂'}</span><h3 style="margin:0;color:${kid.color}">${escapeHtml(kid.name)}</h3></div>
+    <div class="sheet-list">
+      ${row('kid-stickers', stickerBadgeHtmlApp(kid, 22), 'Stickers &amp; Rewards', phqIco('star') + ' ' + (stars || 0))}
+      ${kid.allowance_enabled ? row('kid-allowance', phqIco('money'), 'Allowance') : ''}
+      ${row('kid-stats', phqIco('stats'), 'History')}
+      ${row('kid-edit', phqIco('pencil'), 'Edit')}
+      ${row('kid-del danger', phqIco('trash'), 'Remove')}
+    </div>`);
+  const on = (cls, fn) => { const b = document.querySelector('#chore-sheet .' + cls); if (b) b.addEventListener('click', fn); };
+  on('kid-stickers', () => openStickerSheet(kid));
+  on('kid-allowance', () => openAllowanceSheet(kid));
+  on('kid-stats', () => openStatsSheet(kid));
+  on('kid-edit', () => openKidEditor(kid));
+  on('kid-del', () => { closeSheet(); deleteKid(kid.id); });
+}
+
+// A row you tap to edit and swipe left to delete, as on Screens > Layouts. Deleting is also in the edit form, for a keyboard or a mouse.
+function swipeRowHtml(cls, id, inner, dim) {
+  return `<div class="swipe-wrap ${cls}" data-id="${id}"><div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Delete</span></div><div class="settings-card list-row swipe-card" role="button" tabindex="0">${dim ? `<div class="row-dim">${inner}</div>` : inner}<span class="row-chev" aria-hidden="true">›</span></div></div>`;
+}
+function wireSwipeRows(root, sel, open, del) {
+  root.querySelectorAll(sel).forEach((wrap) => {
+    const id = Number(wrap.dataset.id), card = wrap.querySelector('.swipe-card');
+    wireRowSwipe(wrap, { left: () => del(id) });
+    card.addEventListener('click', () => open(id));
+    card.addEventListener('keydown', (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(id); } });
+  });
+}
+// The Delete at the foot of an edit form (nothing for a new one).
+const sheetDeleteHtml = (id, isNew) => (isNew ? '' : `<button type="button" class="sheet-delete" id="${id}">Delete</button>`);
+// One thing on a to-do or shopping list: tap to check it off, swipe left to delete (with a mouse, ✕).
+function itemRowHtml(kind, it, extra) {
+  return `<div class="swipe-wrap item-row" data-item-id="${it.id}"><div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Delete</span></div><div class="settings-card swipe-card item-card"><label class="item-main"><input type="checkbox" class="tick ${kind}-item-done" data-item-id="${it.id}" ${it.done ? 'checked' : ''}><span class="item-text">${escapeHtml(it.text)}</span></label>${extra || ''}<button type="button" class="row-x ${kind}-item-del" data-item-id="${it.id}" title="Delete item" aria-label="Delete item">✕</button></div></div>`;
 }
 
 function openKidEditor(kid) {
@@ -1077,7 +1107,7 @@ function openKidEditor(kid) {
     <input class="form-input" id="kid-name" value="${escapeHtml(kid.name)}" placeholder="e.g. Suzy">
     <label class="lbl" style="margin-top:12px">Avatar</label>
     <div id="kid-avatars" style="display:flex;flex-wrap:wrap;gap:6px">${avatarOpts}</div>
-    <button type="button" class="btn" id="kid-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">😀 More emoji…</button>
+    <button type="button" class="btn" id="kid-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">${phqIco('smile')} More emoji…</button>
     <label class="lbl" style="margin-top:12px">Color</label>
     <div id="kid-colors" style="display:flex;gap:10px">${colorOpts}</div>
     <label class="lbl" style="margin-top:12px">Show chores as</label>
@@ -1086,19 +1116,19 @@ function openKidEditor(kid) {
       <option value="pictures" ${kid.display_mode==='pictures'?'selected':''}>Pictures only (pre-reader)</option>
       <option value="words" ${kid.display_mode==='words'?'selected':''}>Words only</option>
     </select>
-    <label class="lbl" style="margin-top:12px">⭐ Sticker style</label>
+    <label class="lbl" style="margin-top:12px">${phqIco('star')} Sticker style</label>
     <p style="font-size:11px;color:var(--muted);margin:0 0 8px">How ${kid.name ? escapeHtml(kid.name) : 'this kid'}'s sticker badge looks on the calendar, chore chart, and their own page.</p>
     <select class="form-input" id="kid-sticker-style">
-      <option value="star" ${stickerStyle==='star'?'selected':''}>⭐ Colored star with initial</option>
+      <option value="star" ${stickerStyle==='star'?'selected':''}>Colored star with initial</option>
       <option value="avatar" ${stickerStyle==='avatar'?'selected':''}>${kid.avatar||'🙂'} Their avatar</option>
-      <option value="custom" ${stickerStyle==='custom'?'selected':''}>🎯 A different emoji…</option>
+      <option value="custom" ${stickerStyle==='custom'?'selected':''}>A different emoji…</option>
     </select>
     <div id="kid-sticker-emoji-row" style="display:${stickerStyle==='custom'?'block':'none'};margin-top:8px">
       <div id="kid-sticker-emojis" style="display:flex;flex-wrap:wrap;gap:6px">${stickerEmojiOpts}</div>
-      <button type="button" class="btn" id="kid-sticker-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">😀 More emoji…</button>
+      <button type="button" class="btn" id="kid-sticker-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">${phqIco('smile')} More emoji…</button>
     </div>
     <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
-      <span>💰 Allowance</span>
+      <span>${phqIco('money')} Allowance</span>
       <input type="checkbox" id="kid-allowance-enabled" ${kid.allowance_enabled?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
     </label>
     <div id="kid-allowance-opts" style="display:${kid.allowance_enabled?'block':'none'};margin-top:10px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:12px">
@@ -1112,7 +1142,7 @@ function openKidEditor(kid) {
         <label class="lbl">Weekly amount (${i18n.currencySymbol()}) ${infoBtn("Credited automatically once per calendar week, regardless of which chores get done.")}</label>
         <input class="form-input" id="kid-weekly-rate" type="number" min="0" step="0.01" value="${kid.weekly_rate||0}" placeholder="e.g. 5.00">
       </div>
-      <label class="lbl" style="margin-top:12px">🎯 Saving for (optional)</label>
+      <label class="lbl" style="margin-top:12px">${phqIco('target')} Saving for (optional)</label>
       <input class="form-input" id="kid-goal-name" value="${escapeHtml(kid.savings_goal_name||'')}" placeholder="e.g. Lego set">
       <label class="lbl" style="margin-top:10px">Goal amount (${i18n.currencySymbol()}) ${infoBtn("Shows a progress bar toward this on the kid's chore screen, based on their current balance. Purely motivational — doesn't limit payouts.")}</label>
       <input class="form-input" id="kid-goal-amount" type="number" min="0" step="0.01" value="${kid.savings_goal_amount||''}" placeholder="e.g. 20.00">
@@ -1190,13 +1220,13 @@ function openKidEditor(kid) {
 // and worked; only this view was missing.
 async function openAllowanceSheet(kid) {
   if (!kid) return;
-  showSheet(`<h3 style="margin:0 0 14px">💰 ${escapeHtml(kid.name)}'s Allowance</h3><p style="color:var(--muted)">Loading…</p>`);
+  showSheet(`<h3 style="margin:0 0 14px">${phqIco('money')} ${escapeHtml(kid.name)}'s Allowance</h3><p style="color:var(--muted)">Loading…</p>`);
   let data;
   try { data = await apiFetch(`/api/kids/${kid.id}/allowance`); }
-  catch { showSheet(`<h3 style="margin:0 0 14px">💰 Allowance</h3><p>❌ Could not load.</p><button class="btn" id="al-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`); $('al-close').addEventListener('click', closeSheet); return; }
+  catch { showSheet(`<h3 style="margin:0 0 14px">${phqIco('money')} Allowance</h3><p>${phqIco('x')} Could not load.</p><button class="btn" id="al-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`); $('al-close').addEventListener('click', closeSheet); return; }
 
   const balance = data.balance || 0;
-  const typeIcon = t => ({ chore:'✅', weekly:'📅', payout:'💵', adjustment:'⚖️' }[t] || '•');
+  const typeIcon = t => ({ chore:phqIco('check'), weekly:phqIco('cal'), payout:phqIco('money'), adjustment:phqIco('scale') }[t] || '•');
   const typeLabel = (e) => {
     if (e.type === 'chore') return 'Chore completed';
     if (e.type === 'weekly') return 'Weekly allowance';
@@ -1215,11 +1245,11 @@ async function openAllowanceSheet(kid) {
     </div>`).join('') || `<p style="color:var(--muted);font-size:13px">No activity yet.</p>`;
 
   showSheet(`
-    <h3 style="margin:0 0 4px">💰 ${escapeHtml(kid.name)}'s Allowance</h3>
+    <h3 style="margin:0 0 4px">${phqIco('money')} ${escapeHtml(kid.name)}'s Allowance</h3>
     <div style="font-size:38px;font-weight:800;color:${balance >= 0 ? 'var(--text)' : '#fb7185'};margin:10px 0">${i18n.money(balance)}</div>
     <div style="display:flex;gap:10px;margin-bottom:14px">
-      <button class="btn" id="al-payout-btn" style="flex:1;background:var(--card);border:1px solid var(--border)">💵 Record Payout</button>
-      <button class="btn" id="al-adjust-btn" style="flex:1;background:var(--card);border:1px solid var(--border)">⚖️ Bonus / Deduction</button>
+      <button class="btn" id="al-payout-btn" style="flex:1;background:var(--card);border:1px solid var(--border)">${phqIco('money')} Record Payout</button>
+      <button class="btn" id="al-adjust-btn" style="flex:1;background:var(--card);border:1px solid var(--border)">${phqIco('scale')} Bonus / Deduction</button>
     </div>
     <div id="al-form"></div>
     <div class="section-header" style="margin:14px 0 6px">Recent activity</div>
@@ -1263,10 +1293,10 @@ async function openAllowanceSheet(kid) {
 // see patterns (e.g. weekends slipping) without digging through raw data.
 async function openStatsSheet(kid) {
   if (!kid) return;
-  showSheet(`<h3 style="margin:0 0 14px">📊 ${escapeHtml(kid.name)}'s History</h3><p style="color:var(--muted)">Loading…</p>`);
+  showSheet(`<h3 style="margin:0 0 14px">${phqIco('stats')} ${escapeHtml(kid.name)}'s History</h3><p style="color:var(--muted)">Loading…</p>`);
   let data;
   try { data = await apiFetch(`/api/kids/${kid.id}/stats?days=28`); }
-  catch { showSheet(`<h3 style="margin:0 0 14px">📊 History</h3><p>❌ Could not load.</p><button class="btn" id="st-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`); $('st-close').addEventListener('click', closeSheet); return; }
+  catch { showSheet(`<h3 style="margin:0 0 14px">${phqIco('stats')} History</h3><p>${phqIco('x')} Could not load.</p><button class="btn" id="st-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`); $('st-close').addEventListener('click', closeSheet); return; }
 
   const pctText = p => p === null ? '—' : `${p}%`;
   const bars = data.daily.map(d => {
@@ -1283,10 +1313,10 @@ async function openStatsSheet(kid) {
   }).join('');
 
   showSheet(`
-    <h3 style="margin:0 0 14px">📊 ${escapeHtml(kid.name)}'s History</h3>
+    <h3 style="margin:0 0 14px">${phqIco('stats')} ${escapeHtml(kid.name)}'s History</h3>
     <div style="display:flex;gap:10px;margin-bottom:16px">
       <div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center">
-        <div style="font-size:22px;font-weight:800">${data.streak > 0 ? '🔥 ' + data.streak : '—'}</div>
+        <div style="font-size:22px;font-weight:800">${data.streak > 0 ? phqIco('flame') + ' ' + data.streak : '—'}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">day streak</div>
       </div>
       <div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center">
@@ -1300,7 +1330,7 @@ async function openStatsSheet(kid) {
     </div>
     <div class="section-header" style="margin:0 0 8px">Last 4 weeks</div>
     <div style="display:flex;gap:3px;align-items:flex-end;padding:8px 4px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:14px">${bars}</div>
-    <p style="font-size:12px;color:var(--muted);margin:0 0 16px">✅ ${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day, not a miss.</p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 16px">${phqIco('check')} ${data.allTimeCompleted} chore${data.allTimeCompleted === 1 ? '' : 's'} completed all-time. Gray bars mean nothing was due that day, not a miss.</p>
     <button class="btn" id="st-close" style="width:100%;background:var(--card);border:1px solid var(--border)">Close</button>
   `);
   $('st-close').addEventListener('click', closeSheet);
@@ -1308,8 +1338,8 @@ async function openStatsSheet(kid) {
 
 async function deleteKid(id) {
   const k = _choreState.kids.find(x => x.id === id);
-  if (!confirm(`Remove ${k ? k.name : 'this kid'}? Their chore history will be cleared.`)) return;
-  try { await apiFetch(`/api/kids/${id}`, { method:'DELETE' }); renderChoresTab(); } catch { showToast('❌ Could not remove'); }
+  if (!await appConfirm(`Remove ${k ? k.name : 'this kid'}? Their chore history will be cleared.`)) return;
+  await deleteWithUndo(`/api/kids/${id}`, 'Child removed', renderChoresTab, '#chores-seg');
 }
 
 // Sticker badge preview HTML for a kid — same three styles the calendar widget,
@@ -1342,7 +1372,7 @@ async function openStickerSheet(kid) {
   try {
     [data, rewards] = await Promise.all([apiFetch(`/api/kids/${kid.id}/stickers`), apiFetch('/api/rewards')]);
   } catch {
-    showSheet(`<h3 style="margin:0 0 14px">⭐ Stickers</h3><p>❌ Could not load.</p><button class="btn" id="sk-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`);
+    showSheet(`<h3 style="margin:0 0 14px">${phqIco('star')} Stickers</h3><p>${phqIco('x')} Could not load.</p><button class="btn" id="sk-close" style="width:100%;margin-top:10px;background:var(--card);border:1px solid var(--border)">Close</button>`);
     $('sk-close').addEventListener('click', closeSheet); return;
   }
   const balance = data.balance || 0;
@@ -1354,15 +1384,15 @@ async function openStickerSheet(kid) {
       <span style="font-size:22px">${r.icon}</span>
       <div style="flex:1;min-width:0">
         <div style="font-size:14px;font-weight:600">${escapeHtml(r.title)}</div>
-        <div style="font-size:11px;color:var(--muted)">⭐ ${r.star_cost}</div>
+        <div style="font-size:11px;color:var(--muted)">${phqIco('star')} ${r.star_cost}</div>
       </div>
       <button class="btn sk-redeem" data-id="${r.id}" data-cost="${r.star_cost}" data-title="${escapeHtml(r.title)}" ${afford?'':'disabled'} style="width:auto;flex-shrink:0;margin-top:0;font-size:12px;padding:8px 12px;background:${afford?'var(--accent)':'var(--card)'};border:1px solid var(--border)">Redeem</button>
     </div>`;
   }).join('') : `<p style="font-size:12px;color:var(--muted)">No rewards set up yet — add one in the Rewards section below.</p>`;
 
   const historyRows = [
-    ...(data.stickers||[]).map(s => ({ date:s.date, icon:'⭐', label: s.note ? `Bonus — ${escapeHtml(s.note)}` : (s.chore_instance_id ? 'Earned (chore)' : 'Earned'), amt:'+1', id:s.id, isSticker:true })),
-    ...(data.redemptions||[]).map(r => ({ date:r.date, icon:'🎁', label:`Redeemed — ${escapeHtml(r.reward_title)}`, amt:`-${r.star_cost}`, id:r.id, isRedemption:true })),
+    ...(data.stickers||[]).map(s => ({ date:s.date, icon:phqIco('star'), label: s.note ? `Bonus — ${escapeHtml(s.note)}` : (s.chore_instance_id ? 'Earned (chore)' : 'Earned'), amt:'+1', id:s.id, isSticker:true })),
+    ...(data.redemptions||[]).map(r => ({ date:r.date, icon:phqIco('gift'), label:`Redeemed — ${escapeHtml(r.reward_title)}`, amt:`-${r.star_cost}`, id:r.id, isRedemption:true })),
   ].sort((a,b) => a.date < b.date ? 1 : -1).slice(0, 40);
   const historyHtml = historyRows.length ? historyRows.map(h => `
     <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
@@ -1372,16 +1402,16 @@ async function openStickerSheet(kid) {
         <div style="font-size:11px;color:var(--muted)">${h.date}</div>
       </div>
       <div style="font-weight:700;color:${h.amt.startsWith('+')?'#3ec97a':'#fb7185'}">${h.amt}</div>
-      ${h.isRedemption ? `<button class="icon-btn sk-undo" data-id="${h.id}" title="Undo">↩︎</button>` : ''}
-      ${h.isSticker ? `<button class="icon-btn sk-del-sticker" data-id="${h.id}" title="Remove this sticker">🗑️</button>` : ''}
+      ${h.isRedemption ? `<button class="icon-btn sk-undo" data-id="${h.id}" title="Undo">${phqIco('undo')}︎</button>` : ''}
+      ${h.isSticker ? `<button class="icon-btn sk-del-sticker" data-id="${h.id}" title="Remove this sticker">${phqIco('trash')}</button>` : ''}
     </div>`).join('') : `<p style="color:var(--muted);font-size:13px">No activity yet.</p>`;
 
   showSheet(`
     <h3 style="margin:0 0 4px">${stickerBadgeHtmlApp(kid, 22)} ${escapeHtml(kid.name)}'s Stickers</h3>
-    <div style="font-size:38px;font-weight:800;margin:10px 0">⭐ ${balance}</div>
+    <div style="font-size:38px;font-weight:800;margin:10px 0">${phqIco('star')} ${balance}</div>
     <div style="display:flex;gap:10px;margin-bottom:14px">
-      <button class="btn btn-primary" id="sk-give-btn" style="flex:1">🏅 Give a Sticker</button>
-      <button class="btn" id="sk-clear-btn" style="flex:1;background:var(--card);border:1px solid var(--border);color:#fb7185" ${(data.stickers||[]).length ? '' : 'disabled'}>🧹 Clear All</button>
+      <button class="btn btn-primary" id="sk-give-btn" style="flex:1">${phqIco('medal')} Give a Sticker</button>
+      <button class="btn" id="sk-clear-btn" style="flex:1;background:var(--card);border:1px solid var(--border);color:#fb7185" ${(data.stickers||[]).length ? '' : 'disabled'}>${phqIco('broom')} Clear All</button>
     </div>
     <div id="sk-give-form"></div>
     <div class="section-header" style="margin:0 0 6px">Rewards</div>
@@ -1400,7 +1430,7 @@ async function openStickerSheet(kid) {
         <label class="lbl" style="margin-top:10px">Reason (optional)</label>
         <input class="form-input" id="sk-note" placeholder="e.g. Great sharing today!">
         <div style="display:flex;gap:10px;margin-top:12px">
-          <button class="btn btn-primary" id="sk-submit" style="flex:1">Give ⭐</button>
+          <button class="btn btn-primary" id="sk-submit" style="flex:1">Give sticker</button>
           <button class="btn" id="sk-form-cancel" style="flex:1;background:var(--bg);border:1px solid var(--border)">Cancel</button>
         </div>
       </div>`;
@@ -1409,30 +1439,30 @@ async function openStickerSheet(kid) {
       const date = $('sk-date').value || todayStr;
       const note = $('sk-note').value.trim();
       const r = await apiFetch('/api/stickers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ kid_id: kid.id, date, note }) });
-      if (r && r.id) { showToast('⭐ Sticker given!'); renderChoresTab(); openStickerSheet(kid); }
+      if (r && r.id) { showToast('Sticker given!'); renderChoresTab(); openStickerSheet(kid); }
       else showToast('❌ ' + ((r && r.error) || 'Could not save'));
     });
   });
   $('sk-clear-btn').addEventListener('click', async () => {
-    if (!confirm(`Clear all of ${kid.name}'s stickers? This resets their balance to 0 and can't be undone. Redemption history is kept either way.`)) return;
+    if (!await appConfirm(`Clear all of ${kid.name}'s stickers? This resets their balance to 0 and can't be undone. Redemption history is kept either way.`)) return;
     const r = await apiFetch(`/api/stickers?kid_id=${kid.id}`, { method:'DELETE' });
-    if (r && r.ok) { showToast('🧹 Cleared'); renderChoresTab(); openStickerSheet(kid); }
+    if (r && r.ok) { showToast('Cleared'); renderChoresTab(); openStickerSheet(kid); }
     else showToast('❌ ' + ((r && r.error) || 'Could not clear'));
   });
   document.querySelectorAll('.sk-redeem').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm(`Redeem "${b.dataset.title}" for ${b.dataset.cost} stars?`)) return;
+    if (!await appConfirm(`Redeem "${b.dataset.title}" for ${b.dataset.cost} stars?`)) return;
     const r = await apiFetch(`/api/rewards/${b.dataset.id}/redeem`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ kid_id: kid.id }) });
-    if (r && r.ok) { showToast('🎉 Redeemed!'); renderChoresTab(); openStickerSheet(kid); }
+    if (r && r.ok) { showToast('Redeemed!'); renderChoresTab(); openStickerSheet(kid); }
     else showToast('❌ ' + ((r && r.error) || 'Could not redeem'));
   }));
   document.querySelectorAll('.sk-undo').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Undo this redemption and give the stars back?')) return;
+    if (!await appConfirm('Undo this redemption and give the stars back?')) return;
     const r = await apiFetch(`/api/sticker-redemptions/${b.dataset.id}`, { method:'DELETE' });
     if (r && r.ok) { renderChoresTab(); openStickerSheet(kid); }
     else showToast('❌ Could not undo');
   }));
   document.querySelectorAll('.sk-del-sticker').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Remove this sticker?')) return;
+    if (!await appConfirm('Remove this sticker?')) return;
     const r = await apiFetch(`/api/stickers/${b.dataset.id}`, { method:'DELETE' });
     if (r && r.ok) { renderChoresTab(); openStickerSheet(kid); }
     else showToast('❌ Could not remove');
@@ -1462,13 +1492,13 @@ function openChoreEditor(chore) {
     <label class="lbl" style="margin-top:12px">Picture</label>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
       <div id="chore-icon-preview" style="width:54px;height:54px;border-radius:12px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">${choreIconHtmlApp(chore.icon, 50)}</div>
-      <button type="button" class="btn" id="chore-emoji-btn" style="background:var(--card);border:1px solid var(--border);flex:1">😀 Pick emoji</button>
-      <button type="button" class="btn" id="chore-photo-btn" style="background:var(--card);border:1px solid var(--border);flex:1">📷 Upload photo</button>
+      <button type="button" class="btn" id="chore-emoji-btn" style="background:var(--card);border:1px solid var(--border);flex:1">${phqIco('smile')} Pick emoji</button>
+      <button type="button" class="btn" id="chore-photo-btn" style="background:var(--card);border:1px solid var(--border);flex:1">${phqIco('camera')} Upload photo</button>
     </div>
     <input type="file" id="chore-photo-input" accept="image/*" style="display:none">
     <div id="chore-icons" style="display:flex;flex-wrap:wrap;gap:6px">${iconOpts}</div>
     <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px">
-      <span>🎁 Bonus chore <span style="color:var(--muted);font-weight:400">— shared pool, anyone can claim it</span></span>
+      <span>${phqIco('gift')} Bonus chore <span style="color:var(--muted);font-weight:400">— shared pool, anyone can claim it</span></span>
       <input type="checkbox" id="chore-bonus" ${chore.bonus?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
     </label>
     <div id="chore-normal-fields" style="display:${chore.bonus?'none':'block'}">
@@ -1476,7 +1506,7 @@ function openChoreEditor(chore) {
     <div id="chore-who" style="display:flex;flex-wrap:wrap;gap:8px">${whoOpts}</div>
     <div id="chore-rotate-block">
       <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px">
-        <span>🔄 Take turns <span style="color:var(--muted);font-weight:400">— a different person each day</span> ${infoBtn("Instead of giving this chore to everyone picked, ONE of them has it each day, and it moves to the next person the next time the chore comes up. Set up each chore once and it keeps cycling by itself. Give each of your chores a different \"Starts with\" so everyone has something different every night.")}</span>
+        <span>${phqIco('refresh')} Take turns <span style="color:var(--muted);font-weight:400">— a different person each day</span> ${infoBtn("Instead of giving this chore to everyone picked, ONE of them has it each day, and it moves to the next person the next time the chore comes up. Set up each chore once and it keeps cycling by itself. Give each of your chores a different \"Starts with\" so everyone has something different every night.")}</span>
         <input type="checkbox" id="chore-rotate" ${chore.rotate?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
       </label>
       <div id="chore-rotate-start-wrap" style="display:${chore.rotate?'block':'none'}">
@@ -1501,14 +1531,14 @@ function openChoreEditor(chore) {
     </label>
     </div>
     <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-      <span>Celebrate when finished 🎉</span>
+      <span>Celebrate when finished</span>
       <input type="checkbox" id="chore-celebrate" ${chore.celebrate?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
     </label>
     <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-      <span>📷 Require a photo to mark done</span>
+      <span>${phqIco('camera')} Require a photo to mark done</span>
       <input type="checkbox" id="chore-photo-required" ${chore.photo_required?'checked':''} style="width:20px;height:20px;accent-color:var(--accent)">
     </label>
-    <label class="lbl" style="margin-top:12px">💰 Pay per completion (optional) ${infoBtn("Only used for kids whose allowance is set to \"Pay per chore completed\" — ignored otherwise. Leave blank for no pay.")}</label>
+    <label class="lbl" style="margin-top:12px">${phqIco('money')} Pay per completion (optional) ${infoBtn("Only used for kids whose allowance is set to \"Pay per chore completed\" — ignored otherwise. Leave blank for no pay.")}</label>
     <input class="form-input" id="chore-pay" type="number" min="0" step="0.01" value="${chore.pay_amount||''}" placeholder="e.g. 0.50">
     <label class="lbl" style="margin-top:12px">Notes for the kid (optional)</label>
     <textarea class="form-input" id="chore-notes" rows="2" placeholder="e.g. Don't forget behind the ears!">${escapeHtml(chore.notes||'')}</textarea>
@@ -1516,6 +1546,7 @@ function openChoreEditor(chore) {
       <button class="btn btn-primary" id="chore-save" style="flex:1">${isNew?'Add':'Save'}</button>
       <button class="btn" id="chore-cancel" style="flex:1;background:var(--card);border:1px solid var(--border)">Cancel</button>
     </div>
+    ${sheetDeleteHtml('chore-delete', isNew)}
   `);
 
   let selIcon = chore.icon;
@@ -1540,7 +1571,7 @@ function openChoreEditor(chore) {
       if (r && r.icon) { setIcon(r.icon); }
       else showToast('❌ Upload failed');
     } catch { showToast('❌ Upload failed'); }
-    $('chore-photo-btn').textContent = '📷 Upload photo';
+    $('chore-photo-btn').textContent = 'Upload photo';
   });
   // Take turns: "Starts with" offers the people picked above (everyone when "Everyone" is picked); never a person who is not in the cycle.
   let selStart = String(chore.rotate_start || '');
@@ -1585,6 +1616,7 @@ function openChoreEditor(chore) {
     $('chore-normal-fields').style.display = e.target.checked ? 'none' : 'block';
   });
   $('chore-cancel').addEventListener('click', closeSheet);
+  if ($('chore-delete')) $('chore-delete').addEventListener('click', () => { closeSheet(); deleteChore(chore.id); });
   $('chore-save').addEventListener('click', async () => {
     const title = $('chore-title').value.trim();
     if (!title) { showToast('Please enter a chore'); return; }
@@ -1611,9 +1643,7 @@ function openChoreEditor(chore) {
 }
 
 async function deleteChore(id) {
-  const c = _choreState.chores.find(x => x.id === id);
-  if (!confirm(`Delete "${c ? c.title : 'this chore'}"?`)) return;
-  try { await apiFetch(`/api/chores/${id}`, { method:'DELETE' }); renderChoresTab(); } catch { showToast('❌ Could not delete'); }
+  await deleteWithUndo(`/api/chores/${id}`, 'Chore deleted', renderChoresTab, '#chores-seg');
 }
 
 // Reward editor — deliberately reuses openChoreEditor's exact "Who?" pill-picker
@@ -1637,8 +1667,8 @@ function openRewardEditor(reward) {
     <input class="form-input" id="reward-title" value="${escapeHtml(reward.title)}" placeholder="e.g. Ice cream trip">
     <label class="lbl" style="margin-top:12px">Icon</label>
     <div id="reward-icons" style="display:flex;flex-wrap:wrap;gap:6px">${iconOpts}</div>
-    <button type="button" class="btn" id="reward-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">😀 More emoji…</button>
-    <label class="lbl" style="margin-top:12px">⭐ Star cost</label>
+    <button type="button" class="btn" id="reward-emoji-btn" style="background:var(--card);border:1px solid var(--border);margin-top:6px;font-size:13px">${phqIco('smile')} More emoji…</button>
+    <label class="lbl" style="margin-top:12px">${phqIco('star')} Star cost</label>
     <input class="form-input" id="reward-cost" type="number" min="1" step="1" value="${reward.star_cost||10}" placeholder="e.g. 10">
     <label class="lbl" style="margin-top:12px">Who can redeem it?</label>
     <div id="reward-who" style="display:flex;flex-wrap:wrap;gap:8px">${whoOpts}</div>
@@ -1646,6 +1676,7 @@ function openRewardEditor(reward) {
       <button class="btn btn-primary" id="reward-save" style="flex:1">${isNew?'Add':'Save'}</button>
       <button class="btn" id="reward-cancel" style="flex:1;background:var(--card);border:1px solid var(--border)">Cancel</button>
     </div>
+    ${sheetDeleteHtml('reward-delete', isNew)}
   `);
 
   let selIcon = reward.icon;
@@ -1672,6 +1703,7 @@ function openRewardEditor(reward) {
     });
   }));
   $('reward-cancel').addEventListener('click', closeSheet);
+  if ($('reward-delete')) $('reward-delete').addEventListener('click', () => { closeSheet(); deleteReward(reward.id); });
   $('reward-save').addEventListener('click', async () => {
     const title = $('reward-title').value.trim();
     if (!title) { showToast('Please enter a reward name'); return; }
@@ -1690,10 +1722,7 @@ function openRewardEditor(reward) {
 }
 
 async function deleteReward(id) {
-  if (!confirm('Delete this reward? Past redemptions of it are kept in history either way.')) return;
-  const r = await apiFetch(`/api/rewards/${id}`, { method:'DELETE' });
-  if (r && r.ok) renderChoresTab();
-  else showToast('❌ Could not delete');
+  await deleteWithUndo(`/api/rewards/${id}`, 'Reward deleted', renderChoresTab, '#chores-seg');
 }
 
 // Renders a chore icon for the app UI — emoji, or an uploaded image token.

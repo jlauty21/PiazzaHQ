@@ -341,7 +341,7 @@ function fmStartInstance(el, w) {
     // badge
     let bd = '';
     if (!_fmBasemap.land) bd = 'setting up map…';
-    else if (data && data.degraded) bd = '<span class="fm-delayed">⚠ delayed</span>';
+    else if (data && data.degraded) bd = '<span class="fm-delayed">' + phqIco('warn') + ' delayed</span>';
     else if ((inst.w.fmSubject || 'filter') === 'filter') bd = ac.length + ' aircraft';
     if (data && data.source) bd += (bd ? ' · ' : '') + data.source.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (badge) badge.innerHTML = bd;
@@ -351,7 +351,7 @@ function fmStartInstance(el, w) {
       const s = inst.w.fmSubject || 'filter';
       if (_fmBasemap.land && !ac.length && (s === 'flight' || s === 'watch')) {
         emptyEl.hidden = false;
-        emptyEl.innerHTML = `<div class="fm-emoji">✈️</div><div>Not currently tracked${inst.lastTarget ? ' — waiting for the next position' : ''}</div>`;
+        emptyEl.innerHTML = `<div class="fm-emoji">${phqIco('plane')}</div><div>Not currently tracked${inst.lastTarget ? ' — waiting for the next position' : ''}</div>`;
       } else emptyEl.hidden = true;
     }
 
@@ -512,7 +512,7 @@ function openFmAircraftDetail(key, hex) {
     const vr = a.vertRateFpm;
     const vrTxt = a.onGround ? '' : (vr > 120 ? `climbing ${Math.round(vr)} fpm` : vr < -120 ? `descending ${Math.round(-vr)} fpm` : 'level');
     const sq = a.squawk;
-    const sqEmerg = sq === '7500' ? ' ⚠ hijack' : sq === '7600' ? ' ⚠ radio failure' : sq === '7700' ? ' ⚠ emergency' : '';
+    const sqEmerg = sq === '7500' ? ' hijack' : sq === '7600' ? ' radio failure' : sq === '7700' ? ' emergency' : '';
     card.innerHTML =
       `<div class="fmd-head">
         <span class="fmd-cs">${escapeHtmlD(a.callsign || a.reg || a.hex.toUpperCase())}</span>
@@ -848,9 +848,16 @@ function weatherForecastDays(daily, days, unit, showSunToday) {
   }).join('');
 }
 
+// What a Weather widget says while it has nothing to draw. With no location saved (here or on the widget) nothing is on its way, so it says what to do instead.
+function weatherWaitText(widget) {
+  const s = state.settings;
+  const located = (widget && widget.wxLat && widget.wxLon) || !s || (s.weather_lat && s.weather_lon);
+  return located ? 'Loading weather…' : 'Set your location in Settings to see the weather';
+}
+
 function renderWeather(widget) {
   const wx = weatherForWidget(widget);
-  if (!wx) return `<div class="w-weather"><div class="no-data">Loading weather…</div></div>`;
+  if (!wx) return `<div class="w-weather"><div class="no-data">${weatherWaitText(widget)}</div></div>`;
   const cur = wx.current, daily = wx.daily;
   const code = cur.weather_code ?? cur.weathercode;
   const locationLabel = (widget && widget.wxLabel) || weatherLocationLabel();
@@ -904,7 +911,7 @@ function renderWeather(widget) {
 // the user sets days > 0 (default 0 = current only).
 function renderWeatherCurrent(widget) {
   const wx = weatherForWidget(widget);
-  if (!wx) return `<div class="w-weather"><div class="no-data">Loading weather…</div></div>`;
+  if (!wx) return `<div class="w-weather"><div class="no-data">${weatherWaitText(widget)}</div></div>`;
   const cur = wx.current, daily = wx.daily;
   const code = cur.weather_code ?? cur.weathercode;
   const locationLabel = (widget && widget.wxLabel) || weatherLocationLabel();
@@ -927,7 +934,7 @@ function renderWeatherCurrent(widget) {
   // "above the forecast" to mean. Harmless no-op otherwise.
   const locationAtBottom = (widget && widget.wxLocationPosition) === 'bottom';
   const stacked = (locationAtBottom && strip) ? `${curHtml}${locationHtml}` : `${locationHtml}${curHtml}`;
-  return `<div class="w-weather w-weather-current" style="${weatherWidgetStyle(widget)}">
+  return `<div class="w-weather w-weather-current" data-wx="${cardSky(code, cur.is_day)}" style="${weatherWidgetStyle(widget)}">
     ${stacked}
     ${weatherStatRow(widget, cur)}
     ${weatherSunRow(widget, daily)}
@@ -938,7 +945,7 @@ function renderWeatherCurrent(widget) {
 // Forecast-only widget: just the multi-day strip, user-chosen day count (default 5).
 function renderWeatherForecast(widget) {
   const wx = weatherForWidget(widget);
-  if (!wx) return `<div class="w-weather"><div class="no-data">Loading weather…</div></div>`;
+  if (!wx) return `<div class="w-weather"><div class="no-data">${weatherWaitText(widget)}</div></div>`;
   const daily = wx.daily;
   const locationLabel = (widget && widget.wxLabel) || weatherLocationLabel();
   const days = (widget && widget.wxForecastDays) || 5;
@@ -958,7 +965,7 @@ function renderWeatherForecast(widget) {
 function renderWeatherHourly(widget) {
   const wx = weatherForWidget(widget);
   if (!wx || !wx.hourly || !wx.hourly.time) {
-    return `<div class="w-weather"><div class="no-data">Loading weather…</div></div>`;
+    return `<div class="w-weather"><div class="no-data">${weatherWaitText(widget)}</div></div>`;
   }
   const w = widget || {};
   const style = w.wxHourlyStyle || 'hourly';
@@ -1136,7 +1143,7 @@ function weatherComboCurrentHtml(wx, unit, compact, locationLabel, widget) {
 }
 function renderWeatherComboForecast(widget) {
   const wx = weatherForWidget(widget);
-  if (!wx || !wx.daily) return `<div class="w-weather"><div class="no-data">Loading weather…</div></div>`;
+  if (!wx || !wx.daily) return `<div class="w-weather"><div class="no-data">${weatherWaitText(widget)}</div></div>`;
   const w = widget || {};
   const style = ['stacked', 'timeline', 'columns', 'tabs'].includes(w.wxComboStyle) ? w.wxComboStyle : 'stacked';
   const unit = effectiveWxUnit(widget);
@@ -1497,7 +1504,7 @@ async function hideEventFromDetail(scope) {
   const msg = isSeries
     ? `Hide every occurrence of "${ctx.title}" from all displays? You can restore it from the app's Manage events screen.`
     : `Hide this event from all displays? You can restore it from the app's Manage events screen.`;
-  if (!confirm(msg)) return;
+  if (!await appConfirm(msg, { ok: 'Hide' })) return;
   const btn = document.getElementById(isSeries ? 'event-detail-hide-series' : 'event-detail-hide');
   const orig = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Hiding…'; }
@@ -1520,7 +1527,7 @@ async function hideEventFromDetail(scope) {
 async function deleteEventFromDetail() {
   const id = _eventDetailLocalId;
   if (id == null) return;
-  if (!confirm('Delete this event? If it was pushed to iCloud or Google, it will be removed there too.')) return;
+  if (!await appConfirm('Delete this event? If it was pushed to iCloud or Google, it will be removed there too.')) return;
   const btn = document.getElementById('event-detail-delete');
   if (btn) { btn.disabled = true; btn.textContent = 'Deleting…'; }
   try {

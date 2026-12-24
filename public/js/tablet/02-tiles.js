@@ -723,7 +723,7 @@ async function tbDetails(tile, forced) {
   const editBtn = box.querySelector('[data-edit]'); if (editBtn) editBtn.addEventListener('click', () => { box.remove(); tbStartEdit(); });
   box.addEventListener('click', (e) => { if (e.target === box) box.remove(); });
   const sync = () => setTimeout(async () => { await tbRefreshHa(); if (box.isConnected) { stateEl.textContent = tbView(tile).state; tbRedraw(); } }, 900);
-  const button = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb-btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('click', async () => { if (await fn()) sync(); }); return b; };
+  const button = (label, fn, cls, aria) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb-btn' + (cls ? ' ' + cls : ''); if (aria) b.setAttribute('aria-label', aria); if (phqIsIco(label)) b.innerHTML = label; else b.textContent = label; b.addEventListener('click', async () => { if (await fn()) sync(); }); return b; };
   const row = (...kids) => { const r = document.createElement('div'); r.className = 'tb-drow'; kids.forEach((k) => r.appendChild(k)); body.appendChild(r); return r; };
   const slider = (label, value, min, max, fn, id) => {
     const l = document.createElement('label'); l.className = 'tb-slabel'; l.textContent = label;
@@ -828,9 +828,9 @@ async function tbDetails(tile, forced) {
     if (!any) { const p = document.createElement('p'); p.className = 'tb-now'; p.textContent = 'This remote has no buttons yet. Open the tile\'s options and choose what kind of remote it is.'; body.appendChild(p); }
   } else if (d === 'media_player') {
     if (x.mediaTitle) { const t = document.createElement('p'); t.className = 'tb-now'; t.textContent = x.mediaTitle + (x.mediaArtist ? ' · ' + x.mediaArtist : ''); body.appendChild(t); }
-    row(button('⏮', () => tbSendHa(tile, 'media_previous_track'), 'tb-bigbtn'), button(x.state === 'playing' ? '⏸' : '▶', () => tbSendHa(tile, 'media_play_pause'), 'tb-bigbtn'), button('⏭', () => tbSendHa(tile, 'media_next_track'), 'tb-bigbtn'));
+    row(button(phqIco('prev'), () => tbSendHa(tile, 'media_previous_track'), 'tb-bigbtn', 'Previous'), button(x.state === 'playing' ? phqIco('pause') : phqIco('play'), () => tbSendHa(tile, 'media_play_pause'), 'tb-bigbtn', x.state === 'playing' ? 'Pause' : 'Play'), button(phqIco('next'), () => tbSendHa(tile, 'media_next_track'), 'tb-bigbtn', 'Next'));
     if (x.volumeLevel != null) slider('Volume', Math.round(x.volumeLevel * 100), 0, 100, (n) => tbSendHa(tile, 'volume_set', { volume_pct: n }));
-    row(button('Vol −', () => tbSendHa(tile, 'volume_down')), button(x.volumeMuted ? 'Unmute' : 'Mute', () => tbSendHa(tile, 'volume_mute', { muted: !x.volumeMuted })), button('Vol +', () => tbSendHa(tile, 'volume_up')), button('⏹ Stop', () => tbSendHa(tile, 'media_stop')));
+    row(button('Vol −', () => tbSendHa(tile, 'volume_down')), button(x.volumeMuted ? 'Unmute' : 'Mute', () => tbSendHa(tile, 'volume_mute', { muted: !x.volumeMuted })), button('Vol +', () => tbSendHa(tile, 'volume_up')), button('Stop', () => tbSendHa(tile, 'media_stop')));
     row(button('Turn on', () => tbSendHa(tile, 'turn_on')), button('Turn off', () => tbSendHa(tile, 'turn_off')));
   } else {
     // a sensor: the reading with a bigger trend line and its range over the last day

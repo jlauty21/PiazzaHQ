@@ -85,7 +85,7 @@
       const status = g.state === 'in' ? `<span class="live">${esc(g.detail || 'In progress')}</span>` : g.state === 'post' ? '<span>Final</span>' : `<span>${esc(when(g))}${g.locked ? ' · locked' : ''}</span>`;
       return `<div class="pk-game"><div class="pk-meta"><span>${esc(g.leagueName)}</span>${status}</div><div class="pk-sides">${teamBtn(g, left, profiles)}${teamBtn(g, right, profiles)}</div>${gotRow(g, profiles)}</div>`;
     }
-    const board = (rows) => (rows && rows.length) ? rows.slice(0, 10).map((b, i) => `<div class="pk-row"><span class="pos">${i + 1}</span>${dot({ name: b.name, color: b.color })}<span class="nm">${esc(b.name)}</span><b>${b.correct}</b><span class="rec">–${b.wrong}</span>${b.weeksWon ? `<span class="pk-trophy" title="Weeks won">🏆${b.weeksWon}</span>` : ''}</div>`).join('') : '<div class="pk-empty">No picks yet.</div>';
+    const board = (rows) => (rows && rows.length) ? rows.slice(0, 10).map((b, i) => `<div class="pk-row"><span class="pos">${i + 1}</span>${dot({ name: b.name, color: b.color })}<span class="nm">${esc(b.name)}</span><b>${b.correct}</b><span class="rec">–${b.wrong}</span>${b.weeksWon ? `<span class="pk-trophy" title="Weeks won">${phqIco('trophy')}${b.weeksWon}</span>` : ''}</div>`).join('') : '<div class="pk-empty">No picks yet.</div>';
 
     const matchup = (g) => { const l = g.homeFirst ? g.home : g.away, r = g.homeFirst ? g.away : g.home; return esc(l.short || l.name) + (g.homeFirst ? ' v ' : ' at ') + esc(r.short || r.name); };
     function tiebreakBlock(games, profiles) {
@@ -108,7 +108,7 @@
       const weeks = data.weeks || [];
       if (!weeks.length) return '';
       const nm = (id) => (profiles.find((p) => p.id === id) || {}).name || '';
-      return `<div class="pk-wins"><div class="pk-head">Past weeks</div>${weeks.map((w) => `<div class="pk-row"><span class="pk-wk">${esc(new Date(w.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span><span class="pk-trophy">🏆</span><span class="nm">${w.winners.map((id) => esc(nm(id))).join(' · ')}</span><b>${w.correct}</b>${w.byTiebreak ? '<span class="rec">Tiebreaker</span>' : w.shared ? '<span class="rec">Shared</span>' : ''}</div>`).join('')}</div>`;
+      return `<div class="pk-wins"><div class="pk-head">Past weeks</div>${weeks.map((w) => `<div class="pk-row"><span class="pk-wk">${esc(new Date(w.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span><span class="pk-trophy">${phqIco('trophy')}</span><span class="nm">${w.winners.map((id) => esc(nm(id))).join(' · ')}</span><b>${w.correct}</b>${w.byTiebreak ? '<span class="rec">Tiebreaker</span>' : w.shared ? '<span class="rec">Shared</span>' : ''}</div>`).join('')}</div>`;
     }
 
     function draw() {

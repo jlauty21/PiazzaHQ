@@ -129,7 +129,7 @@ function tbRpDrawCook(rp, st) {
       <div class="rp-title"><h1>${tbEsc(r.title)}</h1><span class="rp-meta">${[mins ? `<span>${mins} <span>min</span></span>` : '', `<span>${ings.length} ingredient${ings.length === 1 ? '' : 's'}</span>`, `<span>${steps.length} step${steps.length === 1 ? '' : 's'}</span>`].filter(Boolean).join(' · ')}</span></div>
       <div class="rp-tools"><span class="tb-serv"><button type="button" class="tb-btn tb-small" data-rp="serv" data-d="-1" aria-label="Fewer servings">−</button><b>${tbEsc(st.servings)}</b> <span>servings</span><button type="button" class="tb-btn tb-small" data-rp="serv" data-d="1" aria-label="More servings">+</button></span>
         <span class="rp-size"><button type="button" class="tb-btn tb-small" data-rp="size" data-d="-1" aria-label="Smaller text" ${tbRpScale() === 0 ? 'disabled' : ''}>A−</button><button type="button" class="tb-btn tb-small" data-rp="size" data-d="1" aria-label="Bigger text" ${tbRpScale() === TBR_SCALES.length - 1 ? 'disabled' : ''}>A+</button></span>
-        <button type="button" class="tb-btn tb-small" data-rp="again">Start over</button>${tbRpWin(st)}<button type="button" class="tb-btn tb-small" data-rp="set" aria-label="Cooking settings">⚙</button></div></div>
+        <button type="button" class="tb-btn tb-small" data-rp="again">Start over</button>${tbRpWin(st)}<button type="button" class="tb-btn tb-small" data-rp="set" aria-label="Cooking settings">${phqIco('gear')}</button></div></div>
     <div class="rp-timers" id="rp-timers"></div>
     <div class="tb-segs rp-tabs" role="tablist"><button type="button" class="tb-seg${st.tab === 'ing' ? ' on' : ''}" data-rp="tab" data-tab="ing">Ingredients <small>${st.ticks.length}/${ings.length}</small></button><button type="button" class="tb-seg${st.tab === 'steps' ? ' on' : ''}" data-rp="tab" data-tab="steps">Steps <small>${st.done.length}/${steps.length}</small></button></div>
     <div class="rp-cols"><section class="rp-ing" aria-label="Ingredients"><h2>Ingredients <small>${st.ticks.length}/${ings.length}</small></h2>${r.photo ? `<img class="rp-photo" src="${tbEsc(r.photo)}" alt="">` : ''}<ul class="tb-itemlist">${ingHtml || '<li class="tb-empty">No ingredients.</li>'}</ul></section>
@@ -151,11 +151,11 @@ function tbRpDrawPick(rp, st, listOnly) {
   const menu = st.meals.length ? `<h2>On the menu</h2><div class="rp-menu">${st.meals.map((m) => `<button type="button" class="rp-card menu" data-rp="open" data-id="${tbEsc(m.recipe_id)}"><small><span>${tbEsc(day(m.date))}</span> · <span>${tbEsc(slot(m.slot))}</span></small><b>${tbEsc(m.title)}</b></button>`).join('')}</div>` : '';
   const cards = st.list.length ? st.list.map((x) => {
     const t = (x.prep_min || 0) + (x.cook_min || 0);
-    return `<button type="button" class="rp-card" data-rp="open" data-id="${tbEsc(x.id)}">${x.photo ? `<span class="rp-cardpic" style="background-image:url('${tbEsc(x.photo)}')"></span>` : '<span class="rp-cardpic none">🍽</span>'}<b>${tbEsc(x.title)}</b><small>${[t ? `<span>${t} <span>min</span></span>` : '', x.favorite ? '★' : ''].filter(Boolean).join(' · ')}</small></button>`;
+    return `<button type="button" class="rp-card" data-rp="open" data-id="${tbEsc(x.id)}">${x.photo ? `<span class="rp-cardpic" style="background-image:url('${tbEsc(x.photo)}')"></span>` : '<span class="rp-cardpic none">' + phqIco('plate') + '</span>'}<b>${tbEsc(x.title)}</b><small>${[t ? `<span>${t} <span>min</span></span>` : '', x.favorite ? '★' : ''].filter(Boolean).join(' · ')}</small></button>`;
   }).join('') : `<p class="tb-empty">${st.q || st.fav ? 'No recipes found.' : 'There are no recipes yet. Add some in the app, under Recipes.'}</p>`;
   const more = st.total > st.list.length ? `<p class="rp-more">Showing ${st.list.length} of ${st.total}. Search to find the others.</p>` : '';
   if (listOnly && rp.querySelector('#rp-cards')) { rp.querySelector('#rp-menu').innerHTML = menu; rp.querySelector('#rp-cards').innerHTML = cards + more; return; }
-  rp.innerHTML = `<div class="rp-bar"><div class="rp-title"><h1>Choose a recipe</h1></div>${tbRpWin(st)}<button type="button" class="tb-btn tb-small" data-rp="set" aria-label="Cooking settings">⚙</button>${st.r ? `<button type="button" class="tb-btn" data-rp="back">‹ Back to <span class="notranslate">${tbEsc(st.r.title)}</span></button>` : ''}</div>
+  rp.innerHTML = `<div class="rp-bar"><div class="rp-title"><h1>Choose a recipe</h1></div>${tbRpWin(st)}<button type="button" class="tb-btn tb-small" data-rp="set" aria-label="Cooking settings">${phqIco('gear')}</button>${st.r ? `<button type="button" class="tb-btn" data-rp="back">‹ Back to <span class="notranslate">${tbEsc(st.r.title)}</span></button>` : ''}</div>
     <div class="rp-pick"><div id="rp-menu">${menu}</div>
     <div class="rp-search"><input class="tb-input" id="rp-q" type="search" placeholder="Search recipes or ingredients…" aria-label="Search recipes" value="${tbEsc(st.q)}" autocomplete="off"><button type="button" class="tb-seg tb-toggle${st.fav ? ' on' : ''}" data-rp="fav" aria-pressed="${st.fav}">★ Favorites</button></div>
     <div class="rp-cards" id="rp-cards">${cards}${more}</div></div>`;
@@ -168,9 +168,9 @@ const tbRpWin = (st) => st.kind !== 'tile' || TB.preview ? '' : st.full ? '<butt
 // The words are in their own elements so each is translated on its own (the clock is just numbers).
 const tbRpLeft = (t) => Math.max(0, Math.round((t.end - Date.now()) / 1000));
 function tbRpTimerHtml(s, t) {
-  if (!t) return '⏱ <span class="rp-tv">' + tbClock(s.timer_sec) + '</span> <span>Start</span>';
+  if (!t) return phqIco('timer') + ' <span class="rp-tv">' + tbClock(s.timer_sec) + '</span> <span>Start</span>';
   const left = tbRpLeft(t);
-  return left ? '⏱ <span class="rp-tv">' + tbClock(left) + '</span> <span>Stop</span>' : '<span>Time is up! Tap to stop</span>';
+  return left ? phqIco('timer') + ' <span class="rp-tv">' + tbClock(left) + '</span> <span>Stop</span>' : '<span>Time is up! Tap to stop</span>';
 }
 function tbRpTimersStrip(st) {
   const box = st.host && st.host.querySelector('.rp-timers'); if (!box || !st.r) return;
@@ -325,7 +325,7 @@ function tbRcSummary(st) {
   if (st.view === 'cook' && st.r) {
     const steps = st.r.steps || [], n = steps.length, at = Math.min(st.done.length + 1, n);
     const live = Object.entries(st.timers || {}).map(([k, t]) => ({ k, left: tbRpLeft(t), ring: t.ringing })).sort((a, b) => a.left - b.left)[0];
-    const t = live ? (live.ring || !live.left ? ' · Time is up!' : ' · ⏱ ' + tbClock(live.left)) : '';
+    const t = live ? (live.ring || !live.left ? ' · Time is up!' : ' · ' + tbClock(live.left)) : '';
     return { label: st.r.title || 'Recipe', state: (n && st.done.length >= n ? 'All done' : n ? 'Step ' + at + ' of ' + n : 'Ready') + t };
   }
   return { label: '', state: 'Tap to cook' };

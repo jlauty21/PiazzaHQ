@@ -35,16 +35,16 @@ async function tbPresentationSheet(tile) {
   if (!s) { sh.body.innerHTML = '<p class="tb-empty">No screen found.</p>'; return; }
   let st = null, decks = [], lists = [];
   const preset = String(tbCfg(tile).show || '');
-  const startBtn = (key, name, n, big) => { const [k, id] = key.split(':'); return `<li><button type="button" class="tb-rowchk${big ? ' tb-presbig' : ''}" data-start="${tbEsc(k)}" data-id="${tbEsc(id)}"><span class="tb-av" aria-hidden="true">${k === 'deck' ? '🖼️' : '🎞️'}</span><span class="tb-rowtext">${tbEsc(name)}</span>${typeof n === 'number' ? `<b>${n} <span>${n === 1 ? 'page' : 'pages'}</span></b>` : ''}</button></li>`; };
+  const startBtn = (key, name, n, big) => { const [k, id] = key.split(':'); return `<li><button type="button" class="tb-rowchk${big ? ' tb-presbig' : ''}" data-start="${tbEsc(k)}" data-id="${tbEsc(id)}"><span class="tb-av" aria-hidden="true">${k === 'deck' ? phqIco('slides') : phqIco('film')}</span><span class="tb-rowtext">${tbEsc(name)}</span>${typeof n === 'number' ? `<b>${n} <span>${n === 1 ? 'page' : 'pages'}</span></b>` : ''}</button></li>`; };
   function draw() {
     if (!sh.alive()) return;
     if (!st || st.offline) { sh.body.innerHTML = '<p class="tb-empty">This screen is offline.</p>'; return; }
     let h = '';
     if (st.active) {
       h += `<div class="tb-presnow"><b>${tbEsc(st.name || '')}</b><span>Page ${(st.index || 0) + 1} of ${st.page_count || 1}</span></div>
-        <div class="tb-row"><button type="button" class="tb-btn tb-giant" data-act="prev"><span aria-hidden="true">◀</span> <span>Back</span></button>
+        <div class="tb-row"><button type="button" class="tb-btn tb-giant" data-act="prev"><span aria-hidden="true">${phqIco('left')}</span> <span>Back</span></button>
         <button type="button" class="tb-btn tb-giant" data-act="${st.playing ? 'pause' : 'play'}">${st.playing ? '<span>Pause</span>' : '<span>Play</span>'}</button>
-        <button type="button" class="tb-btn tb-giant" data-act="next"><span>Next</span> <span aria-hidden="true">▶</span></button>
+        <button type="button" class="tb-btn tb-giant" data-act="next"><span>Next</span> <span aria-hidden="true">${phqIco('play')}</span></button>
         <button type="button" class="tb-btn tb-giant" data-act="stop"><span>Stop</span></button></div>`;
     }
     const rows = [];

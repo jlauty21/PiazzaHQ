@@ -42,12 +42,12 @@ function dtSizeOverrideRowHtml(id, label, currentValue, max) {
     </div>
   `;
 }
-function dateFormatOverrideRowHtml(selectId, currentValue, globalLabel) {
+function dateFormatOverrideRowHtml(selectId, currentValue) {
   return `
     <div class="settings-row">
       <label>Date Format</label>
       <select class="form-input" id="${selectId}">
-        <option value=""            ${!currentValue?'selected':''}>Use global default (${globalLabel})</option>
+        <option value=""            ${!currentValue?'selected':''}>Same as screen</option>
         <option value="locale"     ${currentValue==='locale'?'selected':''}>Follow the language</option>
         <option value="us_long"    ${currentValue==='us_long'?'selected':''}>August 5, 2026 (US)</option>
         <option value="intl_long"  ${currentValue==='intl_long'?'selected':''}>5 August 2026 (International)</option>
@@ -78,72 +78,72 @@ function ampmCaseOverrideRowHtml(selectId, currentValue) {
   `;
 }
 const WIDGET_DEFS = [
-  { type:'clock',    label:'Clock',    icon:'🕐' },
-  { type:'date',     label:'Date',     icon:'📅' },
-  { type:'daycard', label:'Day Card', icon:'🗓️' },
-  { type:'datetime', label:'Date & Time', icon:'🕰️' },
-  { type:'reminders', label:'Reminders', icon:'🗑️' },
-  { type:'weather',  label:'Weather',  icon:'☀️' },
-  { type:'weatherCurrent',  label:'Current Wx', icon:'🌡️' },
-  { type:'weatherForecast', label:'Forecast',   icon:'📆' },
-  { type:'weatherHourly', label:'Hourly Wx', icon:'🕘' },
-  { type:'weatherComboForecast', label:'Combo Forecast', icon:'🌦️' },
-  { type:'minical',  label:'Calendar', icon:'🗓️' },
-  { type:'upcoming', label:'Upcoming', icon:'📋' },
-  { type:'today',    label:'Today',    icon:'📍' },
-  { type:'agenda',   label:'Agenda',   icon:'🗒️' },
-  { type:'tasks',    label:'Tasks',    icon:'✅' },
-  { type:'tasksCombined', label:'Tasks (Combined)', icon:'📝' },
-  { type:'todo', label:'To-Do List', icon:'📝' },
-  { type:'news',     label:'News',     icon:'📰' },
-  { type:'stocks',   label:'Stocks',   icon:'📈' },
-  { type:'text',     label:'Text',     icon:'🅰️' },
-  { type:'photo',    label:'Photo',    icon:'🖼️' },
-  { type:'chorechart', label:'Chore Chart', icon:'🧹' },
-  { type:'chorelb', label:'Chore Leaderboard', icon:'🏆' },
-  { type:'shoppinglist', label:'Shopping List', icon:'🛒' },
-  { type:'messageboard', label:'Message Board', icon:'📝' },
-  { type:'mealplan', label:'Meal Plan', icon:'🍽️' },
-  { type:'recipe', label:'Recipe', icon:'🍳' },
-  { type:'whiteboard', label:'Whiteboard', icon:'🖍️' },
-  { type:'kiddrawing', label:"Kids' Drawing", icon:'🖼️' },
-  { type:'camera', label:'Camera', icon:'📹' },
-  { type:'flightmap', label:'Flight Map', icon:'✈️' },
-  { type:'countdown', label:'Countdown', icon:'⏳' },
-  { type:'moonphase', label:'Moon Phase', icon:'🌙' },
-  { type:'airquality', label:'Air Quality', icon:'🌬️' },
-  { type:'radar',    label:'Weather Radar', icon:'🌩️' },
-  { type:'travel', label:'Travel Time', icon:'🚗' },
-  { type:'qrcode', label:'QR Code', icon:'▦' },
-  { type:'webpage', label:'Web Page', icon:'🌐' },
-  { type:'layoutswitcher', label:'Layout Switcher', icon:'🔀' },
-  { type:'timer', label:'Timer', icon:'⏱️' },
-  { type:'onthisday', label:'On This Day', icon:'📜' },
-  { type:'dailyquote', label:'Daily Quote', icon:'💬' },
-  { type:'version', label:'Version', icon:'🔖' },
-  { type:'gamehub', label:'Game Hub', icon:'🏟️' },
-  { type:'sports', label:'Sports Scores (replaced)', icon:'🏈' },   // not in any category: only here so a layout that still has one can name it and delete it
-  { type:'metar', label:'METAR/TAF', icon:'✈️' },
-  { type:'decoration', label:'Decoration', icon:'🌿' },
-  { type:'entitystatus', label:'Entity Status', icon:'🏠' },
-  { type:'smarthomeDashboard', label:'Smart Home Grid', icon:'🏘️' },
-  { type:'groupcontrol', label:'Group Control', icon:'🎚️' },
-  { type:'actions', label:'Actions', icon:'🎛️' },
+  { type:'clock',    label:'Clock',    icon:phqWidgetIco('clock') },
+  { type:'date',     label:'Date',     icon:phqWidgetIco('date') },
+  { type:'daycard', label:'Day Card', icon:phqWidgetIco('daycard') },
+  { type:'datetime', label:'Date & Time', icon:phqWidgetIco('datetime') },
+  { type:'reminders', label:'Reminders', icon:phqWidgetIco('reminders') },
+  { type:'weather',  label:'Weather',  icon:phqWidgetIco('weather') },
+  { type:'weatherCurrent',  label:'Current Wx', icon:phqWidgetIco('weatherCurrent') },
+  { type:'weatherForecast', label:'Forecast',   icon:phqWidgetIco('weatherForecast') },
+  { type:'weatherHourly', label:'Hourly Wx', icon:phqWidgetIco('weatherHourly') },
+  { type:'weatherComboForecast', label:'Combo Forecast', icon:phqWidgetIco('weatherComboForecast') },
+  { type:'minical',  label:'Calendar', icon:phqWidgetIco('minical') },
+  { type:'upcoming', label:'Upcoming', icon:phqWidgetIco('upcoming') },
+  { type:'today',    label:'Today',    icon:phqWidgetIco('today') },
+  { type:'agenda',   label:'Agenda',   icon:phqWidgetIco('agenda') },
+  { type:'tasks',    label:'Tasks',    icon:phqWidgetIco('tasks') },
+  { type:'tasksCombined', label:'Tasks (Combined)', icon:phqWidgetIco('tasksCombined') },
+  { type:'todo', label:'To-Do List', icon:phqWidgetIco('todo') },
+  { type:'news',     label:'News',     icon:phqWidgetIco('news') },
+  { type:'stocks',   label:'Stocks',   icon:phqWidgetIco('stocks') },
+  { type:'text',     label:'Text',     icon:phqWidgetIco('text') },
+  { type:'photo',    label:'Photo',    icon:phqWidgetIco('photo') },
+  { type:'chorechart', label:'Chore Chart', icon:phqWidgetIco('chorechart') },
+  { type:'chorelb', label:'Chore Leaderboard', icon:phqWidgetIco('chorelb') },
+  { type:'shoppinglist', label:'Shopping List', icon:phqWidgetIco('shoppinglist') },
+  { type:'messageboard', label:'Message Board', icon:phqWidgetIco('messageboard') },
+  { type:'mealplan', label:'Meal Plan', icon:phqWidgetIco('mealplan') },
+  { type:'recipe', label:'Recipe', icon:phqWidgetIco('recipe') },
+  { type:'whiteboard', label:'Whiteboard', icon:phqWidgetIco('whiteboard') },
+  { type:'kiddrawing', label:"Kids' Drawing", icon:phqWidgetIco('kiddrawing') },
+  { type:'camera', label:'Camera', icon:phqWidgetIco('camera') },
+  { type:'flightmap', label:'Flight Map', icon:phqWidgetIco('flightmap') },
+  { type:'countdown', label:'Countdown', icon:phqWidgetIco('countdown') },
+  { type:'moonphase', label:'Moon Phase', icon:phqWidgetIco('moonphase') },
+  { type:'airquality', label:'Air Quality', icon:phqWidgetIco('airquality') },
+  { type:'radar',    label:'Weather Radar', icon:phqWidgetIco('radar') },
+  { type:'travel', label:'Travel Time', icon:phqWidgetIco('travel') },
+  { type:'qrcode', label:'QR Code', icon:phqWidgetIco('qrcode') },
+  { type:'webpage', label:'Web Page', icon:phqWidgetIco('webpage') },
+  { type:'layoutswitcher', label:'Layout Switcher', icon:phqWidgetIco('layoutswitcher') },
+  { type:'timer', label:'Timer', icon:phqWidgetIco('timer') },
+  { type:'onthisday', label:'On This Day', icon:phqWidgetIco('onthisday') },
+  { type:'dailyquote', label:'Daily Quote', icon:phqWidgetIco('dailyquote') },
+  { type:'version', label:'Version', icon:phqWidgetIco('version') },
+  { type:'gamehub', label:'Game Hub', icon:phqWidgetIco('gamehub') },
+  { type:'sports', label:'Sports Scores (replaced)', icon:phqWidgetIco('sports') },   // not in any category: only here so a layout that still has one can name it and delete it
+  { type:'metar', label:'METAR/TAF', icon:phqWidgetIco('metar') },
+  { type:'decoration', label:'Decoration', icon:phqWidgetIco('decoration') },
+  { type:'entitystatus', label:'Entity Status', icon:phqWidgetIco('entitystatus') },
+  { type:'smarthomeDashboard', label:'Smart Home Grid', icon:phqWidgetIco('smarthomeDashboard') },
+  { type:'groupcontrol', label:'Group Control', icon:phqWidgetIco('groupcontrol') },
+  { type:'actions', label:'Actions', icon:phqWidgetIco('actions') },
 ];
 
 // Widget palette grouped into expandable categories. Tapping a category reveals the
 // specific widgets inside it. Each entry references WIDGET_DEFS by type.
 const WIDGET_CATEGORIES = [
-  { id:'time',     label:'Time',     icon:'🕐', types:['clock','date','datetime','daycard','countdown','timer'] },
-  { id:'calendar', label:'Calendar', icon:'🗓️', types:['minical','upcoming','today','agenda'] },
-  { id:'weather',  label:'Weather',  icon:'☀️', types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
-  { id:'tasks',    label:'Tasks',    icon:'✅', types:['tasks','tasksCombined','todo'] },
-  { id:'info',     label:'Info',     icon:'📰', types:['news','stocks','text','onthisday','dailyquote','gamehub','travel','flightmap','version'] },
-  { id:'photos',   label:'Photos',   icon:'🖼️', types:['photo'] },
-  { id:'family',   label:'Family',   icon:'🧹', types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
-  { id:'utility',  label:'Utility',  icon:'▦', types:['qrcode','webpage','layoutswitcher'] },
-  { id:'decor',    label:'Decor',    icon:'🌿', types:['decoration'] },
-  { id:'smarthome', label:'Smart Home', icon:'🏠', types:['entitystatus','smarthomeDashboard','groupcontrol','actions','camera'] },
+  { id:'time',     label:'Time',     icon:phqIco('clock'), types:['clock','date','datetime','daycard','countdown','timer'] },
+  { id:'calendar', label:'Calendar', icon:phqIco('cal'), types:['minical','upcoming','today','agenda'] },
+  { id:'weather',  label:'Weather',  icon:phqIco('sun'), types:['weather','weatherCurrent','weatherForecast','weatherHourly','weatherComboForecast','airquality','moonphase','metar','radar'] },
+  { id:'tasks',    label:'Tasks',    icon:phqIco('tasks'), types:['tasks','tasksCombined','todo'] },
+  { id:'info',     label:'Info',     icon:phqIco('news'), types:['news','stocks','text','onthisday','dailyquote','gamehub','travel','flightmap','version'] },
+  { id:'photos',   label:'Photos',   icon:phqIco('photo'), types:['photo'] },
+  { id:'family',   label:'Family',   icon:phqIco('broom'), types:['chorechart','chorelb','shoppinglist','reminders','messageboard','mealplan','recipe','whiteboard','kiddrawing'] },
+  { id:'utility',  label:'Utility',  icon:phqIco('tiles'), types:['qrcode','webpage','layoutswitcher'] },
+  { id:'decor',    label:'Decor',    icon:phqIco('leaf'), types:['decoration'] },
+  { id:'smarthome', label:'Smart Home', icon:phqIco('home'), types:['entitystatus','smarthomeDashboard','groupcontrol','actions','camera'] },
 ];
 const widgetDefByType = (t) => WIDGET_DEFS.find(d => d.type === t);
 let openWidgetCategory = null; // which palette category is expanded
@@ -262,7 +262,7 @@ function updateLivePreview() {
   iframe.style.transform = 'none';
 
   $('preview-res-note').textContent = preset === 'reported' && reportedRes
-    ? `Showing this device's own reported resolution (${reportedRes.w}×${reportedRes.h}) — for a different screen, pick a preset or Custom above.`
+    ? `Showing this device's own reported resolution (${reportedRes.w}×${reportedRes.h}) — for a different screen, pick a size or Custom above.`
     : `Real size is ${tw}×${th} — scaled to fit here, full-size in a new tab.`;
 
   // Only reload the iframe src when something that actually changes the render
@@ -327,14 +327,17 @@ let layoutSubTab = 'editor'; // 'editor' | 'profiles' | 'saved' | 'tablet'
 async function renderLayoutTab() {
   if (layoutSubTab === 'templates') layoutSubTab = 'editor';      // the Templates tab is gone: its themes are in the New layout wizard and the theme picker
   $('content').innerHTML = `
-    <div class="subtab-bar">
+    <div class="subtab-bar layout-tabs">
+      <button type="button" class="layout-back" id="layout-back">‹ Screens</button>
       <button class="subtab-btn${layoutSubTab==='editor'?' active':''}" data-subtab="editor">Editor</button>
-      <button class="subtab-btn${layoutSubTab==='profiles'?' active':''}" data-subtab="profiles">Profiles</button>
-      <button class="subtab-btn${layoutSubTab==='saved'?' active':''}" data-subtab="saved">Saved Layouts</button>
+      <button class="subtab-btn${layoutSubTab==='profiles'?' active':''}" data-subtab="profiles">Layouts</button>
+      <button class="subtab-btn${layoutSubTab==='saved'?' active':''}" data-subtab="saved">Templates</button>
       <button class="subtab-btn${layoutSubTab==='tablet'?' active':''}" data-subtab="tablet">Tablet</button>
     </div>
     <div id="layout-subtab-content"></div>
   `;
+  $('content').classList.toggle('content-wide', layoutSubTab === 'editor');      // on a computer the editor uses the whole width
+  $('layout-back').addEventListener('click', () => document.querySelector('.tab[data-tab="displays"]').click());
   document.querySelectorAll('.subtab-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       if (layoutSubTab === btn.dataset.subtab) return;
@@ -496,35 +499,42 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
   const isLandscape = layoutOrientation === 'landscape';
   const currentDisplay = displays.find(d => d.slug === currentDisplaySlug);
   $('layout-subtab-content').innerHTML = `
-    <div class="settings-row" style="margin-bottom:10px">
-      <label>Editing Layout</label>
-      <div id="layout-display-wrap" style="position:relative">
-        <button type="button" class="form-input" id="layout-display-btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;text-align:left">
+    <div class="layout-bar">
+      <button type="button" class="layout-bar-btn le-wide-only" id="le-back" title="Back" aria-label="Back">‹</button>
+      <div id="layout-display-wrap" style="position:relative;flex:1;min-width:0">
+        <button type="button" class="form-input" id="layout-display-btn" title="Editing Layout" aria-label="Editing Layout" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;text-align:left">
           <span id="layout-display-btn-label">${currentDisplay ? escapeHtml(currentDisplay.name) : 'Select…'}</span>
           <span style="opacity:.6;margin-left:8px">▾</span>
         </button>
         <div id="layout-display-menu" style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--card);border:1px solid var(--border);border-radius:10px;max-height:280px;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:contain;z-index:1001;box-shadow:0 8px 24px rgba(0,0,0,.35)"></div>
       </div>
+      <button type="button" class="layout-bar-btn" id="layout-undo-btn" title="Undo last change" aria-label="Undo last change" disabled>${phqIco('undo')}</button>
+      <button type="button" class="layout-bar-btn" id="layout-add-btn" title="Add Widget" aria-label="Add Widget">＋</button>
+      <button type="button" class="layout-bar-btn le-wide-only" id="le-side-btn" aria-pressed="false">Settings</button>
+      <div class="layout-more-wrap">
+        <button type="button" class="layout-bar-btn" id="layout-more-btn" title="More" aria-label="More" aria-haspopup="true" aria-expanded="false">⋯</button>
+        <div class="layout-more-menu" id="layout-more-menu" hidden>
+          <button type="button" class="layout-more-item" id="layout-new-btn">${phqIco('plus')} New layout…</button>
+          <button type="button" class="layout-more-item" id="layout-save-preset-btn">${phqIco('save')} Save as template…</button>
+          <button type="button" class="layout-more-item" id="layout-copy-from-btn">${phqIco('copy')} Copy From…</button>
+          <button type="button" class="layout-more-item" style="display:none" id="layout-apply-btn">${phqIco('screen')} Apply to device…</button>
+          <button type="button" class="layout-more-item" id="layout-theme-btn">${phqIco('palette')} Theme…</button>
+          <button type="button" class="layout-more-item" id="layout-ai-btn">${phqIco('spark')} Design with AI…</button>
+          <button type="button" class="layout-more-item" id="layout-reset-btn">${phqIco('refresh')} Reset</button>
+        </div>
+      </div>
+      <div class="layout-live-pin" id="layout-live-pin" aria-hidden="true"></div>
     </div>
 
-    <div class="layout-actions layout-actions-compact layout-actions-sticky">
-      <button class="btn btn-primary" id="layout-save-btn">Save Layout</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-new-btn">➕ New layout…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-save-preset-btn">Save as Preset…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-copy-from-btn">Copy From…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border);display:none" id="layout-apply-btn">📺 Apply to device…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-theme-btn">Theme…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border)" id="layout-ai-btn">✨ Design with AI…</button>
-      <button class="btn" style="background:var(--card);border:1px solid var(--border);color:var(--muted)" id="layout-reset-btn">Reset</button>
-    </div>
-
+    <div class="le-cols"><div class="le-main">
     <div class="layout-toolbar">
-      <button class="layout-orient-btn${isLandscape?' active':''}" id="lo-land">⬜ Landscape</button>
-      <button class="layout-orient-btn${!isLandscape?' active':''}" id="lo-port">🔲 Portrait</button>
+      <button class="layout-orient-btn${isLandscape?' active':''}" id="lo-land">${phqIco('land')} Landscape</button>
+      <button class="layout-orient-btn${!isLandscape?' active':''}" id="lo-port">${phqIco('port')} Portrait</button>
       <button class="snap-toggle${snapEnabled?' on':''}" id="snap-btn">${snapEnabled?'Snap ✓':'Snap ○'}</button>
       <button class="snap-toggle" id="cards-btn" title="Cards: every widget is a card that snaps to a fixed grid, with equal gaps between them">Cards ○</button>
-      <button class="snap-toggle" id="layout-undo-btn" title="Undo last change" disabled>↶ Undo</button>
-      <button class="snap-toggle" id="live-preview-btn" title="See the real, live-rendered display at true proportions instead of the editing boxes — open in a new tab to actually edit it">✏️ Live Edit</button>
+      <button class="snap-toggle" id="card-look-btn" hidden>${phqIco('palette')} Card look…</button>
+      <button class="snap-toggle" id="live-preview-btn" title="See the real, live-rendered display at true proportions instead of the editing boxes — open in a new tab to actually edit it">${phqIco('pencil')} Live Edit</button>
+      <button class="snap-toggle" id="le-turn-btn">Turn sideways</button>
     </div>
 
     <div class="canvas-wrap ${layoutOrientation}" id="editor-canvas"></div>
@@ -550,7 +560,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
         </div>
         <a id="preview-open-tab-btn" href="#" target="_blank" rel="noopener" class="btn"
            style="background:var(--card);border:1px solid var(--border);white-space:nowrap;text-decoration:none;display:flex;align-items:center;padding:0 14px;height:44px">
-          ↗ Open to Edit in New Tab
+          ${phqIco('open')} Open to Edit in New Tab
         </a>
       </div>
       <p id="preview-res-note" style="font-size:11px;color:var(--muted);margin:0 0 10px"></p>
@@ -562,12 +572,13 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
 
     <div id="layout-hint" style="font-size:11px;color:var(--muted);margin-bottom:10px;text-align:center">${layoutIsCards() ? 'Tap a card to select it · Drag it to another square, the others step aside · Drag its corner to resize' : 'Tap to select · Tap again to reach a widget underneath · Drag to move · Drag corner to resize'}</div>
 
+    </div><div class="le-side" id="le-side">
     <div id="widget-settings-panel"></div>
 
     <div class="section-header">Widgets on this display</div>
     <div id="widget-layer-list" class="layer-list"></div>
 
-    <div class="section-header">Add Widget</div>
+    <div class="section-header" id="layout-add-section">Add Widget</div>
     <div class="widget-cats">
       ${WIDGET_CATEGORIES.filter(c => c.id !== 'smarthome' || typeof profileAllows !== 'function' || profileAllows('ha')).map(c=>{ const visibleTypes = c.types.filter(t => (t !== 'todo' || window._todoEnabled) && (t !== 'shoppinglist' || window._shoppingEnabled) && (t !== 'messageboard' || window._messageboardEnabled) && (t !== 'mealplan' || window._mealplanEnabled) && (t !== 'recipe' || window._recipesEnabled !== false) && (t !== 'flightmap' || window._flightmapEnabled)); return `
         <div class="widget-cat" data-cat="${c.id}">
@@ -585,6 +596,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
           </div>
         </div>`;}).join('')}
     </div>
+    </div></div>
   `;
 
   // Draw widgets onto canvas
@@ -690,7 +702,7 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
   function newWidgetOfType(def) {
     const newWidget = { id: nextId(), type: def.type, x: 10, y: 10, w: 30, h: 20 };
     if (def.type === 'minical') {
-      newWidget.w = 60; newWidget.h = 50; newWidget.calView = 'month';
+      newWidget.w = 60; newWidget.h = 50; newWidget.calView = 'month'; newWidget.calFontPx = 14;
     }
     if (def.type === 'daycard') {
       newWidget.w = 96; newWidget.h = 22;
@@ -842,17 +854,14 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
     });
   });
 
-  // Save (manual button still works, but edits also auto-save in real time below).
-  $('layout-save-btn').addEventListener('click', async () => {
-    await persistLayoutNow();
-    showToast(`Layout saved ✓${currentDisplay ? ' (' + currentDisplay.name + ')' : ''}`);
-  });
+  // Edits save on their own (see autoSaveLayout), so there is no Save button; the rarer actions sit in the ⋯ menu.
+  wireLayoutBar();
 
   // Save as a reusable preset (Layout Library). Snapshots BOTH orientations + the
   // display's theme. We persist the current working orientation first so the
   // snapshot reflects unsaved edits the user is looking at right now.
   $('layout-save-preset-btn').addEventListener('click', async () => {
-    const name = prompt('Save this layout as a preset named:', currentDisplay ? currentDisplay.name + ' copy' : 'My layout');
+    const name = await appPrompt('Save this layout as a template named:', currentDisplay ? currentDisplay.name + ' copy' : 'My layout');
     if (name === null) return;
     if (!name.trim()) { showToast('Enter a name'); return; }
     const displayParam = currentDisplaySlug ? '?display=' + encodeURIComponent(currentDisplaySlug) : '';
@@ -864,22 +873,22 @@ function drawEditor(displays, visibleDisplays, inactiveCount) {
       method: 'POST', body: JSON.stringify({ name: name.trim(), display: currentDisplaySlug || undefined }),
     });
     if (r && r.error) { showToast('❌ ' + r.error); return; }
-    showToast(`Preset "${name.trim()}" saved ✓`);
+    showToast(`Template "${name.trim()}" saved ✓`);
   });
 
   // Reset to defaults
   $('layout-reset-btn').addEventListener('click', async () => {
-    if (!confirm('Reset to default layout?')) return;
+    if (!await appConfirm('Reset to default layout?')) return;
     const defaults = layoutOrientation === 'landscape' ? [
       {id:nextId(),type:'clock',x:2,y:2,w:30,h:9},
       {id:nextId(),type:'date',x:2,y:11,w:30,h:5},
       {id:nextId(),type:'weather',x:66,y:2,w:32,h:14},
-      {id:nextId(),type:'minical',x:2,y:18,w:96,h:80,calView:'month'},
+      {id:nextId(),type:'minical',x:2,y:18,w:96,h:80,calView:'month',calFontPx:16},
     ] : [
       {id:nextId(),type:'clock',x:2,y:1,w:55,h:8},
       {id:nextId(),type:'weather',x:59,y:1,w:39,h:8},
       {id:nextId(),type:'date',x:2,y:10,w:96,h:4},
-      {id:nextId(),type:'minical',x:2,y:15,w:96,h:83,calView:'month'},
+      {id:nextId(),type:'minical',x:2,y:15,w:96,h:83,calView:'month',calFontPx:14},
     ];
     layoutWidgets = defaults;
     selectedId = null;
@@ -945,29 +954,32 @@ async function wireApplyToDevice() {
   try { screens = await apiFetch('/api/screens'); } catch { screens = []; }
   if (!Array.isArray(screens) || screens.length < 2 || !$('layout-apply-btn')) return;
   btn.style.display = '';
-  btn.addEventListener('click', () => {
-    const layout = _editorAllDisplays.find((d) => d.slug === currentDisplaySlug) || _editorAllDisplays[0];
-    const slug = (layout && layout.slug) || '';
-    const shown = (s) => s.assigned_display_slug || (_editorAllDisplays[0] && _editorAllDisplays[0].slug) || '';
-    $('apply-device-intro').textContent = 'Show "' + (layout ? layout.name : '') + '" on which device?';
-    $('apply-device-list').innerHTML = screens.map((s) => {
-      const on = shown(s) === slug;
-      const dot = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${s.online ? '#34c759' : '#8b93a7'};margin-right:8px"></span>`;
-      const now = s.assigned_display_name || (on ? (layout && layout.name) : '') || '';
-      return `<button type="button" class="apply-device-row" data-id="${escapeHtml(s.device_id)}" ${on ? 'disabled' : ''} style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:${on ? 'default' : 'pointer'};opacity:${on ? 0.6 : 1}">
-        <span>${dot}${escapeHtml(s.name || 'Unnamed display')}<span style="display:block;font-size:12px;color:var(--muted);margin-left:17px">${on ? 'Already showing this layout' : (now ? 'Now showing ' + escapeHtml(now) : '')}${s.online ? '' : (on || now ? ' · ' : '') + 'offline'}</span></span>
-        <span style="font-size:12px;color:var(--accent)">${on ? '✓' : 'Apply'}</span></button>`;
-    }).join('');
-    $('apply-device-overlay').classList.add('open');
-    $('apply-device-list').querySelectorAll('.apply-device-row:not([disabled])').forEach((row) => row.addEventListener('click', async () => {
-      row.disabled = true;
-      try { await persistLayoutNow(); } catch {}          // what is on the canvas goes out first, so the device shows it as it is now
-      const r = await apiFetch('/api/screens/' + encodeURIComponent(row.dataset.id) + '/assign', { method: 'POST', body: JSON.stringify({ display: slug }) });
-      if (r && r.error) { showToast('❌ ' + r.error); row.disabled = false; return; }
-      $('apply-device-overlay').classList.remove('open');
-      showToast(r.delivered ? 'Applied. The device is showing it now.' : 'Saved. It will show when the device is online.');
-    }));
-  });
+  // what is on the canvas goes out first, so the device shows it as it is now
+  btn.addEventListener('click', () => openApplyToDevice(_editorAllDisplays.find((d) => d.slug === currentDisplaySlug) || _editorAllDisplays[0], screens, _editorAllDisplays, { before: persistLayoutNow }));
+}
+// The picker itself; also opened by a right swipe in Screens > Layouts (26-navigation.js). before runs ahead of the assignment, after once it is done.
+function openApplyToDevice(layout, screens, layouts, { before, after } = {}) {
+  const slug = (layout && layout.slug) || '';
+  const shown = (s) => s.assigned_display_slug || (layouts[0] && layouts[0].slug) || '';
+  $('apply-device-intro').textContent = 'Show "' + (layout ? layout.name : '') + '" on which device?';
+  $('apply-device-list').innerHTML = screens.map((s) => {
+    const on = shown(s) === slug;
+    const dot = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${s.online ? '#34c759' : '#8b93a7'};margin-right:8px"></span>`;
+    const now = s.assigned_display_name || (on ? (layout && layout.name) : '') || '';
+    return `<button type="button" class="apply-device-row" data-id="${escapeHtml(s.device_id)}" ${on ? 'disabled' : ''} style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:${on ? 'default' : 'pointer'};opacity:${on ? 0.6 : 1}">
+      <span>${dot}${escapeHtml(s.name || 'Unnamed display')}<span style="display:block;font-size:12px;color:var(--muted);margin-left:17px">${on ? 'Already showing this layout' : (now ? 'Now showing ' + escapeHtml(now) : '')}${s.online ? '' : (on || now ? ' · ' : '') + 'offline'}</span></span>
+      <span style="font-size:12px;color:var(--accent)">${on ? '✓' : 'Apply'}</span></button>`;
+  }).join('');
+  $('apply-device-overlay').classList.add('open');
+  $('apply-device-list').querySelectorAll('.apply-device-row:not([disabled])').forEach((row) => row.addEventListener('click', async () => {
+    row.disabled = true;
+    if (before) { try { await before(); } catch {} }
+    const r = await apiFetch('/api/screens/' + encodeURIComponent(row.dataset.id) + '/assign', { method: 'POST', body: JSON.stringify({ display: slug }) });
+    if (r && r.error) { showToast('❌ ' + r.error); row.disabled = false; return; }
+    $('apply-device-overlay').classList.remove('open');
+    showToast(r.delivered ? 'Applied. The device is showing it now.' : 'Saved. It will show when the device is online.');
+    if (after) after();
+  }));
 }
 (function wireApplyDeviceModal() {
   const o = $('apply-device-overlay');
@@ -1018,7 +1030,7 @@ function openCopyWidgetsModal() {
       ${r.widgets.map((w, i) => {
         const def = defByType[w.type];
         const label = def ? def.label : w.type;
-        const icon = def ? def.icon : '❔';
+        const icon = def ? def.icon : phqIco('help');
         return `
         <label style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border)">
           <input type="checkbox" class="cw-widget-check" data-i="${i}" checked style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0">
@@ -1042,7 +1054,7 @@ function openCopyWidgetsModal() {
     // Replaces, not appends — whatever's currently in this layout is
     // deleted first, same as Reset already does. Confirm before wiping it,
     // for the same reason Reset does too.
-    if (!confirm(`Replace this layout? The ${layoutWidgets.length} widget${layoutWidgets.length === 1 ? '' : 's'} currently here will be deleted and replaced with the ${checked.length} you selected.`)) return;
+    if (!await appConfirm(`Replace this layout? The ${layoutWidgets.length} widget${layoutWidgets.length === 1 ? '' : 's'} currently here will be deleted and replaced with the ${checked.length} you selected.`)) return;
     // Same widgets, same locations, same settings — an exact copy of
     // everything except the id (has to be fresh so it doesn't collide with
     // anything from a PREVIOUS copy still in history/undo) and `locked`
@@ -1130,8 +1142,6 @@ function openCopyWidgetsModal() {
 // render. Defaults to nothing open (null) — reset back to that whenever a
 // different widget gets selected — see drawWidgetSettingsPanel()'s own
 // widget-switch handling for where that reset happens.
-let _calSettingsOpenSection = null; // null = nothing open by default
-let _calSettingsOpenSectionForWidgetId = null;
 let _manageRemindersEditingId = null; // null = "add new"; a reminder's id = editing that one
 // Tracks the uploaded (but not-yet-saved) icon image filename for the form
 // currently open — set on upload, read at Save time, reset whenever the
@@ -1220,31 +1230,20 @@ async function renderManageRemindersListView() {
   body.innerHTML = `
     <button class="btn btn-primary" id="mr-add-btn" type="button" style="width:100%;margin-bottom:14px">+ Add Reminder</button>
     ${reminders.length ? reminders.map(r => `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--border)">
+      ${swipeRowHtml('reminder-row', r.id, `
         <div style="font-size:22px;flex-shrink:0">${reminderIconHtml(r)}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:15px;font-weight:600;color:var(--text)">${escapeHtml(r.name)}</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px">${escapeHtml(scheduleLabel(r))}</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-shrink:0">
-          <button class="mr-edit-btn" data-id="${r.id}" style="width:32px;height:32px;border-radius:8px;border:none;background:var(--card);color:var(--text);font-size:14px">✏️</button>
-          <button class="mr-delete-btn" data-id="${r.id}" style="width:32px;height:32px;border-radius:8px;border:none;background:rgba(227,92,92,0.15);color:#e35c5c;font-size:14px">🗑️</button>
-        </div>
-      </div>
+        </div>`)}
     `).join('') : `<p style="color:var(--muted);font-size:13.5px;text-align:center;margin-top:24px">No reminders yet — add one to get started.</p>`}
   `;
   $('mr-add-btn').addEventListener('click', () => renderManageRemindersFormView(null));
-  body.querySelectorAll('.mr-edit-btn').forEach(btn => btn.addEventListener('click', () => renderManageRemindersFormView(btn.dataset.id)));
-  body.querySelectorAll('.mr-delete-btn').forEach(btn => btn.addEventListener('click', () => deleteReminderFromModal(btn.dataset.id, reminders)));
+  wireSwipeRows(body, '.reminder-row', (id) => renderManageRemindersFormView(id), (id) => deleteReminderFromModal(id, reminders));
 }
 async function deleteReminderFromModal(id, reminders) {
   const r = reminders.find(x => String(x.id) === String(id));
-  if (!confirm(`Delete "${r ? r.name : 'this reminder'}"? This removes it everywhere it's shown, including the calendar.`)) return;
-  try {
-    await apiFetch(`/api/reminders/${id}`, { method: 'DELETE' });
-    showToast('Reminder deleted');
-    renderManageRemindersListView();
-  } catch { showToast('❌ Could not delete — try again'); }
+  await deleteWithUndo(`/api/reminders/${id}`, 'Reminder deleted', renderManageRemindersListView, '#mr-add-btn');
 }
 // Small <option> list builders shared by the Monthly/Yearly recurrence UI
 // below — kept as plain functions rather than inlined repeatedly since
@@ -1388,6 +1387,7 @@ function renderManageRemindersFormView(id) {
       <button class="btn" id="mr-f-cancel" type="button" style="flex:1;background:var(--card);border:1px solid var(--border)">Cancel</button>
       <button class="btn btn-primary" id="mr-f-save" type="button" style="flex:1">Save</button>
     </div>
+    ${sheetDeleteHtml('mr-f-delete', !existing)}
   `;
   $('mr-f-type').addEventListener('change', (e) => {
     $('mr-f-weekly-row').style.display = e.target.value === 'weekly' ? '' : 'none';
@@ -1449,6 +1449,7 @@ function renderManageRemindersFormView(id) {
     } catch { showToast('❌ Upload failed — try again'); }
   });
   $('mr-f-cancel').addEventListener('click', renderManageRemindersListView);
+  if ($('mr-f-delete')) $('mr-f-delete').addEventListener('click', () => deleteReminderFromModal(id, _mrCachedReminders));
   $('mr-f-save').addEventListener('click', saveReminderFromModal);
 }
 

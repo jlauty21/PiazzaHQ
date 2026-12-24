@@ -1114,7 +1114,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
   function announceGoogleLoginLost() {
     if (!googleLoginLostAt() || typeof raiseNotification !== 'function' || IS_DEMO || isSlave()) return;
     raiseNotification({ kind: 'google-connection', key: LOST_NOTICE_KEY, title: 'Google Calendar disconnected',
-      body: 'Google Calendar is disconnected, so new events are not reaching it. Reconnect in Settings > Data Sources.' });
+      body: 'Google Calendar is disconnected, so new events are not reaching it. Reconnect in Settings > Calendars.' });
   }
   function loseGoogleLogin(detail) {
     for (const k of ['google_refresh_token', 'google_access_token', 'google_access_token_expiry']) setSetting(k, '');
@@ -1136,6 +1136,10 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     let list = []; try { list = JSON.parse(getSetting('google_pending_deletes') || '[]') || []; } catch {}
     if (!list.includes(gid)) list.push(gid);
     setSetting('google_pending_deletes', JSON.stringify(list.slice(-200)));
+  }
+  function forgetGoogleDelete(gid) {
+    let list = []; try { list = JSON.parse(getSetting('google_pending_deletes') || '[]') || []; } catch {}
+    if (list.includes(gid)) setSetting('google_pending_deletes', JSON.stringify(list.filter((g) => g !== gid)));
   }
   // After a reconnect: send what was added or changed meanwhile, then remove what was deleted meanwhile.
   async function catchUpGoogle() {
@@ -1235,6 +1239,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       // the default (no choice) still respects the toggle.
       if (t !== 'google' && !cfg.enabled) return;
       if (!cfg.refreshToken && cfg.calendarId && googleLoginLostAt()) {
+        forgetGoogleDelete(`phqlocal${row.id}`);            // deleted while signed out, then undone: the catch-up must not remove it
         // Google signed the account out: remember this event so the catch-up after reconnecting sends it.
         setEventCaldavFields(row.id, { google_push_error: 'Waiting for you to reconnect Google Calendar' });
         return;

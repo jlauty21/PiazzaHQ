@@ -17,8 +17,8 @@ function fvSend(path, body, method) { return apiFetch(path, { method: method || 
 function fvSaved(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
 function fvSave(key, v) { try { localStorage.setItem(key, v); } catch { /* private window */ } }
 const fvMuted = (t) => `<p style="font-size:12px;color:var(--muted);margin:2px 0 0">${t}</p>`;
-const fvTitle = (icon, t) => `<div style="font-weight:600;font-size:12.5px;margin-bottom:6px">${icon} ${t}</div>`;
-const fvBtn = 'background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:6px 0 0;text-align:left';
+const fvTitle = (_icon, t) => `<div class="fav-t" style="margin-bottom:6px">${t}</div>`;      // the icon is in the card's colored square (renderFavoritesTab)
+const fvBtn = favLink;
 const fvDay = (date) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d); };
 function fvDayName(offset) {
   if (offset === 0) return 'Today';
@@ -41,7 +41,7 @@ async function fvLoadMeals(card, data) {
 }
 function fvMealRow(card, data, offset, slot) {
   const date = mpIso(offset), key = `${card.id}|${date}|${slot}`, m = data.fvMeals[date + '|' + slot];
-  const label = data.fvSlots.length > 1 ? `<span style="font-size:11px;color:var(--muted);margin-right:6px">${MP_SLOT_NAME[slot]}</span>` : '';
+  const label = data.fvSlots.length > 1 ? `<span style="font-size:12.5px;color:var(--muted);margin-right:6px">${MP_SLOT_NAME[slot]}</span>` : '';
   if (FV_EDIT.key === key) {
     return `<div class="fv-meal-edit-box" data-date="${date}" data-slot="${slot}" style="padding:6px 0">
       <input class="form-input fv-meal-title" maxlength="80" placeholder="What's for ${escapeHtml(MP_SLOT_NAME[slot].toLowerCase())}?" value="${escapeHtml(m ? m.title : '')}" style="width:100%;padding:8px 10px;font-size:14px">
@@ -54,7 +54,7 @@ function fvMealRow(card, data, offset, slot) {
   }
   return `<div style="display:flex;align-items:center;gap:8px;padding:3px 0">
     <div style="flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}${m ? escapeHtml(m.title) : '<span style="color:var(--muted)">Nothing planned</span>'}</div>
-    <button class="icon-btn fv-meal-edit" data-date="${date}" data-slot="${slot}" title="${m ? 'Change' : 'Plan'}" style="width:28px;height:28px;font-size:13px">${m ? '✏️' : '＋'}</button>
+    <button class="icon-btn fv-meal-edit" data-date="${date}" data-slot="${slot}" title="${m ? 'Change' : 'Plan'}" style="width:28px;height:28px;font-size:13px">${m ? phqIco('pencil') : '＋'}</button>
   </div>`;
 }
 function fvWireMeals(card) {
@@ -114,36 +114,36 @@ function fvWireAdd(root, inputCls, btnCls, add) {
 
 Object.assign(FAVORITE_CARD_DEFS, {
   tonight_dinner: {
-    label: "Tonight's Dinner", icon: '🍽️', category: 'Meals', needs: [],
+    label: "Tonight's Dinner", icon: phqIco('plate'), category: 'Meals', needs: [],
     fetch: (card, data) => fvLoadMeals(card, data),
     render(card, data) {
-      return fvTitle('🍽️', data.fvSlots.length > 1 ? "Today's Meals" : "Tonight's Dinner")
+      return fvTitle(phqIco('plate'), data.fvSlots.length > 1 ? "Today's Meals" : "Tonight's Dinner")
         + data.fvSlots.map((s) => fvMealRow(card, data, 0, s)).join('')
         + `<button class="fav-card-link" data-target-tab="family" data-subtab="meals" style="${fvBtn}">Meal plan ›</button>`;
     },
     wire(card) { fvWireMeals(card); },
   },
   week_dinners: {
-    label: "This Week's Dinners", icon: '📆', category: 'Meals', needs: [],
+    label: "This Week's Dinners", icon: phqIco('calday'), category: 'Meals', needs: [],
     fetch: (card, data) => fvLoadMeals(card, data),
     render(card, data) {
       const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div style="padding:5px 0;${i ? 'border-top:1px solid var(--border)' : ''}">
         <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:${i ? 'var(--muted)' : 'var(--accent)'}">${escapeHtml(fvDayName(i))}</div>
         ${data.fvSlots.map((s) => fvMealRow(card, data, i, s)).join('')}</div>`).join('');
-      return fvTitle('📆', "This Week's Dinners") + days + `<button class="fav-card-link" data-target-tab="family" data-subtab="meals" style="${fvBtn}">Meal plan ›</button>`;
+      return fvTitle(phqIco('calday'), "This Week's Dinners") + days + `<button class="fav-card-link" data-target-tab="family" data-subtab="meals" style="${fvBtn}">Meal plan ›</button>`;
     },
     wire(card) { fvWireMeals(card); },
   },
   cook_tonight: {
-    label: 'Cook Tonight', icon: '👩‍🍳', category: 'Meals', needs: ['screens'], configField: 'screen',
+    label: 'Cook Tonight', icon: phqIco('chef'), category: 'Meals', needs: ['screens'], configField: 'screen',
     fetch: (card, data) => fvLoadMeals(card, data),
     render(card, data) {
       const scr = (data.screens || []).find((x) => x.device_id === card.config.device_id);
       if (!scr) return `<p style="font-size:12px;color:var(--muted);margin:0">That screen no longer exists. Remove this card.</p>`;
       const m = data.fvMeals[mpIso(0) + '|dinner'];
-      if (!m) return fvTitle('👩‍🍳', 'Cook Tonight') + fvMuted('Nothing is planned for tonight yet. Plan it on the Tonight\'s Dinner card.');
-      if (!m.recipe_id) return fvTitle('👩‍🍳', escapeHtml(m.title)) + fvMuted('This meal has no recipe linked. Change it and pick a saved recipe to cook from it here.');
-      return fvTitle('👩‍🍳', escapeHtml(m.recipe_title || m.title)) + `
+      if (!m) return fvTitle(phqIco('chef'), 'Cook Tonight') + fvMuted('Nothing is planned for tonight yet. Plan it on the Tonight\'s Dinner card.');
+      if (!m.recipe_id) return fvTitle(phqIco('chef'), escapeHtml(m.title)) + fvMuted('This meal has no recipe linked. Change it and pick a saved recipe to cook from it here.');
+      return fvTitle(phqIco('chef'), escapeHtml(m.recipe_title || m.title)) + `
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary fv-cook-show" style="margin:0;padding:9px 12px;width:auto">Show on ${escapeHtml(scr.name || 'screen')}</button>
           <button class="btn fv-cook-shop" style="margin:0;padding:9px 12px;width:auto;background:var(--card);border:1px solid var(--border)">Add ingredients to shopping</button>
@@ -170,7 +170,7 @@ Object.assign(FAVORITE_CARD_DEFS, {
   },
 
   todo_checklist: {
-    label: 'To-Do Checklist', icon: '☑️', category: 'Lists', needs: [],
+    label: 'To-Do Checklist', icon: phqIco('tasks'), category: 'Lists', needs: [],
     async fetch(card, data) {
       const lists = fvArr(await fvOnce(data, 'todoLists', () => apiFetch('/api/todo-lists')));
       const id = fvSelectedList(card, lists);
@@ -179,8 +179,8 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
     render(card, data) {
       const t = data.fvTodo[card.id];
-      if (!t.lists.length) return fvTitle('☑️', 'To-Do Checklist') + fvMuted('Add a list in Settings → Built-in To-Do Lists first.');
-      return fvTitle('☑️', 'To-Do Checklist') + fvListSelect(card, t.lists, 'fv-todo-list')
+      if (!t.lists.length) return fvTitle(phqIco('tasks'), 'To-Do Checklist') + fvMuted('Add a list in Settings → Built-in To-Do Lists first.');
+      return fvTitle(phqIco('tasks'), 'To-Do Checklist') + fvListSelect(card, t.lists, 'fv-todo-list')
         + fvChecklistHtml(t.items, 'fv-todo-chk')
         + `<div style="display:flex;gap:6px;margin-top:6px"><input class="form-input fv-todo-input" placeholder="Add an item" style="flex:1;padding:8px 10px;font-size:13px"><button class="btn btn-primary fv-todo-add" style="margin:0;padding:8px 14px;width:auto">Add</button></div>`;
     },
@@ -202,7 +202,7 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   shopping_checklist: {
-    label: 'Shopping Checklist', icon: '🛒', category: 'Lists', needs: [],
+    label: 'Shopping Checklist', icon: phqIco('cart'), category: 'Lists', needs: [],
     async fetch(card, data) {
       const lists = fvArr(await fvOnce(data, 'shopLists', () => apiFetch('/api/shopping-lists')));
       const id = fvSelectedList(card, lists);
@@ -211,7 +211,7 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
     render(card, data) {
       const t = data.fvShop[card.id], doneCount = t.items.filter((i) => i.done).length;
-      return fvTitle('🛒', 'Shopping Checklist') + fvListSelect(card, t.lists, 'fv-shop-list')
+      return fvTitle(phqIco('cart'), 'Shopping Checklist') + fvListSelect(card, t.lists, 'fv-shop-list')
         + fvChecklistHtml(t.items, 'fv-shop-chk')
         + `<div style="display:flex;gap:6px;margin-top:6px"><input class="form-input fv-shop-input" placeholder="Add an item" style="flex:1;padding:8px 10px;font-size:13px"><button class="btn btn-primary fv-shop-add" style="margin:0;padding:8px 14px;width:auto">Add</button></div>`
         + (doneCount ? `<button class="fv-shop-clear" style="${fvBtn}">Clear ${doneCount} checked</button>` : '');
@@ -233,14 +233,14 @@ Object.assign(FAVORITE_CARD_DEFS, {
       });
       const clr = root.querySelector('.fv-shop-clear');
       if (clr) clr.addEventListener('click', async () => {
-        if (!confirm('Remove the checked items from this list?')) return;
+        if (!await appConfirm('Remove the checked items from this list?')) return;
         await fvSend(`/api/shopping-list/clear-done?list=${encodeURIComponent(t.id)}`, {});
         renderFavoritesTab();
       });
     },
   },
   today_chores: {
-    label: 'Chore Checklist', icon: '🧹', category: 'Lists', needs: ['kids'], configField: 'kid',
+    label: 'Chore Checklist', icon: phqIco('broom'), category: 'Lists', needs: ['kids'], configField: 'kid', tile: favKidTile,
     render(card, data) {
       const kid = ((data.chart && data.chart.kids) || []).find((k) => k.id === card.config.kid_id);
       if (!kid) return `<p style="font-size:12px;color:var(--muted);margin:0">That kid no longer exists. Remove this card.</p>`;
@@ -248,10 +248,10 @@ Object.assign(FAVORITE_CARD_DEFS, {
       const row = (c) => {
         const blocked = c.photo_required && !c.proof_photo && !c.done;
         return `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;${blocked ? 'opacity:.6;' : 'cursor:pointer;'}${c.done ? 'text-decoration:line-through;opacity:.55' : ''}">
-          <input type="checkbox" class="fv-chore-chk" data-id="${c.instance_id}" ${c.done ? 'checked' : ''} ${blocked ? 'disabled' : ''} style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0">
-          <span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(c.icon || '')} ${escapeHtml(c.title)}${c.overdue ? ' <span style="color:#fbbf24;font-size:11px">from earlier</span>' : ''}${blocked ? ' <span style="font-size:11px;color:var(--muted)">📷 needs a photo</span>' : ''}</span></label>`;
+          <input type="checkbox" class="fv-chore-chk tick" data-id="${c.instance_id}" ${c.done ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
+          <span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(c.icon || '')} ${escapeHtml(c.title)}${c.overdue ? ' <span style="color:#fbbf24;font-size:11px">from earlier</span>' : ''}${blocked ? ' <span style="font-size:12.5px;color:var(--muted)">' + phqIco('camera') + ' needs a photo</span>' : ''}</span></label>`;
       };
-      return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div style="font-weight:600;font-size:12.5px;color:${kid.color || 'inherit'}">${escapeHtml(kid.avatar || '🙂')} ${escapeHtml(kid.name)}'s chores</div><div style="font-size:11px;color:var(--muted)">${chores.length ? `${done} of ${chores.length} done` : ''}</div></div>`
+      return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div class="fav-t" style="color:${kid.color || 'inherit'}">${escapeHtml(kid.name)}'s chores</div><div style="font-size:12.5px;color:var(--muted)">${chores.length ? `${done} of ${chores.length} done` : ''}</div></div>`
         + (chores.length ? chores.map(row).join('') : fvMuted('No chores today.'));
     },
     wire(card) {
@@ -266,9 +266,9 @@ Object.assign(FAVORITE_CARD_DEFS, {
   },
 
   quick_event: {
-    label: 'Quick Event', icon: '🗓️', category: 'Quick actions', needs: [],
+    label: 'Quick Event', icon: phqIco('cal'), category: 'Quick actions', needs: [],
     render() {
-      return fvTitle('🗓️', 'Add an Event') + `
+      return fvTitle(phqIco('cal'), 'Add an Event') + `
         <input class="form-input fv-ev-title" placeholder="e.g. Dentist" maxlength="120" style="width:100%;padding:8px 10px;font-size:13px">
         <div style="display:flex;gap:6px;margin-top:6px">
           <input type="date" class="form-input fv-ev-date" value="${todayStr()}" style="flex:1;padding:8px;font-size:13px;min-width:0">
@@ -295,10 +295,10 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   quick_reminder: {
-    label: 'Weekly Reminder', icon: '⏰', category: 'Quick actions', needs: [],
+    label: 'Weekly Reminder', icon: phqIco('alarm'), category: 'Quick actions', needs: [],
     render() {
       const today = new Date().getDay();
-      return fvTitle('⏰', 'Add a Weekly Reminder') + `
+      return fvTitle(phqIco('alarm'), 'Add a Weekly Reminder') + `
         <input class="form-input fv-rem-text" placeholder="e.g. Take out the trash" maxlength="120" style="width:100%;padding:8px 10px;font-size:13px">
         <div style="display:flex;gap:4px;margin-top:6px">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => `<button type="button" class="fv-rem-dow" data-dow="${i}" aria-pressed="${i === today}" style="flex:1;padding:8px 0;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:${i === today ? 'var(--accent)' : 'var(--card)'};color:${i === today ? '#fff' : 'var(--text)'}">${l}</button>`).join('')}</div>
         ${fvMuted('Shows on the screens each week on the days you pick.')}
@@ -327,10 +327,10 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   quick_messages: {
-    label: 'One-tap Messages', icon: '📣', category: 'Quick actions', needs: [],
+    label: 'One-tap Messages', icon: phqIco('megaphone'), category: 'Quick actions', needs: [],
     render(card) {
       const msgs = fvMessages(card);
-      return fvTitle('📣', 'One-tap Messages') + `<div style="display:flex;flex-wrap:wrap;gap:6px">${msgs.map((m, i) => `<button class="btn fv-msg-send" data-i="${i}" style="margin:0;padding:9px 12px;width:auto;background:var(--card);border:1px solid var(--border)">${escapeHtml(m)}</button>`).join('')}</div>
+      return fvTitle(phqIco('megaphone'), 'One-tap Messages') + `<div style="display:flex;flex-wrap:wrap;gap:6px">${msgs.map((m, i) => `<button class="btn fv-msg-send" data-i="${i}" style="margin:0;padding:9px 12px;width:auto;background:var(--card);border:1px solid var(--border)">${escapeHtml(m)}</button>`).join('')}</div>
         <button class="fv-msg-edit" style="${fvBtn}">Edit messages ›</button>`;
     },
     wire(card) {
@@ -362,9 +362,9 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   add_photo: {
-    label: 'Add a Photo', icon: '📷', category: 'Quick actions', needs: [],
+    label: 'Add a Photo', icon: phqIco('camera'), category: 'Quick actions', needs: [],
     render() {
-      return fvTitle('📷', 'Add a Photo') + fvMuted('Take or choose pictures to add to the photo slideshow.')
+      return fvTitle(phqIco('camera'), 'Add a Photo') + fvMuted('Take or choose pictures to add to the photo slideshow.')
         + `<input type="file" class="fv-photo-file" accept="image/*" multiple style="display:none">
         <button class="btn btn-primary fv-photo-pick" style="margin-top:8px;padding:9px">Choose photos</button>`;
     },
@@ -385,23 +385,28 @@ Object.assign(FAVORITE_CARD_DEFS, {
           if (!fvBad(r)) ok++;
         }
         pick.disabled = false; pick.textContent = 'Choose photos'; file.value = '';
-        showToast(ok === files.length ? `📷 Added ${ok === 1 ? '1 photo' : ok + ' photos'}` : `Added ${ok} of ${files.length}. Some could not be added.`);
+        showToast(ok === files.length ? `Added ${ok === 1 ? '1 photo' : ok + ' photos'}` : `Added ${ok} of ${files.length}. Some could not be added.`);
       });
     },
   },
 
   screens_attention: {
-    label: 'Screens Needing Attention', icon: '🩺', category: 'At a glance', needs: [],
-    async fetch(card, data) { data.fvHealth = await fvOnce(data, 'health', () => apiFetch('/api/screen-health')); },
+    label: 'Screens Needing Attention', icon: phqIco('health'), category: 'At a glance', needs: [],
+    async fetch(card, data) {
+      data.fvHealth = await fvOnce(data, 'health', () => apiFetch('/api/screen-health'));
+      const list = await fvOnce(data, 'screensNow', () => apiFetch('/api/screens'));      // which ones have a display page open: the same count as on the Screens page
+      if (Array.isArray(list)) SH_ONLINE = Object.fromEntries(list.map((s) => [s.device_id, !!s.online]));
+    },
     render(card, data) {
       const h = data.fvHealth;
-      if (fvBad(h) || !Array.isArray(h.screens)) return fvTitle('🩺', 'Screens') + fvMuted('Could not read the screens\' health right now.');
+      if (fvBad(h) || !Array.isArray(h.screens)) return fvTitle(phqIco('health'), 'Screens') + fvMuted('Could not read the screens\' health right now.');
       const shown = h.screens.filter((s) => s.status === 'stuck' || s.status === 'repaired');
-      const head = `<div class="fav-card-link" data-target-tab="displays" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span style="font-weight:600;font-size:12.5px">🩺 Screens</span><span style="font-size:12px;color:${h.summary.stuck ? 'var(--danger)' : h.summary.repaired ? '#fbbf24' : '#34d399'};font-weight:600">${h.summary.stuck ? 'Needs attention' : h.summary.repaired ? 'Fixed itself recently' : (h.screens.length ? 'All good' : 'None yet')}</span></div>`;
-      if (!shown.length) return head + (h.screens.length ? fvMuted(`${h.screens.length === 1 ? '1 screen' : h.screens.length + ' screens'}${h.summary.off ? `, ${h.summary.off} not reporting` : ' running normally'}`) : '');
+      const dark = h.screens.filter(shIsDark).length;
+      const head = `<div class="fav-card-link" data-target-tab="displays" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span class="fav-t">Screens</span><span style="font-size:12px;color:${h.summary.stuck ? 'var(--danger)' : h.summary.repaired ? '#fbbf24' : dark ? 'var(--muted)' : '#34d399'};font-weight:600">${h.summary.stuck ? 'Needs attention' : h.summary.repaired ? 'Fixed itself recently' : (dark ? (dark === 1 ? '1 screen offline' : `${dark} screens offline`) : h.screens.length ? 'All good' : 'None yet')}</span></div>`;
+      if (!shown.length) return head + (h.screens.length ? fvMuted(`${h.screens.length === 1 ? '1 screen' : h.screens.length + ' screens'}${dark ? '' : ' running normally'}`) : '');
       return head + shown.map((s) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);margin-top:6px">
         <span style="width:9px;height:9px;border-radius:50%;flex-shrink:0;background:${s.status === 'stuck' ? '#f87171' : '#fbbf24'}"></span>
-        <div style="flex:1;min-width:0;font-size:13px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.name || s.device_id)}</div><div style="font-size:11px;color:var(--muted)">${s.status === 'stuck' ? `Display not drawing for ${s.stuck_minutes} min` : `Wi-Fi fixed itself ${s.health && s.health.repairs ? s.health.repairs.count7 : 1}×`}</div></div>
+        <div style="flex:1;min-width:0;font-size:13px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.name || s.device_id)}</div><div style="font-size:12.5px;color:var(--muted)">${s.status === 'stuck' ? `Display not drawing for ${s.stuck_minutes} min` : `Wi-Fi fixed itself ${s.health && s.health.repairs ? s.health.repairs.count7 : 1}×`}</div></div>
         ${s.status === 'stuck' ? `<button class="btn fv-att-reload" data-id="${escapeHtml(s.device_id)}" style="margin:0;padding:7px 10px;width:auto;font-size:12px">Reload</button>` : ''}</div>`).join('');
     },
     wire(card) {
@@ -416,16 +421,16 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   update_available: {
-    label: 'Update Available', icon: '⬆️', category: 'At a glance', needs: [],
+    label: 'Update Available', icon: phqIco('up'), category: 'At a glance', needs: [],
     async fetch(card, data) { data.fvVersion = await fvOnce(data, 'version', () => apiFetch('/api/version-status')); },
     render(card, data) {
       const v = data.fvVersion;
-      if (fvBad(v) || !v.version) return fvTitle('⬆️', 'Version') + fvMuted('Could not check for updates right now.');
+      if (fvBad(v) || !v.version) return fvTitle(phqIco('up'), 'Version') + fvMuted('Could not check for updates right now.');
       const behind = (v.screens || []).filter((s) => s.outdated);
       const line = v.updateAvailable
         ? `<span style="color:#fbbf24;font-weight:600">Update available: ${escapeHtml(v.latest)}</span>`
         : `<span style="color:#34d399;font-weight:600">${v.checked ? 'Up to date' : 'Not checked yet'}</span>`;
-      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:600;font-size:12.5px">⬆️ Version</span><span style="font-size:12px">${line}</span></div>`
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="fav-t">Version</span><span style="font-size:12px">${line}</span></div>`
         + fvMuted(`This device runs ${escapeHtml(v.version)}${v.beta ? ' (beta)' : ''}.`)
         + (v.updateAvailable && v.container ? fvMuted('Pull the new Docker image and restart the container to update.') : '')
         + (behind.length ? fvMuted(`Behind: ${behind.map((s) => escapeHtml(s.name)).join(', ')}`) : '');
@@ -466,24 +471,25 @@ function fvChkPick(card, lists) {
 const fvChkBtn = 'width:auto;margin:0;padding:6px 10px;background:var(--card);border:1px solid var(--border)';
 
 FAVORITE_CARD_DEFS.checklist = {
-  label: 'Checklist', icon: '✅', category: 'Lists', needs: [],
+  label: 'Checklist', icon: phqIco('check'), category: 'Lists', needs: [],
+  tile(card, data) { const p = FV_CHK.card === String(card.id) ? {} : fvChkPick(card, data.fvChk.lists); return { icon: (p.list && p.list.icon) || phqIco('check') }; },
   async fetch(card, data) {
     const r = await fvOnce(data, 'checklists', () => apiFetch('/api/checklists'));
     data.fvChk = fvBad(r) || !Array.isArray(r.lists) ? { lists: [], failed: true } : r;
   },
   render(card, data) {
     const c = data.fvChk, lists = c.lists;
-    if (c.failed) return fvTitle('✅', 'Checklist') + fvMuted('Could not load the checklists right now.');
+    if (c.failed) return fvTitle(phqIco('check'), 'Checklist') + fvMuted('Could not load the checklists right now.');
     if (FV_CHK.card === String(card.id)) return fvChkEditor(card, lists);
-    if (!lists.length) return fvTitle('✅', 'Checklist') + fvMuted('Make a checklist for things you do every day, like leaving the house for work. It clears itself each day.')
+    if (!lists.length) return fvTitle(phqIco('check'), 'Checklist') + fvMuted('Make a checklist for things you do every day, like leaving the house for work. It clears itself each day.')
       + `<button class="btn btn-primary fv-chk-edit" style="margin:8px 0 0;padding:8px 12px;width:auto">Make a checklist</button>`;
     const { shown, key, list } = fvChkPick(card, lists);
-    if (!list) return fvTitle('✅', 'Checklist') + fvMuted('No checklist is scheduled right now.') + `<button class="fv-chk-edit" style="${fvBtn}">Edit checklists</button>`;
+    if (!list) return fvTitle(phqIco('check'), 'Checklist') + fvMuted('No checklist is scheduled right now.') + `<button class="fv-chk-edit" style="${fvBtn}">Edit checklists</button>`;
     const sel = shown.length > 1
       ? `<select class="form-input fv-chk-list" data-key="${key}" style="width:auto;max-width:60%;padding:5px 8px;font-size:12px;margin:0 0 6px">${shown.map((l) => `<option value="${l.id}" ${l.id === list.id ? 'selected' : ''}>${l.active ? '● ' : ''}${escapeHtml(l.name)}</option>`).join('')}</select>` : '';
-    const rows = list.items.map((i) => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer;${i.done ? 'opacity:.55;text-decoration:line-through' : ''}"><input type="checkbox" class="fv-chk-item" data-id="${i.id}" ${i.done ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0"><span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(i.text)}</span></label>`).join('');
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><div style="font-weight:600;font-size:12.5px">${escapeHtml(list.icon || '✅')} ${shown.length > 1 ? 'Checklist' : escapeHtml(list.name)}</div><div style="font-size:11px;color:var(--muted)">${list.total ? `${list.done} of ${list.total} done` : ''}</div></div>`
-      + sel + (shown.length > 1 ? `<div style="font-weight:600;font-size:13px;margin-bottom:2px">${escapeHtml(list.name)}</div>` : '')
+    const rows = list.items.map((i) => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer;${i.done ? 'opacity:.55;text-decoration:line-through' : ''}"><input type="checkbox" class="fv-chk-item tick" data-id="${i.id}" ${i.done ? 'checked' : ''}><span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(i.text)}</span></label>`).join('');
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><div class="fav-t">${shown.length > 1 ? 'Checklist' : escapeHtml(list.name)}</div><div style="font-size:12.5px;color:var(--muted)">${list.total ? `${list.done} of ${list.total} done` : ''}</div></div>`
+      + sel + (shown.length > 1 ? `<div class="fav-t" style="margin-bottom:2px">${escapeHtml(list.name)}</div>` : '')
       + fvMuted(escapeHtml(fvChkWhen(list)))
       + (list.total ? rows : fvMuted('Nothing on this checklist yet.'))
       + (list.total && list.done === list.total ? `<p style="font-size:13px;color:#34d399;font-weight:600;margin:6px 0 0">All done ✓</p>` : '')
@@ -510,15 +516,15 @@ FAVORITE_CARD_DEFS.checklist = {
 function fvChkEditor(card, lists) {
   const l = lists.find((x) => String(x.id) === FV_CHK.sel) || lists[0] || null;
   FV_CHK.sel = l ? String(l.id) : '';
-  const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="font-weight:600;font-size:12.5px">✅ Edit checklists</div><button class="btn btn-primary fv-ce-done" style="margin:0;padding:6px 12px;width:auto">Done</button></div>`;
+  const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div class="fav-t">Edit checklists</div><button class="btn btn-primary fv-ce-done" style="margin:0;padding:6px 12px;width:auto">Done</button></div>`;
   const pick = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${lists.length ? `<select class="form-input fv-ce-pick" style="width:auto;max-width:60%;padding:5px 8px;font-size:12px;margin:0">${lists.map((x) => `<option value="${x.id}" ${l && x.id === l.id ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select>` : ''}<button class="btn fv-ce-new" style="${fvChkBtn}">+ New checklist</button></div>`;
   if (!l) return head + pick + fvMuted('Add your first checklist, then give it items.');
   const field = 'padding:7px 9px;font-size:13px;margin:0';
   const day = (n) => `<button type="button" class="fv-ce-day" data-d="${n}" aria-pressed="${l.days.includes(n)}" style="min-width:40px;padding:6px 4px;font-size:12px;border-radius:8px;cursor:pointer;border:1px solid var(--border);${l.days.includes(n) ? 'background:var(--accent);color:#fff' : 'background:var(--card);color:inherit'}">${FV_DOW[n]}</button>`;
-  const item = (i, k) => `<div style="display:flex;gap:4px;align-items:center;margin-bottom:4px"><input class="form-input fv-ce-item" data-id="${i.id}" maxlength="120" value="${escapeHtml(i.text)}" style="flex:1;min-width:0;${field}"><button class="icon-btn fv-ce-up" data-id="${i.id}" title="Move up" ${k === 0 ? 'disabled' : ''} style="width:26px;height:26px;font-size:12px">▲</button><button class="icon-btn fv-ce-down" data-id="${i.id}" title="Move down" ${k === l.items.length - 1 ? 'disabled' : ''} style="width:26px;height:26px;font-size:12px">▼</button><button class="icon-btn del fv-ce-del" data-id="${i.id}" title="Remove" style="width:26px;height:26px;font-size:12px">✕</button></div>`;
-  const lab = (t) => `<div style="font-size:11px;color:var(--muted);margin:10px 0 4px">${t}</div>`;
+  const item = (i) => `<div class="fv-ce-row" data-id="${i.id}" style="display:flex;gap:4px;align-items:center;margin-bottom:4px"><input class="form-input fv-ce-item" data-id="${i.id}" maxlength="120" value="${escapeHtml(i.text)}" style="flex:1;min-width:0;${field}">${l.items.length > 1 ? holdGripHtml() : ''}<button class="icon-btn del fv-ce-del" data-id="${i.id}" title="Remove" style="width:26px;height:26px;font-size:12px">✕</button></div>`;
+  const lab = (t) => `<div style="font-size:12.5px;color:var(--muted);margin:10px 0 4px">${t}</div>`;
   return head + pick
-    + `<div style="display:flex;gap:6px"><input class="form-input fv-ce-icon" maxlength="4" value="${escapeHtml(l.icon)}" placeholder="✅" aria-label="Icon" style="width:52px;text-align:center;${field}"><input class="form-input fv-ce-name" maxlength="60" value="${escapeHtml(l.name)}" aria-label="Name" style="flex:1;min-width:0;${field}"></div>`
+    + `<div style="display:flex;gap:6px"><input class="form-input fv-ce-icon" maxlength="4" value="${escapeHtml(l.icon)}" placeholder="" aria-label="Icon" style="width:52px;text-align:center;${field}"><input class="form-input fv-ce-name" maxlength="60" value="${escapeHtml(l.name)}" aria-label="Name" style="flex:1;min-width:0;${field}"></div>`
     + lab('Show it on')
     + `<div style="display:flex;gap:4px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(day).join('')}</div>`
     + `<div style="display:flex;gap:12px"><button class="fv-ce-days" data-set="1,2,3,4,5" style="${fvBtn}">Weekdays</button><button class="fv-ce-days" data-set="0,6" style="${fvBtn}">Weekends</button><button class="fv-ce-days" data-set="" style="${fvBtn}">Every day</button></div>`
@@ -528,7 +534,7 @@ function fvChkEditor(card, lists) {
     + `<div style="display:flex;gap:6px"><input type="date" class="form-input fv-ce-sdate" value="${l.start_date}" aria-label="First date" style="flex:1;min-width:0;${field}"><input type="date" class="form-input fv-ce-edate" value="${l.end_date}" aria-label="Last date" style="flex:1;min-width:0;${field}"></div>`
     + `<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" class="fv-ce-hide" ${l.hide_outside ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> Hide it outside these days and times</label>`
     + lab('Things to do')
-    + (l.items.length ? l.items.map(item).join('') : fvMuted('No items yet.'))
+    + (l.items.length ? '<div class="fv-ce-list" data-hold="fv-ce">' + l.items.map(item).join('') + '</div>' : fvMuted('No items yet.'))
     + `<div style="display:flex;gap:6px;margin-top:6px"><input class="form-input fv-ce-add-text" maxlength="120" placeholder="Add an item" style="flex:1;min-width:0;${field}"><button class="btn btn-primary fv-ce-add" style="margin:0;padding:7px 14px;width:auto">Add</button></div>`
     + `<button class="fv-ce-delete" style="${fvBtn};color:#f87171">Delete this checklist</button>`;
 }
@@ -564,8 +570,8 @@ function fvWireChkEditor(card, lists) {
     const r = await fvSend(`/api/checklist-items/${inp.dataset.id}`, { text: inp.value }, 'PUT');
     if (fvBad(r)) { fail(r); redraw(); }
   }));
-  const move = (cls, dir) => root.querySelectorAll(cls).forEach((b) => b.addEventListener('click', async () => { await fvSend(`/api/checklist-items/${b.dataset.id}/move`, { direction: dir }); redraw(); }));
-  move('.fv-ce-up', 'up'); move('.fv-ce-down', 'down');
+  const things = q('.fv-ce-list');
+  if (things && things.children.length > 1) wireHoldDrag(things, { items: () => [...things.children], drop: async (row) => { await fvSend(`/api/checklist-items/${row.dataset.id}/move`, { to: [...things.children].indexOf(row) }); redraw(); } });
   root.querySelectorAll('.fv-ce-del').forEach((b) => b.addEventListener('click', async () => { await fvSend(`/api/checklist-items/${b.dataset.id}`, {}, 'DELETE'); redraw(); }));
   fvWireAdd(root, 'fv-ce-add-text', 'fv-ce-add', async (text) => {
     const r = await fvSend(`/api/checklists/${l.id}/items`, { text });
@@ -573,7 +579,7 @@ function fvWireChkEditor(card, lists) {
     redraw(); return true;
   });
   q('.fv-ce-delete').addEventListener('click', async () => {
-    if (!confirm('Delete this checklist and everything on it?')) return;
+    if (!await appConfirm('Delete this checklist and everything on it?')) return;
     await fvSend(`/api/checklists/${l.id}`, {}, 'DELETE'); FV_CHK.sel = ''; redraw();
   });
 }
@@ -581,7 +587,7 @@ function fvWireChkEditor(card, lists) {
 // ── Camera Sound: whether each camera plays its sound on the wall screens that show it ──────────────────────────────────────────────────
 // One household choice per camera (the setting camera_sound, PUT /api/cameras/:id/sound). The Camera widget's speaker button and the widget's settings change the same choice.
 FAVORITE_CARD_DEFS.camera_sound = {
-  label: 'Camera Sound', icon: '🔊', category: 'Quick actions', needs: [],
+  label: 'Camera Sound', icon: phqIco('speaker'), category: 'Quick actions', needs: [],
   async fetch(card, data) {
     const [cams, settings] = await Promise.all([fvOnce(data, 'cameras', () => apiFetch('/api/cameras')), fvOnce(data, 'settings', () => apiFetch('/api/settings'))]);
     let map = {}; try { map = JSON.parse((settings && settings.camera_sound) || '{}') || {}; } catch { map = {}; }
@@ -589,9 +595,9 @@ FAVORITE_CARD_DEFS.camera_sound = {
   },
   render(card, data) {
     const { cams, map } = data.fvCamSound;
-    if (!cams.length) return fvTitle('🔊', 'Camera Sound') + fvMuted('Add a camera first, in Settings, Cameras.');
-    return fvTitle('🔊', 'Camera Sound') + fvMuted('Whether a camera plays its sound on the wall screens that show it.')
-      + cams.map((c) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;cursor:pointer"><span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(c.name)}</span><input type="checkbox" class="fv-cs-chk" data-id="${c.id}" ${map[c.id] ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0" aria-label="Sound on"></label>`).join('');
+    if (!cams.length) return fvTitle(phqIco('speaker'), 'Camera Sound') + fvMuted('Add a camera first, in Settings, Cameras.');
+    return fvTitle(phqIco('speaker'), 'Camera Sound') + fvMuted('Whether a camera plays its sound on the wall screens that show it.')
+      + cams.map((c) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;cursor:pointer"><span style="font-size:14px;min-width:0;overflow-wrap:anywhere">${escapeHtml(c.name)}</span><input type="checkbox" class="fv-cs-chk tick" data-id="${c.id}" ${map[c.id] ? 'checked' : ''} aria-label="Sound on"></label>`).join('');
   },
   wire(card) {
     const root = fvRoot(card);
@@ -608,7 +614,7 @@ FAVORITE_CARD_DEFS.camera_sound = {
 // Home Assistant devices, so it is left out when Home Assistant is not set up. Which tablet is shown is remembered on this device.
 const FV_ACT = { open: '' };          // the menu tile whose choices are showing
 FAVORITE_CARD_DEFS.tablet_actions = {
-  label: 'Actions', icon: '🎛️', category: 'Home Assistant', needs: [],
+  label: 'Actions', icon: phqIco('sliders'), category: 'Home Assistant', needs: [],
   async fetch(card, data) {
     const tablets = fvArr(await fvOnce(data, 'tabletActions', () => apiFetch('/api/tablet-actions')));
     const saved = fvSaved('fv_act_' + card.id), id = tablets.some((t) => t.id === saved) ? saved : (tablets[0] || {}).id;
@@ -618,17 +624,17 @@ FAVORITE_CARD_DEFS.tablet_actions = {
   },
   render(card, data) {
     const a = data.fvAct;
-    if (!a.tablets.length) return fvTitle('🎛️', 'Actions') + fvMuted('Make a tablet in Layout, Tablet and add Actions tiles to it. They show up here.');
+    if (!a.tablets.length) return fvTitle(phqIco('sliders'), 'Actions') + fvMuted('Make a tablet in Screens, Tablet and phone pages, and add Actions tiles to it. They show up here.');
     const sel = a.tablets.length > 1 ? `<select class="form-input fv-act-tablet" style="width:auto;max-width:60%;padding:5px 8px;font-size:12px;margin:0 0 6px">${a.tablets.map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === a.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>` : '';
-    if (a.failed) return fvTitle('🎛️', 'Actions') + sel + fvMuted('Could not load the actions right now.');
-    if (!a.tiles.length) return fvTitle('🎛️', 'Actions') + sel + fvMuted('This tablet has no Actions tiles that can be used here. Tiles with a lock in them, or that ask for the PIN, stay on the tablet.');
-    const btn = (v, extra, data_) => `<button type="button" class="fv-act-btn" ${data_} style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0;padding:9px 11px;border-radius:12px;cursor:pointer;color:var(--text);border:1px solid ${v.on ? 'var(--accent)' : 'var(--border)'};background:${v.on ? 'color-mix(in srgb, var(--accent) 16%, var(--card))' : 'var(--bg)'}${extra}"><span style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;max-width:100%"><span style="width:18px;height:18px;flex:0 0 auto;display:inline-flex">${typeof tbSvg === 'function' ? tbSvg(v.icon) : ''}</span><span style="overflow-wrap:anywhere">${escapeHtml(v.label)}</span></span><span style="font-size:11px;color:var(--muted)">${escapeHtml(v.state)}</span></button>`;
+    if (a.failed) return fvTitle(phqIco('sliders'), 'Actions') + sel + fvMuted('Could not load the actions right now.');
+    if (!a.tiles.length) return fvTitle(phqIco('sliders'), 'Actions') + sel + fvMuted('This tablet has no Actions tiles that can be used here. Tiles with a lock in them, or that ask for the PIN, stay on the tablet.');
+    const btn = (v, extra, data_) => `<button type="button" class="fv-act-btn" ${data_} style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0;padding:9px 11px;border-radius:12px;cursor:pointer;color:var(--text);border:1px solid ${v.on ? 'var(--accent)' : 'var(--border)'};background:${v.on ? 'color-mix(in srgb, var(--accent) 16%, var(--card))' : 'var(--bg)'}${extra}"><span style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;max-width:100%"><span style="width:18px;height:18px;flex:0 0 auto;display:inline-flex">${typeof tbSvg === 'function' ? tbSvg(v.icon) : ''}</span><span style="overflow-wrap:anywhere">${escapeHtml(v.label)}</span></span><span style="font-size:12.5px;color:var(--muted)">${escapeHtml(v.state)}</span></button>`;
     const tiles = a.tiles.map((t) => {
       const v = tmActionView(t, a.ents, a.state), main = btn(v, '', `data-tile="${escapeHtml(t.id)}"`);
       const choices = v.mode === 'menu' && FV_ACT.open === t.id ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${v.choices.map((c) => `<button type="button" class="fv-act-choice" data-tile="${escapeHtml(t.id)}" data-index="${c.index}" style="padding:6px 10px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;cursor:pointer">${escapeHtml(c.label)}</button>`).join('')}</div>` : '';
       return `<div style="min-width:0">${main}${choices}</div>`;
     }).join('');
-    return fvTitle('🎛️', 'Actions') + sel + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${tiles}</div>`;
+    return fvTitle(phqIco('sliders'), 'Actions') + sel + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${tiles}</div>`;
   },
   wire(card, data) {
     const root = fvRoot(card), a = data.fvAct;

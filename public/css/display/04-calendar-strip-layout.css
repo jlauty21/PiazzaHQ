@@ -474,3 +474,40 @@
     #demo-ended .demo-cta { margin-top:8px; display:inline-block; padding:12px 22px; border-radius:10px;
       background:#4A90D9; color:#fff; font-weight:700; font-size:16px; text-decoration:none; }
 
+
+    /* Days with hours (js/display/25-calendar-days.js) */
+    .w-minical-days { --cd-line:rgba(128,128,128,0.28); --cd-side:calc(var(--cal-font) * 3.6); height:100%; display:flex; flex-direction:column; font-size:var(--cal-font); color:var(--text); }
+    .w-minical-days .cd-add { margin-left:auto; font-size:calc(var(--cal-font) * 2); }
+    .cd-people { flex:none; display:flex; gap:calc(var(--cal-font) * 0.7); margin-bottom:calc(var(--cal-font) * 0.6); }
+    .cd-person { position:relative; flex:1; min-width:0; overflow:hidden; display:flex; align-items:center; gap:calc(var(--cal-font) * 0.5); padding:calc(var(--cal-font) * 0.3); border-radius:99px; }
+    .cd-person-bar { position:absolute; left:0; top:0; bottom:0; }
+    .cd-person > span { position:relative; }
+    .cd-person-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+    .cd-person-n { padding-right:calc(var(--cal-font) * 0.6); font-variant-numeric:tabular-nums; }
+    .w-minical-days .profile-avatar-d { width:calc(var(--cal-font) * 1.6) !important; height:calc(var(--cal-font) * 1.6) !important; font-size:calc(var(--cal-font) * 0.9) !important; }
+    .cd-heads, .cd-bars { flex:none; display:grid; align-items:center; grid-template-columns:repeat(var(--cd-n),minmax(0,1fr)); margin-left:var(--cd-side); }
+    .cd-head { padding:calc(var(--cal-font) * 0.2) calc(var(--cal-font) * 0.4); font-size:calc(var(--cal-font) * 1.35); white-space:nowrap; overflow:hidden; }
+    .cd-head b { font-weight:600; }
+    .cd-head.today b { display:inline-block; min-width:1.65em; line-height:1.65em; text-align:center; border-radius:99px; background:#d23a3a; color:#fff; }
+    .cd-bars { row-gap:2px; padding-bottom:calc(var(--cal-font) * 0.35); }
+    .cd-bar { min-width:0; margin:0 2px; padding:calc(var(--cal-font) * 0.12) calc(var(--cal-font) * 0.5); border-radius:calc(var(--cal-font) * 0.4); background:var(--cd-line); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .cd-more { padding:0 calc(var(--cal-font) * 0.5); color:var(--text2); }
+    .cd-body { position:relative; flex:1; min-height:0; margin-top:calc(var(--cal-font) * 0.6); }
+    .cd-lines { position:absolute; inset:0; font-size:var(--cal-font); }
+    .cd-hour { position:absolute; left:0; right:0; }
+    .cd-hour::before { content:''; position:absolute; left:var(--cd-side); right:0; border-top:1px solid var(--cd-line); }
+    .cd-hour span { position:absolute; width:calc(var(--cd-side) - var(--cal-font) * 0.6); text-align:right; line-height:1; transform:translateY(-50%); color:var(--text2); font-size:0.95em; white-space:nowrap; }
+    .cd-cols { position:absolute; top:0; bottom:0; right:0; left:var(--cd-side); display:grid; grid-template-columns:repeat(var(--cd-n),minmax(0,1fr)); }
+    .cd-day { position:relative; border-left:1px solid var(--cd-line); }
+    .cd-ev { position:absolute; padding:1px 2px; }
+    .cd-ev-in { position:relative; height:100%; overflow:hidden; padding:calc(var(--cal-font) * 0.15) calc(var(--cal-font) * 0.45); border-radius:calc(var(--cal-font) * 0.45); background:var(--cd-line); line-height:1.25; }
+    .cd-ev-name { font-weight:600; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow-wrap:break-word; }
+    .cd-ev-when, .cd-ev-loc { font-size:0.92em; opacity:0.88; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .cd-ev-in .profile-avatar-d { box-shadow:inset 0 0 0 2em rgba(0,0,0,0.2); float:right; margin-left:calc(var(--cal-font) * 0.3); }
+    .cd-one, .cd-one * { white-space:nowrap; }
+    .cd-one { display:flex; align-items:center; gap:calc(var(--cal-font) * 0.4); padding-top:0; padding-bottom:0; }
+    .cd-one .cd-ev-name { display:block; flex:none; max-width:100%; text-overflow:ellipsis; }
+    .cd-one .cd-ev-when { min-width:0; }
+    .cd-one .profile-avatar-d, .cd-narrow .profile-avatar-d, .cd-one.cd-narrow .cd-ev-when { display:none; }
+    .cd-now { position:absolute; left:0; right:0; border-top:2px solid #d23a3a; pointer-events:none; z-index:2; }
+    .cd-now::before { content:''; position:absolute; left:-5px; top:-6px; width:10px; height:10px; border-radius:50%; background:#d23a3a; }

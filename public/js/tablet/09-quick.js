@@ -47,7 +47,7 @@ async function tbAddChoreSheet(tile) {
 async function tbStickerSheet(tile) {
   let kids = [];
   const sh = tbCardSheet(tile.label || 'Stickers', ['chores'], load);
-  const draw = () => { sh.body.innerHTML = kids.length ? kids.map((k) => `<div class="tb-kid" style="--kc:${tbEsc(tbColor(k.color) || k.color || 'var(--accent)')}"><div class="tb-kidhead"><span class="tb-av" aria-hidden="true">${tbEsc(k.avatar || (k.name || '?').slice(0, 1))}</span><b>${tbEsc(k.name)}</b><span class="tb-kidn">⭐ ${tbEsc(k.stickerBalance || 0)}</span><button type="button" class="tb-btn primary" data-give="${tbEsc(k.id)}">Give a sticker</button></div></div>`).join('') : '<p class="tb-empty">Add a child in the app first.</p>'; };
+  const draw = () => { sh.body.innerHTML = kids.length ? kids.map((k) => `<div class="tb-kid" style="--kc:${tbEsc(tbColor(k.color) || k.color || 'var(--accent)')}"><div class="tb-kidhead"><span class="tb-av" aria-hidden="true">${tbEsc(k.avatar || (k.name || '?').slice(0, 1))}</span><b>${tbEsc(k.name)}</b><span class="tb-kidn">${phqIco('star')} ${tbEsc(k.stickerBalance || 0)}</span><button type="button" class="tb-btn primary" data-give="${tbEsc(k.id)}">Give a sticker</button></div></div>`).join('') : '<p class="tb-empty">Add a child in the app first.</p>'; };
   async function load() { kids = await tbLoadChart(); if (sh.alive()) draw(); }
   sh.body.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-give]'); if (!b) return;
@@ -63,8 +63,8 @@ async function tbRewardSheet(tile) {
   const draw = () => {
     const k = kids.find((x) => String(x.id) === kid), bal = k ? Number(k.stickerBalance) || 0 : 0;
     const mine = rewards.filter((r) => r.active !== 0 && (!r.assignee || r.assignee === 'all' || String(r.assignee) === kid));
-    sh.body.innerHTML = `<div class="tb-segs">${kids.map((x) => `<button type="button" class="tb-seg${String(x.id) === kid ? ' on' : ''}" data-kid="${tbEsc(x.id)}">${tbEsc(x.avatar || '')} ${tbEsc(x.name)} · ⭐ ${tbEsc(x.stickerBalance || 0)}</button>`).join('')}</div>
-      <ul class="tb-itemlist">${mine.length ? mine.map((r) => `<li><button type="button" class="tb-rowchk" data-reward="${tbEsc(r.id)}" ${bal < r.star_cost ? 'aria-disabled="true"' : ''}><span class="tb-av">${tbEsc(r.icon || '🎁')}</span><span class="tb-rowtext">${tbEsc(r.title)}<small>${bal < r.star_cost ? '<span>Needs</span> ' + (r.star_cost - bal) + ' <span>more</span>' : '<span>Enough stars</span>'}</small></span><b>⭐ ${tbEsc(r.star_cost)}</b></button></li>`).join('') : '<li class="tb-empty">No rewards for this child yet.</li>'}</ul>`;
+    sh.body.innerHTML = `<div class="tb-segs">${kids.map((x) => `<button type="button" class="tb-seg${String(x.id) === kid ? ' on' : ''}" data-kid="${tbEsc(x.id)}">${tbEsc(x.avatar || '')} ${tbEsc(x.name)} · ${phqIco('star')} ${tbEsc(x.stickerBalance || 0)}</button>`).join('')}</div>
+      <ul class="tb-itemlist">${mine.length ? mine.map((r) => `<li><button type="button" class="tb-rowchk" data-reward="${tbEsc(r.id)}" ${bal < r.star_cost ? 'aria-disabled="true"' : ''}><span class="tb-av">${tbEsc(r.icon || '🎁')}</span><span class="tb-rowtext">${tbEsc(r.title)}<small>${bal < r.star_cost ? '<span>Needs</span> ' + (r.star_cost - bal) + ' <span>more</span>' : '<span>Enough stars</span>'}</small></span><b>${phqIco('star')} ${tbEsc(r.star_cost)}</b></button></li>`).join('') : '<li class="tb-empty">No rewards for this child yet.</li>'}</ul>`;
   };
   async function load() {
     const [c, r] = await Promise.all([tbLoadChart(), tbApi('/api/rewards')]);
@@ -99,8 +99,8 @@ TB_CARD_EXTRA.chores_progress = {
 TB_CARD_EXTRA.sticker_balances = {
   view(tile, base, wait) {
     const kids = tbKidsData(); if (!kids) return wait('Stickers', 'star');
-    const v = { ...base, label: tile.label || 'Stickers', icon: tile.icon || 'star', state: kids.length ? kids.map((k) => k.name + ' ⭐ ' + (k.stickerBalance || 0)).join(' · ') : 'No children yet', still: false };
-    if (tile.h >= 2 && kids.length) { v.state = ''; v.lines = kids.map((k) => ({ a: k.name, b: '⭐ ' + (k.stickerBalance || 0) })); }
+    const v = { ...base, label: tile.label || 'Stickers', icon: tile.icon || 'star', state: kids.length ? kids.map((k) => k.name + ' ' + (k.stickerBalance || 0)).join(' · ') : 'No children yet', still: false };
+    if (tile.h >= 2 && kids.length) { v.state = ''; v.lines = kids.map((k) => ({ a: k.name, b: String(k.stickerBalance || 0) })); }
     return v;
   },
   open: (tile) => tbStickerSheet(tile),
@@ -244,7 +244,7 @@ TB_CARD_EXTRA.countdown = {
     const c = tbCfg(tile), v = { ...base, label: tile.label || c.title || 'Countdown', icon: tile.icon || 'cal', still: true };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.date || '')) return { ...v, state: 'Choose a day in the tile options' };
     const p = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }, n = Math.round((p(c.date) - p(tbDayStr(0))) / 86400000);
-    return { ...v, bigText: n > 0 ? String(n) : n === 0 ? '🎉' : '✓', state: n > 1 ? n + ' days to go' : n === 1 ? '1 day to go' : n === 0 ? 'Today!' : 'Done', defColor: 'purple' };
+    return { ...v, bigText: n > 0 ? String(n) : '✓', state: n > 1 ? n + ' days to go' : n === 1 ? '1 day to go' : n === 0 ? 'Today!' : 'Done', defColor: 'purple' };
   },
 };
 TB_CARD_EXTRA.photos = {

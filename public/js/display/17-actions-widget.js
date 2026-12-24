@@ -81,7 +81,7 @@ document.addEventListener('click', (e) => {
 function renderActionsAdvancedSettings(w) {
   const fontPx = w.actFontPx || 16;
   return `<div class="was-row"><label>Tablet</label><select id="act-tablet"><option value="">Loading…</option></select></div>
-    <p class="was-hint">Shows that tablet's Actions tiles as buttons. Edit the tiles under Layout, Tablet. Tiles that ask for the PIN or have a lock in them stay on the tablet.</p>
+    <p class="was-hint">Shows that tablet's Actions tiles as buttons. Edit the tiles under Screens, Tablet and phone pages. Tiles that ask for the PIN or have a lock in them stay on the tablet.</p>
     <div class="was-row"><label>Heading</label><input type="text" id="act-title" maxlength="40" placeholder="(none)" value="${escapeHtmlD(w.actTitle || '')}"></div>
     <div class="was-row"><label>Text size (px)</label><input type="range" id="act-font" min="10" max="48" step="1" value="${fontPx}"><span id="act-font-val">${fontPx}px</span></div>`;
 }

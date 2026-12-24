@@ -123,8 +123,8 @@
     .rot-edit > span { padding:7px 12px; }
     .rot-member { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
     .rot-member-name { flex:1; }
-    .rot-member button, .rot-out { background:rgba(255,255,255,0.12); color:#e8edf5; border:0; border-radius:8px; padding:8px 12px; font-size:14px; }
-    .rot-member button:disabled { opacity:.3; }
+    .rot-out { background:rgba(255,255,255,0.12); color:#e8edf5; border:0; border-radius:8px; padding:8px 12px; font-size:14px; }
+    .rot-member.hold-lift, .fls-row.hold-lift { background:#26304a !important; border-radius:10px; } #widget-advanced-panel .hold-grip, #screen-settings-overlay .hold-grip { width:48px; height:48px; color:#a8b2c4; }
     #widget-advanced-body .rot-days { display: flex; gap: 4px; flex-wrap: wrap; }
 #widget-advanced-body .rot-day { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: inherit; padding: 6px 9px; font-size: 13px; cursor: pointer; }
 #widget-advanced-body .rot-day.on { background: var(--accent, #4a90d9); border-color: transparent; color: #fff; }
