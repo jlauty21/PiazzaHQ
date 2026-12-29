@@ -1,7 +1,7 @@
 // ── More Favorites cards ─────────────────────────────────────────────────────
-// Twelve cards added to FAVORITE_CARD_DEFS (02-formatting.js): meals (Tonight's Dinner, This Week's Dinners, Cook Tonight), lists you can tick off (To-Do Checklist,
-// Shopping Checklist), quick adds (Quick Event, Weekly Reminder, One-tap Messages, Add a Photo), a kid's chores for today (Chore Checklist), and two at-a-glance cards (Screens Needing
-// Attention, Update Available). Each card says what it needs by a fetch(card, data) that runs before the tab is drawn (renderFavoritesTab waits for them), and acts through the
+// Fourteen cards added to FAVORITE_CARD_DEFS (02-formatting.js): meals (Tonight's Dinner, This Week's Dinners, Cook Tonight), lists you can tick off (To-Do Checklist,
+// Shopping Checklist), quick adds (Quick Event, Quick Reminder, One-tap Messages, Add a Photo), a kid's chores for today (Chore Checklist), and at-a-glance cards (Screens Needing
+// Attention, Update Available, Restart Display, and Weather Alert, which is only there while there is one: hidden(card, data)). Each card says what it needs by a fetch(card, data) that runs before the tab is drawn (renderFavoritesTab waits for them), and acts through the
 // same API the rest of the app uses. A card that is being typed into (FV_EDIT, or any input with focus) is not redrawn by the 15-second refresh.
 const FV_EDIT = { key: '' };          // the inline meal editor that is open: "<card id>|<date>|<slot>"
 
@@ -295,13 +295,15 @@ Object.assign(FAVORITE_CARD_DEFS, {
     },
   },
   quick_reminder: {
-    label: 'Weekly Reminder', icon: phqIco('alarm'), category: 'Quick actions', needs: [],
+    label: 'Quick Reminder', icon: phqIco('alarm'), category: 'Quick actions', needs: [],
     render() {
       const today = new Date().getDay();
-      return fvTitle(phqIco('alarm'), 'Add a Weekly Reminder') + `
+      return fvTitle(phqIco('alarm'), 'Add a Reminder') + `
         <input class="form-input fv-rem-text" placeholder="e.g. Take out the trash" maxlength="120" style="width:100%;padding:8px 10px;font-size:13px">
-        <div style="display:flex;gap:4px;margin-top:6px">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => `<button type="button" class="fv-rem-dow" data-dow="${i}" aria-pressed="${i === today}" style="flex:1;padding:8px 0;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:${i === today ? 'var(--accent)' : 'var(--card)'};color:${i === today ? '#fff' : 'var(--text)'}">${l}</button>`).join('')}</div>
-        ${fvMuted('Shows on the screens each week on the days you pick.')}
+        <div style="display:flex;gap:4px;margin-top:6px">${[['week', 'Every week'], ['once', 'Once']].map(([k, l]) => `<button type="button" class="fv-rem-kind" data-kind="${k}" aria-pressed="${k === 'week'}" style="flex:1;padding:8px 0;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:${k === 'week' ? 'var(--accent)' : 'var(--card)'};color:${k === 'week' ? '#fff' : 'var(--text)'}">${l}</button>`).join('')}</div>
+        <input type="date" class="form-input fv-rem-date" value="${mpIso(1)}" min="${mpIso(0)}" aria-label="Date" style="display:none;width:100%;padding:8px 10px;font-size:13px;margin-top:6px">
+        <div class="fv-rem-days" style="display:flex;gap:4px;margin-top:6px">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => `<button type="button" class="fv-rem-dow" data-dow="${i}" aria-pressed="${i === today}" style="flex:1;padding:8px 0;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:${i === today ? 'var(--accent)' : 'var(--card)'};color:${i === today ? '#fff' : 'var(--text)'}">${l}</button>`).join('')}</div>
+        <p class="fv-rem-note" style="font-size:12px;color:var(--muted);margin:2px 0 0">Shows on the screens each week on the days you pick.</p>
         <button class="btn btn-primary fv-rem-add" style="margin-top:6px;padding:9px">Add reminder</button>`;
     },
     wire(card) {
@@ -311,13 +313,23 @@ Object.assign(FAVORITE_CARD_DEFS, {
         const on = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-pressed', String(on)); b.style.background = on ? 'var(--accent)' : 'var(--card)'; b.style.color = on ? '#fff' : 'var(--text)';
       }));
+      let once = false;
+      root.querySelectorAll('.fv-rem-kind').forEach((b) => b.addEventListener('click', () => {
+        once = b.dataset.kind === 'once';
+        root.querySelectorAll('.fv-rem-kind').forEach((x) => { const on = x === b; x.setAttribute('aria-pressed', String(on)); x.style.background = on ? 'var(--accent)' : 'var(--card)'; x.style.color = on ? '#fff' : 'var(--text)'; });
+        root.querySelector('.fv-rem-days').style.display = once ? 'none' : 'flex';
+        root.querySelector('.fv-rem-date').style.display = once ? '' : 'none';
+        root.querySelector('.fv-rem-note').textContent = once ? 'Shows on the screens on that day only.' : 'Shows on the screens each week on the days you pick.';
+      }));
       const text = root.querySelector('.fv-rem-text'), btn = root.querySelector('.fv-rem-add');
       const go = async () => {
         const name = text.value.trim(), days = [...root.querySelectorAll('.fv-rem-dow[aria-pressed="true"]')].map((b) => Number(b.dataset.dow));
         if (!name) { showToast('Give the reminder a name first'); return; }
-        if (!days.length) { showToast('Pick at least one day of the week'); return; }
+        const date = root.querySelector('.fv-rem-date').value;
+        if (once && !date) { showToast('Pick a date'); return; }
+        if (!once && !days.length) { showToast('Pick at least one day of the week'); return; }
         btn.disabled = true;
-        const r = await fvSend('/api/reminders', { name, icon: '📌', icon_type: 'emoji', schedule_type: 'weekly', schedule_config: { daysOfWeek: days, weekInterval: 1, startDate: todayStr() } });
+        const r = await fvSend('/api/reminders', { name, icon: '📌', icon_type: 'emoji', ...(once ? { schedule_type: 'once', schedule_config: { startDate: date } } : { schedule_type: 'weekly', schedule_config: { daysOfWeek: days, weekInterval: 1, startDate: todayStr() } }) });
         btn.disabled = false;
         if (fvBad(r)) { showToast('❌ ' + ((r && r.error) || 'Could not add')); return; }
         showToast(`✅ Added "${name}"`); text.value = '';
@@ -434,6 +446,40 @@ Object.assign(FAVORITE_CARD_DEFS, {
         + fvMuted(`This device runs ${escapeHtml(v.version)}${v.beta ? ' (beta)' : ''}.`)
         + (v.updateAvailable && v.container ? fvMuted('Pull the new Docker image and restart the container to update.') : '')
         + (behind.length ? fvMuted(`Behind: ${behind.map((s) => escapeHtml(s.name)).join(', ')}`) : '');
+    },
+  },
+  // Only on Home while there is an alert. Until the alerts are switched on it says how, so it never looks as if adding it did nothing.
+  weather_alert: {
+    label: 'Weather Alert', icon: phqIco('warn'), category: 'At a glance', needs: [], comesAndGoes: 'On Home. Shows up while there is an alert.',
+    async fetch(card, data) { data.fvWx = await fvOnce(data, 'wxalerts', () => apiFetch('/api/weather-alerts/state')); },
+    hidden(card, data) { const w = data.fvWx; return fvBad(w) || (w.enabled && !fvArr(w.active).length); },
+    render(card, data) {
+      const w = data.fvWx;
+      if (fvBad(w)) return '';
+      if (!w.enabled) return fvTitle('', 'Weather Alert') + fvMuted('Weather alerts are off. Turn them on and this card appears when there is one. United States only.') + `<button class="fv-wx-setup" style="${fvBtn}">Turn on in Settings ›</button>`;
+      return fvArr(w.active).map((a, i) => `<div style="${i ? 'border-top:1px solid var(--border);margin-top:8px;padding-top:8px' : ''}"><div class="fav-t" style="color:var(--danger)">${escapeHtml(a.event || 'Weather Alert')}</div>${a.body ? `<p style="font-size:12.5px;color:var(--text);margin:3px 0 0;overflow-wrap:anywhere">${escapeHtml(String(a.body).slice(0, 220))}</p>` : ''}</div>`).join('');
+    },
+    wire(card) {
+      const b = fvRoot(card) && fvRoot(card).querySelector('.fv-wx-setup');
+      if (b) b.addEventListener('click', () => { _settingsOpenNext = 'Severe Weather Alerts'; document.querySelector('.tab[data-tab="settings"]').click(); });
+    },
+  },
+  restart_display: {
+    label: 'Restart Display', icon: phqIco('refresh'), category: 'Quick actions', needs: ['screens'],
+    render(card, data) {
+      const list = fvArr(data.screens);
+      return fvTitle('', 'Restart Display') + fvMuted(list.length ? 'Opens the wall page again when a screen is stuck.' : 'No screens yet.')
+        + (list.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${list.map((s) => `<button class="btn fv-restart" data-id="${escapeHtml(s.device_id)}" style="margin:0;padding:9px 12px;width:auto;background:var(--card);border:1px solid var(--border);${s.online ? '' : 'color:var(--muted)'}">${escapeHtml(s.name || 'Unnamed display')}</button>`).join('')}</div>` : '');
+    },
+    wire(card) {
+      const root = fvRoot(card);
+      if (!root) return;
+      root.querySelectorAll('.fv-restart').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        const r = await fvSend(`/api/screens/${encodeURIComponent(b.dataset.id)}/reload-display`, {}).catch(() => null);
+        b.disabled = false;
+        showToast(!fvBad(r) && r.delivered ? 'Restarting the display…' : (r && r.error) || 'That screen is not answering. Check that it is on.');
+      }));
     },
   },
 });

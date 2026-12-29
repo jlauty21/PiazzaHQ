@@ -2,7 +2,7 @@
 // Camera streaming: the managed go2rtc helper (download, start / stop / reload, config), the camera list routes, live frames and the browser WebSocket proxy.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/cameras.test.js and test/unit/camera-pure.test.js.
-module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSocketClient, app, demoCleanText, dataPath, db, extractZip, requestIsRemote, remoteGateEnabled, findRemoteSession, broadcastUpdate, downloadFile, getSetting, haWsRequest, URL, spawn }) {
+module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSocketClient, app, demoCleanText, dataPath, db, extractZip, requestIsRemote, remoteGateEnabled, findRemoteSession, broadcastUpdate, downloadFile, getSetting, haWsRequest, haRequest, URL, spawn }) {
   // The "camera" layout widget shows a live RTSP / ONVIF / Home Assistant camera
   // on the wall. Browsers can't play RTSP, so a local go2rtc process ingests each
   // camera once and repackages it (WebRTC / MSE / MJPEG) for the browser. go2rtc's
@@ -52,7 +52,9 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
   }
 
   const GO2RTC_BIN_NAME = IS_WIN ? 'go2rtc.exe' : 'go2rtc';
-  const GO2RTC_BIN_PATH = path.join(__dirname, 'bin', GO2RTC_BIN_NAME);
+  // bin/ next to server.js, where the installers put it. (Not src/bin: an update replaces src/, so the helper had to be downloaded again after every one.)
+  const GO2RTC_BIN_DIR = path.join(__dirname, '..', 'bin');
+  const GO2RTC_BIN_PATH = path.join(GO2RTC_BIN_DIR, GO2RTC_BIN_NAME);
   function go2rtcBinReady() { try { return fs.existsSync(GO2RTC_BIN_PATH); } catch { return false; } }
   const GO2RTC_CONFIG_PATH = dataPath('go2rtc.yaml');
   const GO2RTC_WEBRTC_PORT = 8555; // fixed local UDP port for WebRTC media (single-box case)
@@ -121,7 +123,7 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     _go2rtcDownloadPromise = (async () => {
       _go2rtcDownloading = true;
       const url = `https://github.com/AlexxIT/go2rtc/releases/download/${GO2RTC_VERSION}/${asset}`;
-      const binDir = path.join(__dirname, 'bin');
+      const binDir = GO2RTC_BIN_DIR;
       const tmp = path.join(binDir, `.go2rtc.download.${process.pid}`);
       try {
         fs.mkdirSync(binDir, { recursive: true });
@@ -209,6 +211,7 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
         if (!src) continue; // unresolvable — skip; widget shows offline
       }
       streams[`cam_${c.id}`] = src;
+      if (c.kind !== 'ha' && c.url_hd) streams[`cam_${c.id}_hd`] = c.url_hd;   // the sharper address for full screen; go2rtc only connects to it while someone watches
     }
     return streams;
   }
@@ -309,10 +312,10 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
       reloadCameraService();
     }
   }, 20 * 60 * 1000);
-  function go2rtcApi(method, pathname) {
+  function go2rtcApi(method, pathname, timeout = 4000) {
     return new Promise((resolve, reject) => {
       const req = http.request(
-        { host: '127.0.0.1', port: go2rtcPort(), path: pathname, method, timeout: 4000 },
+        { host: '127.0.0.1', port: go2rtcPort(), path: pathname, method, timeout },
         (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => {
           if (r.statusCode >= 400) return reject(new Error('go2rtc ' + r.statusCode));
           try { resolve(d ? JSON.parse(d) : null); } catch { resolve(null); }
@@ -324,7 +327,7 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     });
   }
 
-  // WebSocket reverse-proxy: /api/camera/:id/ws  <->  ws://127.0.0.1:<port>/api/ws?src=cam_<id>
+  // WebSocket reverse-proxy: /api/camera/:id/ws  <->  ws://127.0.0.1:<port>/api/ws?src=cam_<id>   (with ?q=hd: cam_<id>_hd, the address for full screen)
   let _camWss = null;
   function attachCameraWsProxy(server) {
     if (!WebSocketClient || _camWss) return;
@@ -332,22 +335,28 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     if (!WSS) return;
     _camWss = new WSS({ noServer: true });
     server.on('upgrade', (req, socket, head) => {
-      let pathname;
-      try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { return; }
+      let pathname, wantHd;
+      try { const u = new URL(req.url, 'http://localhost'); pathname = u.pathname; wantHd = u.searchParams.get('q') === 'hd'; } catch { return; }
       const m = pathname.match(/^\/api\/camera\/(\d+)\/ws$/);
       if (!m) return; // not ours — leave the socket for any other handler
       // Upgrades never pass through Express middleware, so the remote login
       // gate never sees them. Camera media stays off the remote path entirely.
       if (remoteGateEnabled(req) && (requestIsRemote(req) || !findRemoteSession(req))) { socket.destroy(); return; }
       const id = parseInt(m[1], 10);
-      if (!db.prepare(`SELECT id FROM cameras WHERE id = ?`).get(id)) { socket.destroy(); return; }
+      const cam = db.prepare(`SELECT * FROM cameras WHERE id = ?`).get(id);
+      if (!cam) { socket.destroy(); return; }
+      const src = `cam_${id}` + (wantHd && cam.kind !== 'ha' && cam.url_hd ? '_hd' : '');      // ?q=hd: the full-screen address, or the normal one when there is none
       _camWss.handleUpgrade(req, socket, head, (client) => {
         let upstream;
-        try { upstream = new WebSocketClient(`ws://127.0.0.1:${go2rtcPort()}/api/ws?src=cam_${id}`); }
+        try { upstream = new WebSocketClient(`ws://127.0.0.1:${go2rtcPort()}/api/ws?src=${src}`); }
         catch { try { client.close(); } catch {} return; }
         const closeBoth = () => { try { client.close(); } catch {} try { upstream.close(); } catch {} };
+        // The player sends its request the moment it is connected, which can be before go2rtc has answered here: keep it until then. (It used to be lost, and the picture stayed black.)
+        let early = [];
+        client.on('message', (d, isBinary) => { if (early) { if (early.length < 50) early.push([d, isBinary]); return; } try { upstream.send(d, { binary: isBinary }); } catch {} });
         upstream.on('open', () => {
-          client.on('message', (d, isBinary) => { try { upstream.send(d, { binary: isBinary }); } catch {} });
+          const q = early; early = null;
+          q.forEach(([d, isBinary]) => { try { upstream.send(d, { binary: isBinary }); } catch {} });
           upstream.on('message', (d, isBinary) => { try { client.send(d, { binary: isBinary }); } catch {} });
         });
         upstream.on('error', closeBoth);
@@ -433,7 +442,15 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     let host_hint = '';
     if (c.kind === 'ha') host_hint = c.url.slice(3);
     else { try { host_hint = new URL(c.url).host; } catch {} }
-    return { id: c.id, name: c.name, kind: c.kind, url_set: !!c.url, host_hint, created_at: c.created_at };
+    return { id: c.id, name: c.name, kind: c.kind, url_set: !!c.url, hd_set: c.kind !== 'ha' && !!c.url_hd, host_hint, created_at: c.created_at };
+  }
+
+  // The second address (url_hd) is optional and only for cameras with an address of their own: what a screen plays when the camera fills it. '' = none.
+  function validateHdUrl(kind, raw) {
+    const s = (raw || '').toString().trim();
+    if (!s || kind === 'ha') return { ok: true, value: '' };
+    const v = validateCameraUrl('url', s);
+    return v.ok ? v : { ok: false, error: 'The full-screen address does not look like a stream address.' };
   }
 
   app.get('/api/cameras', (req, res) => {
@@ -448,7 +465,9 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     const kind = b.kind === 'ha' ? 'ha' : 'url';
     const v = validateCameraUrl(kind, b.url);
     if (!v.ok) return res.status(400).json({ error: v.error });
-    const r = db.prepare(`INSERT INTO cameras (name, kind, url) VALUES (?, ?, ?)`).run(name, kind, v.value);
+    const hd = validateHdUrl(kind, b.url_hd);
+    if (!hd.ok) return res.status(400).json({ error: hd.error });
+    const r = db.prepare(`INSERT INTO cameras (name, kind, url, url_hd) VALUES (?, ?, ?, ?)`).run(name, kind, v.value, hd.value);
     broadcastUpdate('cameras');
     reloadCameraService();
     res.status(201).json(redactCamera(db.prepare(`SELECT * FROM cameras WHERE id = ?`).get(r.lastInsertRowid)));
@@ -473,6 +492,13 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
       sets.push('url=?'); vals.push(v.value);
     } else if (kind !== existing.kind) {
       return res.status(400).json({ error: 'Changing the source type needs a new URL' });
+    }
+    // url_hd: null removes the full-screen address, blank keeps the saved one (the form never gets to see it), text replaces it. A Home Assistant camera has none.
+    if (kind === 'ha' || b.url_hd === null) { if (existing.url_hd) { sets.push('url_hd=?'); vals.push(''); } }
+    else if (b.url_hd !== undefined) {
+      const hd = validateHdUrl(kind, b.url_hd);
+      if (!hd.ok) return res.status(400).json({ error: hd.error });
+      if (hd.value) { sets.push('url_hd=?'); vals.push(hd.value); }
     }
     if (!sets.length) return res.json(redactCamera(existing));
     vals.push(existing.id);
@@ -508,10 +534,30 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     res.json({ ok: true });
   });
 
+  // Does go2rtc get video from this stream? The plain list of streams names a camera whether or not it can be reached, so ask with video=all: go2rtc then connects, says what it got and
+  // hangs up. { ok, h265 }: h265 when that is the only video on offer, which many browsers cannot play. A stream it cannot open is an error here, not an answer.
+  async function probeStream(src) {
+    let s;
+    try { s = await go2rtcApi('GET', `/api/streams?src=${src}&video=all`, 12000); }
+    catch (e) { if (/^go2rtc (4|5)\d\d$/.test(e.message) || e.message === 'go2rtc timeout') return { ok: false }; throw e; }
+    const producers = ((s && (s[src] || s)) || {}).producers;
+    const got = (Array.isArray(producers) ? producers : []).filter((p) => p && !p.error);
+    const video = got.flatMap((p) => (Array.isArray(p.medias) ? p.medias : [])).filter((m) => /^video/.test(m)).join(' ');
+    return { ok: got.length > 0, h265: /H265/i.test(video) && !/H264|JPEG/i.test(video) };
+  }
+
   app.get('/api/cameras/:id/test', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const id = parseInt(req.params.id, 10);
-    if (!db.prepare(`SELECT id FROM cameras WHERE id = ?`).get(id)) return res.status(404).json({ error: 'Camera not found' });
+    const cam = db.prepare(`SELECT * FROM cameras WHERE id = ?`).get(id);
+    if (!cam) return res.status(404).json({ error: 'Camera not found' });
+    if (cam.kind === 'ha') {                                       // these play through Home Assistant, not go2rtc: ask it whether the camera is there
+      try {
+        const e = await haRequest('/api/states/' + encodeURIComponent(cam.url.slice(3)));
+        if (!e || !e.state || e.state === 'unavailable') return res.json({ ok: false, error: 'Home Assistant says this camera is not available.' });
+        return res.json({ ok: true });
+      } catch (e) { return res.json({ ok: false, error: e.status === 404 ? 'Home Assistant does not have this camera.' : e.status === 401 ? 'Home Assistant did not accept the saved token.' : 'Could not reach Home Assistant.' }); }
+    }
     const state = cameraServiceState();
     if (state === 'downloading') return res.json({ ok: false, error: 'Setting up the camera service — try again in a moment.' });
     if (state === 'unavailable') {
@@ -521,11 +567,10 @@ module.exports = function registerCamera({ path, http, fs, crypto, IS_WIN, WebSo
     }
     if (state === 'disabled') return res.json({ ok: false, error: 'The camera service is turned off in settings.' });
     try {
-      const info = await go2rtcApi('GET', `/api/streams?src=cam_${id}`);
-      const s = info && (info[`cam_${id}`] || info);
-      const producers = s && s.producers;
-      const online = Array.isArray(producers) && producers.some((p) => p && !p.error);
-      res.json(online ? { ok: true } : { ok: false, error: 'The camera service could not connect to this stream yet.' });
+      const [normal, hd] = await Promise.all([probeStream(`cam_${id}`), cam.url_hd ? probeStream(`cam_${id}_hd`) : null]);
+      if (!normal.ok) return res.json({ ok: false, error: 'The camera did not answer at this address.' });
+      if (hd && !hd.ok) return res.json({ ok: false, error: 'The full-screen address did not answer. Full screen shows the normal picture.' });
+      res.json(hd && hd.h265 ? { ok: true, note: 'The full-screen stream is H.265, which many screens cannot play. Choose H.264 in the camera.' } : { ok: true });
     } catch {
       res.json({ ok: false, error: 'The camera service is not responding.' });
     }

@@ -50,14 +50,15 @@
     }
     #camera-overlay-frame {
       width:100%; height:100%; max-width:96vw; max-height:92vh;
-      background:#000; border-radius:12px; overflow:hidden;
+      position:relative; background:#000; border-radius:12px; overflow:hidden;
       display:flex; align-items:center; justify-content:center;
     }
     #camera-overlay-frame video-stream { display:block; width:100%; height:100%; }
     #camera-overlay-frame video-stream video { width:100% !important; height:100% !important; object-fit:contain; background:#000; }
+    #camera-overlay-frame video-stream.cam-hd-wait { position:absolute; inset:0; visibility:hidden; }   /* the sharper stream, until it has a picture (js/shared/cam-live.js) */
     #camera-overlay-frame video-stream .mode { display:none; } /* same reasoning as .cam-frame's .mode above */
     #camera-overlay-title {
-      position:absolute; top:3vmin; left:3vmin; color:#e8edf5;
+      position:absolute; top:3vmin; left:3vmin; z-index:1; color:#e8edf5;
       font-size:16px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.8);
       pointer-events:none;
     }
@@ -232,6 +233,13 @@
       border-radius:6px; font-size:0.5em; padding:2px 8px; margin-left:auto; cursor:pointer;
       -webkit-tap-highlight-color:transparent;
     }
+    .mc-switch { display:inline-flex; align-self:center; margin-left:auto; border-radius:999px; background:rgba(127,127,127,0.18); padding:2px; flex-shrink:0; }
+    .mc-nav-today + .mc-switch { margin-left:0; }
+    .mc-switch + .cd-add { margin-left:0 !important; }
+    .mc-switch-btn { border:none; background:none; color:var(--text); opacity:0.7; border-radius:999px; padding:0.35em 0.9em; font:inherit; font-size:max(12px, calc(var(--cal-font) * 1.05)); line-height:1.2; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .mc-switch-btn.on { background:var(--accent, #4A90D9); color:#fff; opacity:1; font-weight:600; }
+    .widget.card .mc-switch { background:var(--card-sub); }
+    .widget.card .mc-switch-btn:not(.on) { color:var(--card-ink2); opacity:1; }
     .mc-month { font-size:calc(var(--cal-font) * 1.9); font-weight:500; }
     .mc-year  { font-size:calc(var(--cal-font) * 1.4); color:var(--text2); }
     .mc-names { display:grid; grid-template-columns:repeat(7,1fr); text-align:center;
@@ -413,6 +421,7 @@
        usual colored dot) ── */
     .mc-ev-decor-icon { display:inline-block; font-size:calc(var(--cal-font) * 0.95);
       margin-right:3px; vertical-align:baseline; line-height:1; }
+    .mc-ev-decor-icon svg { width:1.25em; height:1.25em; vertical-align:-0.22em; display:inline-block; }
 
     /* ── Calendar decoration: post-it notes ── */
     /* The grid normally fills its container edge-to-edge with zero slack —

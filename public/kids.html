@@ -601,7 +601,7 @@ function mountDraw() {
   const host = document.getElementById('draw-board'); host.innerHTML = '';
   if (drawCtl) { try { drawCtl.destroy(); } catch {} }
   document.getElementById('draw-send').style.display = live ? 'none' : '';
-  drawCtl = DrawUI.mount(host, { board: live ? drawTarget : 'kid-' + currentKid.id, api: (path, init) => api(path, { ...(init || {}), headers: { 'Content-Type': 'application/json', ...((init && init.headers) || {}) } }), toolbar: 'always', big: true, noKeep: true, name: currentKid.name, isEditing: () => false,
+  drawCtl = DrawUI.mount(host, { board: live ? drawTarget : 'kid-' + currentKid.id, api: (path, init) => api(path, { ...(init || {}), headers: { 'Content-Type': 'application/json', ...((init && init.headers) || {}) } }), toolbar: 'always', big: true, shape: live ? (drawBoards.find(b => b.id === drawTarget) || {}).shape : 0, noKeep: true, name: currentKid.name, isEditing: () => false,
     prefs: { load: () => api('/api/kid-drawing/' + currentKid.id + '/prefs'), save: (p) => fetch('/api/kid-drawing/' + currentKid.id + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }) } });
 }
 async function openDraw() {

@@ -14,12 +14,17 @@
 <script src="/js/shared/i18n.js"></script>
 <script src="/js/shared/icons.js"></script>
 <script src="/js/shared/dialogs.js"></script>
+<script src="/js/shared/event-repeat.js"></script>
+<script src="/js/shared/event-plan.js"></script>
 <script src="/js/shared/hold-drag.js"></script>
 <script src="/js/shared/ha-template-builder.js"></script>
 <script src="/js/shared/draw-ui.js"></script>
 <script src="/js/shared/card-grid.js"></script>
+<script src="/js/shared/hours.js"></script>
 <script src="/js/shared/theme-recipe.js"></script>
+<script src="/js/shared/theme-scenes.js"></script>
 <script src="/js/shared/cam-webrtc.js"></script>
+<script src="/js/shared/cam-live.js"></script>
 <script src="/js/shared/tablet-icons.js"></script>
 <script src="/js/shared/tablet-model.js"></script>
 <script src="/js/shared/osk.js"></script>
@@ -61,6 +66,7 @@
   <link rel="stylesheet" href="/css/display/11-wall-sheets.css">
   <link rel="stylesheet" href="/css/display/10-cards.css">
   <link rel="stylesheet" href="/css/display/12-cards-rich.css">
+  <link rel="stylesheet" href="/css/display/13-theme-scenes.css">
 </head>
 <body>
 <div id="rotate-wrap">
@@ -143,6 +149,9 @@
     <div id="event-detail-location"></div>
     <div id="event-detail-source"></div>
     <div id="event-detail-notes"></div>
+    <div id="event-detail-plan"></div>
+    <button id="event-detail-plan-btn" class="wsh-btn soft" type="button">Getting there</button>
+    <button id="event-detail-edit" class="wsh-btn primary" type="button" hidden>Change event</button>
     <button id="event-detail-delete" class="wsh-btn danger" type="button" hidden>Delete event</button>
     <button id="event-detail-hide" class="wsh-btn" type="button" hidden>Hide from display</button>
     <button id="event-detail-hide-series" class="wsh-btn quiet" type="button" hidden></button>
@@ -198,6 +207,7 @@
         <input type="time" id="ea-end" step="300">
       </div>
     </div>
+    <div class="ea-row" id="ea-repeat"></div>
     <div class="ea-row" id="ea-target-row" hidden>
       <label for="ea-target">Add to</label>
       <select id="ea-target"></select>
@@ -282,40 +292,32 @@
 <div id="trial-notice" style="display:none"></div>
 <div id="setup-needed-overlay" style="display:none">
   <div class="setup-needed-inner">
-    <div class="setup-needed-logo">PIAZZA HQ</div>
-    <h1>Let's get set up</h1>
-    <p>Visit this address from your phone or any browser on the same network:</p>
-    <div class="setup-needed-url" id="setup-needed-url">—</div>
+    <div class="setup-needed-text">
+      <div class="setup-needed-logo">PIAZZA HQ</div>
+      <h1>Let's get set up</h1>
+      <p id="setup-needed-lead">Scan the code with your phone, or open this address in a browser on the same Wi-Fi:</p>
+      <div class="setup-needed-url" id="setup-needed-url">—</div>
+      <p class="setup-needed-steps">It takes about a minute. This message goes away when you are done.</p>
+      <div class="setup-needed-url-2-wrap" id="setup-needed-url-2-wrap"><span>Away from home</span> <span class="setup-needed-url-2" id="setup-needed-url-2"></span></div>
+    </div>
     <div class="setup-needed-qr-wrap" id="setup-needed-qr-wrap" style="display:none">
-      <div class="qr-container" id="setup-needed-qr" data-size="160"></div>
+      <div class="qr-container" id="setup-needed-qr" data-size="240"></div>
     </div>
-    <div class="setup-needed-url-2-wrap" id="setup-needed-url-2-wrap">
-      <div class="setup-needed-url-2-label">Remote access</div>
-      <div class="setup-needed-url-2" id="setup-needed-url-2"></div>
-      <div class="setup-needed-qr-wrap setup-needed-qr-wrap-sm" id="setup-needed-qr-2-wrap" style="display:none">
-        <div class="qr-container" id="setup-needed-qr-2" data-size="110"></div>
-      </div>
-    </div>
-    <p class="setup-needed-steps">You'll pick whether this is your main screen or an extra one, then — for the main screen — enter an email to activate it. This message disappears the moment that's done.</p>
   </div>
 </div>
 <div id="license-required-overlay" style="display:none">
   <div class="setup-needed-inner">
-    <div class="setup-needed-logo">PIAZZA HQ</div>
-    <h1>Your license key needs renewing</h1>
-    <p>Your license key has expired. Visit this address from your phone or any browser on the same network to add a license key:</p>
-    <div class="setup-needed-url" id="license-required-url">—</div>
+    <div class="setup-needed-text">
+      <div class="setup-needed-logo">PIAZZA HQ</div>
+      <h1>Your license key needs renewing</h1>
+      <p>Your license key has expired. Scan the code with your phone, or open this address in a browser on the same Wi-Fi:</p>
+      <div class="setup-needed-url" id="license-required-url">—</div>
+      <p class="setup-needed-steps">Enter a license key under Settings → Version &amp; License. This message disappears the moment that's done.</p>
+      <div class="setup-needed-url-2-wrap" id="license-required-url-2-wrap"><span>Away from home</span> <span class="setup-needed-url-2" id="license-required-url-2"></span></div>
+    </div>
     <div class="setup-needed-qr-wrap" id="license-required-qr-wrap" style="display:none">
-      <div class="qr-container" id="license-required-qr" data-size="160"></div>
+      <div class="qr-container" id="license-required-qr" data-size="240"></div>
     </div>
-    <div class="setup-needed-url-2-wrap" id="license-required-url-2-wrap">
-      <div class="setup-needed-url-2-label">Remote access</div>
-      <div class="setup-needed-url-2" id="license-required-url-2"></div>
-      <div class="setup-needed-qr-wrap setup-needed-qr-wrap-sm" id="license-required-qr-2-wrap" style="display:none">
-        <div class="qr-container" id="license-required-qr-2" data-size="110"></div>
-      </div>
-    </div>
-    <p class="setup-needed-steps">Enter a license key under Settings → Version &amp; License. This message disappears the moment that's done.</p>
   </div>
 </div>
 </div>
@@ -362,11 +364,13 @@
 <script src="/js/display/27-cards-rich.js"></script>
 <script src="/js/display/25-calendar-days.js"></script>
 <script src="/js/display/24-theme-recipe.js"></script>
+<script src="/js/display/29-theme-scenes.js"></script>
 <script src="/js/shared/gamehub-options.js"></script>
 <script src="/js/display/20-gamehub-edit.js"></script>
 <script src="/js/shared/widget-pics.js"></script>
 <script src="/js/display/26-live-edit-look.js"></script>
 <script src="/js/display/13-clock-tick.js"></script>
+<script src="/js/display/28-screen-off-hours.js"></script>
 <script>/* On-screen keyboard (Settings > Display): idle until a text field is touched on a screen that has no keyboard, see js/shared/osk.js */
 if (window.PhqOsk) PhqOsk.init({ mode: function () { return (state.settings && state.settings.onscreen_keyboard) || "auto"; } });</script>
 </body>

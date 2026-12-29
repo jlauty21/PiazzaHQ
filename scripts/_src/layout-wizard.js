@@ -9,7 +9,12 @@
 const path = require('path');
 const CG = require(path.join(__dirname, '..', 'public', 'js', 'shared', 'card-grid.js'));
 const looks = require('./agent-looks.js');
+const { tallText } = require(path.join(__dirname, '..', 'templates.js'));
 const { WIDGETS, cardsToWidgets, MAX_CARDS } = looks;
+
+// Lists and calendars of a tall Freeform layout start with the larger writing of the ready-made tall layouts (Cards size their own writing)
+const TALL_LISTS = { minical: 'calFontPx', upcoming: 'upFontPx', agenda: 'agFontPx', today: 'tdFontPx', todo: 'todoFontPx', chorechart: 'choreFontPx', shoppinglist: 'shoppingFontPx', mealplan: 'mpFontPx', news: 'newsFontPx', date: 'dateFontPx', datetime: 'dtFontPx', weather: 'wxContentScale', weatherCurrent: 'wxContentScale' };
+const largerWriting = (ws) => ws.map((w) => { const f = TALL_LISTS[w.type]; return f && w.w >= (w.type === 'weatherCurrent' ? 30 : 40) ? tallText([{ ...w, [f]: undefined }])[0] : w; });
 
 class PlanError extends Error {}
 const SIZE = { landscape: [1920, 1080], portrait: [1080, 1920] };
@@ -45,7 +50,7 @@ function plan(types, style) {
     if (!placed.length) throw new PlanError('None of those widgets fit. Pick fewer.');
     let widgets = cardsToWidgets(PlanError, placed.map((p) => ({ type: p.type, col: p.col, row: p.row, cols: p.cols, rows: p.rows, look: 'light' })), o);
     widgets = widgets.map((w, k) => { w.id = 'w' + (k + 1); if (style !== 'cards') { delete w.card; delete w.cardTint; } else w.cardSet = 'pastel'; return w; });
-    out[o] = widgets;
+    out[o] = style !== 'cards' && o === 'portrait' ? largerWriting(widgets) : widgets;
     for (const s of skipped) if (!out.skipped.includes(s)) out.skipped.push(s);
   }
   return out;

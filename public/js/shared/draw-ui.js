@@ -1,5 +1,6 @@
 // The drawing board, shared by the Whiteboard widget on the wall display, the kids' drawing pad and the Family Hub's Board tab:
 //   const ctl = DrawUI.mount(rootElement, { board, api, readOnly, toolbar: 'always' | 'touch', isEditing, name, big, noKeep, onChange, prefs })
+//   shape (optional): the board's width / height on the wall (GET /api/boards), kept when the board has a page of its own ('big')
 //   prefs (optional): { load(): Promise<{ color, size, tool, stamp, shape, fillShape }>, save(obj) } - the pad starts the way this person left it (the kids' pads keep this per kid)
 // A board is a list of strokes (src/whiteboard.js). Each is { t, c: '#rrggbb', w: size as a fraction of the board's width, p: [x, y, ...] as fractions 0..1 of the board's width and height }:
 //   t 'pen' | 'marker' | 'eraser'   p = the path
@@ -33,7 +34,14 @@
   const lum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const lumHex = (hex) => { const h = (hex || '').replace('#', ''); return h.length === 6 ? lum(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)) : null; };
   const contrastOf = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  const COLORS = ['#111111', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ffffff'];
+  const COLORS = ['#111111', '#e5484d', '#f2811d', '#f7c325', '#2f9e57', '#2f6fed', '#8b5cf6', '#ffffff'];
+  // The three things you draw with, drawn as the real ones standing in a tray; the tip takes the ink's color (--ink). The chosen one stands taller.
+  const PEN_ART = {
+    pen: '<path d="M17 3c.7 0 1 .5 1.2 1L22 16H12l3.8-12c.2-.5.5-1 1.2-1z" fill="var(--ink)"/><path d="M12.2 15h9.600L26 34H8z" fill="#e8e2d6"/><path d="M17 15h4.800L26 34h-9z" fill="#cfc7b6"/><path d="M8 34h18v66H8z" fill="#2b303c"/><path d="M11 34h3.500v66H11z" fill="#fff" opacity=".2"/><path d="M8 39h18v6H8z" fill="var(--ink)"/>',
+    marker: '<path d="M11.5 11 22.5 4v16h-11z" fill="var(--ink)"/><path d="M9.5 19h15l3 13h-21z" fill="#3a4150"/><path d="M4.5 32h25v68h-25z" fill="#f6f2ea"/><path d="M23 32h6.500v68H23z" fill="#d9d2c4"/><path d="M4.5 41h25v11h-25z" fill="var(--ink)"/><path d="M7.5 32h3v68h-3z" fill="#fff" opacity=".7"/>',
+    eraser: '<path d="M6 16C6 10 9 7 15 7h4c6 0 9 3 9 9v20H6z" fill="#f2a9b0"/><path d="M21 7.200c4.7.500 7 3.5 7 8.800v20h-7z" fill="#df8e97"/><path d="M4.5 33h25v67h-25z" fill="#3f66c4"/><path d="M4.5 40h25v5h-25zM4.5 49h25v5h-25z" fill="#fff" opacity=".85"/><path d="M23 33h6.500v67H23z" fill="#000" opacity=".12"/>',
+  };
+  const penArt = (id) => '<svg class="dw-pen" viewBox="0 0 34 100" aria-hidden="true">' + PEN_ART[id] + '</svg>';
   const SIZE_MIN = 0.002, SIZE_MAX = 0.06;               // the size slider: a pen width as a fraction of the board's width (thin hairline to a fat brush), spaced like a camera zoom
   const sizeAt = (pos) => SIZE_MIN * Math.pow(SIZE_MAX / SIZE_MIN, Math.min(100, Math.max(0, pos)) / 100);
   const posOf = (size) => Math.round(100 * Math.log(Math.min(SIZE_MAX, Math.max(SIZE_MIN, size)) / SIZE_MIN) / Math.log(SIZE_MAX / SIZE_MIN));
@@ -90,48 +98,75 @@
   .dw.bg-grid { background-color: #ffffff; background-image: linear-gradient(rgba(0,0,0,0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.13) 1px, transparent 1px); background-size: 28px 28px; }
   .dw.bg-lined { background-color: #fffef6; background-image: linear-gradient(transparent 31px, rgba(60,110,200,0.28) 32px); background-size: 100% 32px; }
   .dw.bg-photo { background-color: #ffffff; background-size: cover; background-position: center; background-repeat: no-repeat; }
-  .dw-bar .bgp { border-color: rgba(255,255,255,0.45); } .dw-bar .bgp.on { border-color: #8cc0ff; }
-  .dw-bar input[type=color] { width: 42px; min-width: 42px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
-  .dw-bar input.bgalpha { width: 110px; height: 34px; touch-action: none; accent-color: #8cc0ff; cursor: pointer; }
   .dw.dw-bordered { box-shadow: inset 0 0 0 2px rgba(128,128,128,0.55); box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 45%, transparent); }
   .dw-view > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .dw.ro .dw-view > canvas { pointer-events: none; }
-  .dw.big .dw-bar { padding: 8px; gap: 8px; } .dw.big .dw-bar button { min-width: 56px; height: 56px; font-size: 26px; border-radius: 14px; } .dw.big .dw-bar .sw { width: 46px; min-width: 46px; height: 46px; }
-  .dw-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 14px; background: rgba(16,20,32,0.86); color: #eef2fb; overflow-x: auto; scrollbar-width: none; z-index: 2; transition: opacity .2s; touch-action: pan-x; }
+  /* the tray: light porcelain, floating over a wall board, under the board on a phone, tablet and the kids' pad (.dw-shell) */
+  .dw-bar, .dw-head, .dw-pop, .dw-ur { --tray: #fbfaf7; --on: #1f2532; --soft: #737b8c; --hair: rgba(31,37,50,0.12); --hit: rgba(31,37,50,0.07); --pick: #2f6fed; color: var(--on); font-family: Inter, system-ui, "Segoe UI", sans-serif; }
+  .dw-bar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); display: flex; gap: 4px; align-items: center; min-height: 60px; padding: 0 10px; border-radius: 20px; background: var(--tray); box-shadow: 0 0 0 1px rgba(20,24,36,0.08), 0 2px 4px rgba(12,16,28,0.12), 0 14px 34px rgba(12,16,28,0.28); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; z-index: 2; transition: opacity .2s; touch-action: pan-x; box-sizing: border-box; }
   .dw-bar::-webkit-scrollbar { display: none; }
   .dw-bar.hidden { opacity: 0; pointer-events: none; }
-  .dw-bar button, .dw-bar label.btn { flex: 0 0 auto; min-width: 42px; height: 42px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,0.12); color: inherit; font-size: 18px; line-height: 1; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font-family: inherit; }
-  .dw-bar .ico { width: 1.25em; height: 1.25em; }
-  .dw-bar button.on { border-color: #8cc0ff; background: rgba(74,144,217,0.5); }
-  .dw-bar button:disabled { opacity: 0.35; }
-  .dw-bar .sw { width: 34px; min-width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); padding: 0; }
-  .dw-bar .sw.cur { border-width: 3px; border-color: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,0.5); }
-  .dw-bar .sw.on { border: 3px solid #8cc0ff; box-shadow: 0 0 0 2px rgba(0,0,0,0.5); }
-  .dw-bar .szwrap { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 4px; }
-  .dw-bar .szbox { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
-  .dw-bar .szdot { display: block; border-radius: 50%; background: currentColor; }
-  .dw-bar input.size { width: 130px; height: 34px; touch-action: none; accent-color: #8cc0ff; cursor: pointer; }
-  .dw.big .dw-bar input.size { width: 170px; height: 56px; }
-  .dw-bar .sep { flex: 0 0 1px; align-self: stretch; background: rgba(255,255,255,0.2); margin: 4px 2px; }
-  .dw-bar .ask { flex: 0 0 auto; padding: 0 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .dw-bar .stamp { font-size: 24px; padding: 0 4px; min-width: 42px; }
+  .dw-bar button, .dw-bar label.btn, .dw-head button, .dw-ur button { flex: 0 0 auto; min-width: 44px; height: 44px; border-radius: 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; line-height: 1; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+  .dw-bar button:focus-visible, .dw-head button:focus-visible, .dw-ur button:focus-visible { outline: 3px solid var(--pick); outline-offset: -3px; }
+  .dw-bar .ico, .dw-head .ico, .dw-ur .ico { width: 1.2em; height: 1.2em; }
+  .dw-bar button.on { background: color-mix(in srgb, var(--pick) 14%, transparent); color: var(--pick); }
+  .dw-bar button:disabled, .dw-head button:disabled, .dw-ur button:disabled { opacity: 0.28; cursor: default; }
+  .dw-bar button.pen { align-self: flex-end; width: 40px; min-width: 40px; height: 60px; padding: 0; border-radius: 0; overflow: hidden; align-items: flex-start; background: none; }
+  .dw-bar .dw-pen { flex: none; width: 34px; height: 100px; transform: translateY(20px); transition: transform .22s cubic-bezier(.3,1.5,.5,1); filter: drop-shadow(0 1px 2px rgba(12,16,28,0.28)); }
+  .dw-bar button.pen.on .dw-pen { transform: translateY(5px); }
+  .dw-bar .sw { position: relative; width: 30px; min-width: 30px; height: 30px; margin: 0 2px; border-radius: 50%; padding: 0; box-shadow: inset 0 0 0 1px rgba(20,24,36,0.18); transition: transform .15s; }
+  .dw-bar .sw.on, .dw-bar .sw.cur { box-shadow: inset 0 0 0 1px rgba(20,24,36,0.18), 0 0 0 3px var(--tray), 0 0 0 5px var(--on); } .dw-bar .sw.on { transform: scale(0.86); }
+  .dw-bar .sw.rainbow { background: conic-gradient(from 210deg, #f2574d, #f7a823, #f3dc3a, #4cbf64, #2fb3d6, #4a66ee, #b355e6, #f2574d); } .dw-bar .sw.rainbow i { position: absolute; inset: 7px; border-radius: 50%; border: 2px solid #fff; }
+  .dw-bar .bgp { border-radius: 9px; }
+  .szwrap { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 0 4px; color: inherit; }
+  .szwrap .szbox { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .szwrap .szdot { display: block; border-radius: 50%; background: currentColor; }
+  .szwrap .szrun { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; } .szwrap .szrun::before { content: ''; position: absolute; left: 4px; right: 4px; height: 14px; background: rgba(31,37,50,0.2); clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 58%); border-radius: 7px; }
+  input.size { position: relative; width: 120px; height: 42px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; cursor: pointer; }
+  input.size::-webkit-slider-runnable-track { height: 42px; background: none; } input.size::-moz-range-track { height: 42px; background: none; }
+  input.size::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: 9px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 0 0 1px rgba(20,24,36,0.12), 0 2px 6px rgba(12,16,28,0.35); } input.size::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(20,24,36,0.12), 0 2px 6px rgba(12,16,28,0.35); }
+  .dw-bar .sep { flex: 0 0 1px; height: 28px; background: var(--hair); margin: 0 5px; }
+  .dw-bar .ask, .dw-bar .dw-title { flex: 0 0 auto; padding: 0 6px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .dw-bar .lb { display: none; }
+  .dw-bar .stamp { font-size: 26px; padding: 0 4px; }
   .dw-bar .stamp img.stampimg, .dw-bar button img.stampimg { width: 30px; height: 30px; object-fit: contain; display: block; }
-  .dw-bar .thumb { padding: 0; width: 64px; min-width: 64px; overflow: hidden; } .dw-bar .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dw-bar .thumb { padding: 0; width: 64px; min-width: 64px; overflow: hidden; } .dw-bar .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; } .dw-bar .thumb.on { box-shadow: 0 0 0 3px var(--pick); }
   .dw-bar input[type=file] { display: none; }
-  .dw-ur { position: absolute; left: 8px; top: 8px; display: flex; gap: 8px; z-index: 2; }
-  .dw-ur button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(16,20,32,0.86); color: #eef2fb; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.35); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
-  .dw-ur button:disabled { opacity: 0.35; cursor: default; }
-  .dw.big .dw-ur button { width: 60px; height: 60px; font-size: 30px; }
-  .dw-bar .sw.rainbow { background: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935); }
-  .dw-pop { position: absolute; left: 6px; bottom: 64px; width: 232px; max-width: calc(100% - 12px); padding: 10px; border-radius: 14px; background: rgba(16,20,32,0.94); color: #eef2fb; z-index: 3; display: none; touch-action: none; box-sizing: border-box; }
-  .dw.big .dw-pop { bottom: 82px; width: 280px; }
-  .dw-pop canvas { display: block; width: 100%; border-radius: 8px; touch-action: none; cursor: crosshair; }
-  .dw-pop canvas.sv { height: 130px; } .dw-pop canvas.hue { height: 22px; margin-top: 10px; }
-  .dw-pop .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-  .dw-pop .cur { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); flex: 0 0 auto; }
-  .dw-pop input { flex: 1; min-width: 0; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: inherit; font-size: 16px; padding: 0 8px; font-family: monospace; box-sizing: border-box; }
-  .dw-pop .rec { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .dw-pop .rec button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); padding: 0; cursor: pointer; }
+  .dw-bar input[type=color] { width: 42px; min-width: 42px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+  .dw-bar input.bgalpha { width: 110px; height: 34px; touch-action: none; accent-color: var(--pick); cursor: pointer; }
+  .dw-ur { position: absolute; left: 10px; top: 10px; display: flex; z-index: 2; border-radius: 15px; background: var(--tray); box-shadow: 0 0 0 1px rgba(20,24,36,0.08), 0 4px 14px rgba(12,16,28,0.2); }
+  .dw-pop { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); width: 264px; max-width: calc(100% - 16px); padding: 14px; border-radius: 20px; background: var(--tray); box-shadow: 0 0 0 1px rgba(20,24,36,0.08), 0 18px 44px rgba(12,16,28,0.32); z-index: 3; display: none; touch-action: none; box-sizing: border-box; }
+  .dw-pop canvas { display: block; width: 100%; border-radius: 12px; touch-action: none; cursor: crosshair; }
+  .dw-pop canvas.sv { height: 140px; } .dw-pop canvas.hue { height: 24px; margin-top: 12px; border-radius: 12px; }
+  .dw-pop .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  .dw-pop .cur { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(20,24,36,0.18); flex: 0 0 auto; }
+  .dw-pop input { flex: 1; min-width: 0; height: 38px; border-radius: 11px; border: 0; background: var(--hit); color: inherit; font-size: 16px; padding: 0 12px; font-family: ui-monospace, Menlo, Consolas, monospace; box-sizing: border-box; }
+  .dw-pop .rec { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .dw-pop .rec:empty { display: none; }
+  .dw-pop .rec button { width: 30px; height: 30px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(20,24,36,0.18); padding: 0; cursor: pointer; }
+  /* phone, tablet, kids' pad: undo, width and clear above the board, the board as a sheet of its own, the tray below it. Nothing lies on the drawing. */
+  .dw-shell { position: relative; display: flex; flex-direction: column; gap: 10px; width: 100%; height: 100%; }
+  .dw-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; } .dw-stage > .dw { flex: none; }
+  .dw-shell > .dw { flex: 1; height: auto; min-height: 0; } .dw-shell .dw { border-radius: 18px; box-shadow: 0 0 0 1px rgba(20,24,36,0.1), 0 10px 30px rgba(0,0,0,0.25); }
+  .dw-head { flex: none; display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 5px; border-radius: 16px; background: var(--tray); box-shadow: 0 0 0 1px rgba(20,24,36,0.06), 0 3px 10px rgba(0,0,0,0.14); } .dw-head .dw-ur { position: static; background: none; box-shadow: none; }
+  .dw-head .szwrap { flex: 1; min-width: 0; max-width: 300px; margin: 0 auto; } .dw-head input.size { flex: 1; width: 100%; min-width: 0; }
+  .dw-dock { position: relative; flex: none; height: 132px; }
+  .dw-dock .dw-bar { left: 0; right: 0; bottom: 0; width: 100%; max-width: 100%; transform: none; min-height: 132px; padding: 0 10px; border-radius: 24px; flex-wrap: wrap; align-content: space-between; gap: 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(20,24,36,0.06), 0 6px 24px rgba(0,0,0,0.22); touch-action: auto; }
+  .dw-dock .row1 { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 4px 9px; border-bottom: 1px solid var(--hair); box-sizing: border-box; }
+  .dw-dock .row1 .sw::after { content: ''; position: absolute; inset: -12px -5px; }          /* a much bigger spot to hit than the dot itself: small fingers */
+  .dw-dock .row2 { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 78px; }
+  .dw-dock .row2 button { flex: 1 1 42px; min-width: 0; height: 48px; font-size: 23px; padding: 0; } .dw-dock .row2 button.pen { flex: 1 1 46px; height: 78px; justify-content: center; } .dw-dock .dw-pen { width: 40px; height: 118px; }
+  .dw-dock .dw-pen { transform: translateY(26px); } .dw-dock button.pen.on .dw-pen { transform: translateY(8px); } .dw-dock .row2 .sep { height: 34px; margin: 0 6px; }
+  .dw-dock .dw-bar[data-pane] { align-content: flex-start; align-items: center; gap: 8px; padding: 8px 12px 14px; max-height: min(330px, 60vh); overflow-y: auto; }
+  .dw-dock .dw-bar[data-pane] .paneh { display: flex; align-items: center; width: 100%; } .dw-dock .dw-bar[data-pane] > .sep { display: none; } .paneh { display: contents; }
+  .dw-dock .dw-bar[data-pane=stamps] .stamp { flex: 1 1 46px; max-width: 58px; height: 50px; font-size: 31px; } .dw-dock .dw-bar[data-pane=stamps] .stamp img.stampimg { width: 38px; height: 38px; }
+  .dw-dock .dw-bar[data-pane=more] > button, .dw-dock .dw-bar[data-pane=shapes] > button, .dw-dock .dw-bar[data-pane=photo] > button:not(.thumb), .dw-dock .dw-bar[data-pane=photo] > label.btn { flex: 1 1 88px; height: 76px; flex-direction: column; gap: 7px; font-size: 24px; border-radius: 16px; background: var(--hit); } .dw-dock .dw-bar[data-pane] > button.on { background: color-mix(in srgb, var(--pick) 14%, transparent); }
+  .dw-dock .lb { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.15; } .dw-dock .thumb { width: 76px; min-width: 76px; height: 76px; border-radius: 14px; }
+  .dw-dock .dw-bar[data-pane=bg] .sw { width: 40px; height: 40px; border-radius: 12px; } .dw-dock .dw-bar[data-pane=color] { justify-content: space-between; } .dw-dock .dw-bar[data-pane=color] > .sw { width: 32px; min-width: 0; height: 32px; margin: 4px 0; } .dw-dock .dw-bar[data-pane=color] > [data-act=eyedrop] { position: absolute; right: 12px; top: 8px; }
+  .dw-dock .dw-bar[data-pane=clear] { align-content: center; justify-content: center; } .dw-dock .dw-bar[data-pane=clear] .ask { width: 100%; text-align: center; font-size: 17px; margin-bottom: 6px; white-space: normal; } .dw-dock .dw-bar[data-pane=clear] button { flex: 1; max-width: 200px; height: 50px; font-size: 16px; font-weight: 600; border-radius: 15px; background: var(--hit); } .dw-bar[data-pane=clear] button.on, .dw-dock .dw-bar[data-pane=clear] > button.on { background: #d93b41; color: #fff; }
+  .dw-shell.wide .dw-dock, .dw-shell.wide .dw-dock .dw-bar:not([data-pane]) { height: 84px; min-height: 84px; } .dw-shell.wide .dw-dock .dw-bar { left: 50%; right: auto; width: min(100%, 780px); transform: translateX(-50%); } .dw-shell.wide .dw-dock .dw-bar:not([data-pane]) { flex-wrap: nowrap; padding: 0 18px; gap: 18px; }
+  .dw-shell.wide .row1 { order: 2; flex: 1 1 45%; width: auto; padding: 0 0 0 18px; border: 0; } .dw-shell.wide .row2 { flex: 1 1 55%; width: auto; height: 84px; } .dw-shell.wide .row2 button.pen { height: 84px; } .dw-shell.wide .dw-bar .sw { width: 34px; height: 34px; }
+  .dw-shell.short { gap: 6px; } .dw-shell.short .dw-dock, .dw-shell.short .dw-dock .dw-bar:not([data-pane]), .dw-shell.short .row2, .dw-shell.short .row2 button.pen { height: 62px; min-height: 62px; }
+  @media (prefers-reduced-motion: reduce) { .dw-bar .dw-pen, .dw-bar .sw { transition: none; } }
   .dw-text { position: absolute; z-index: 4; width: min(320px, 70%); background: rgba(255,255,255,0.88); border: 2px dashed #1e88e5; border-radius: 6px; padding: 0 6px; font-weight: 600; font-family: Inter, system-ui, 'Segoe UI', sans-serif; outline: none; line-height: 1.25; box-sizing: border-box; }
   .dw-note { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(16,20,32,0.88); color: #eef2fb; padding: 6px 14px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 3; max-width: 90%; text-align: center; }
   .dw-note.on { opacity: 1; }
@@ -148,7 +183,18 @@
     const n = Math.min(p.length / 2, upTo == null ? Infinity : upTo);
     ctx.moveTo(p[0] * W, p[1] * H);
     if (n === 1) ctx.lineTo(p[0] * W + 0.01, p[1] * H);                  // a dot
-    for (let i = 1; i < n; i++) ctx.lineTo(p[i * 2] * W, p[i * 2 + 1] * H);
+    if (n === 2) ctx.lineTo(p[2] * W, p[3] * H);
+    if (n < 3) return;
+    // Through the middles of the pieces, bending at the points: a hand-drawn curve instead of short straight bits. The curve is worked out here and drawn as small
+    // straight steps: handing the browser real curves (quadraticCurveTo) made Edge close the page while a replay was being filmed.
+    let ax = p[0] * W, ay = p[1] * H;
+    for (let i = 1; i < n - 1; i++) {
+      const cx = p[i * 2] * W, cy = p[i * 2 + 1] * H, last = i === n - 2, nx = p[i * 2 + 2] * W, ny = p[i * 2 + 3] * H;
+      const bx = last ? nx : (cx + nx) / 2, by = last ? ny : (cy + ny) / 2;
+      const steps = Math.min(8, 1 + Math.floor((Math.abs(cx - ax) + Math.abs(cy - ay) + Math.abs(bx - cx) + Math.abs(by - cy)) / 5));      // short pieces need no extra steps
+      for (let k = 1; k <= steps; k++) { const u = k / steps, v = 1 - u; ctx.lineTo(v * v * ax + 2 * v * u * cx + u * u * bx, v * v * ay + 2 * v * u * cy + u * u * by); }
+      ax = bx; ay = by;
+    }
   }
   function rgbOf(hex) { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   // The paint bucket: fills the region joined to (fx, fy) whose pixels look like the one there (alpha counts, so an empty board is one region and a closed outline is another), plus a
@@ -334,17 +380,26 @@
     box.appendChild(view); box.appendChild(note);
     const zoomBtn = document.createElement('button'); zoomBtn.type = 'button'; zoomBtn.className = 'dw-zoom'; zoomBtn.title = t('Reset zoom'); zoomBtn.setAttribute('aria-label', t('Reset zoom'));
     if (!opts.readOnly) box.appendChild(zoomBtn);
-    let bar = null;
+    let bar = null, shell = null, head = null, dock = null;
     let ur = null, pop = null;
     if (!S.ro) {
-      bar = document.createElement('div'); bar.className = 'dw-bar'; box.appendChild(bar);
+      bar = document.createElement('div'); bar.className = 'dw-bar';
+      if (opts.big) {
+        shell = document.createElement('div'); shell.className = 'dw-shell';
+        head = document.createElement('div'); head.className = 'dw-head'; dock = document.createElement('div'); dock.className = 'dw-dock'; dock.appendChild(bar);
+      } else box.appendChild(bar);
       // undo and redo live outside the toolbar, in the top corner of the board: always in reach, even while the toolbar is hidden
       ur = document.createElement('div'); ur.className = 'dw-ur';
-      ur.innerHTML = `<button type="button" data-act="undo" title="${esc(t('Undo'))}" aria-label="${esc(t('Undo'))}">↶</button><button type="button" data-act="redo" title="${esc(t('Redo'))}" aria-label="${esc(t('Redo'))}">↷</button>`;
-      box.appendChild(ur);
-      pop = document.createElement('div'); pop.className = 'dw-pop'; box.appendChild(pop);
+      ur.innerHTML = `<button type="button" data-act="undo" title="${esc(t('Undo'))}" aria-label="${esc(t('Undo'))}">${phqIco('undo')}</button><button type="button" data-act="redo" title="${esc(t('Redo'))}" aria-label="${esc(t('Redo'))}">${phqIco('redo')}</button>`;
+      pop = document.createElement('div'); pop.className = 'dw-pop';
+      if (shell) { head.appendChild(ur); head.insertAdjacentHTML('beforeend', '<span class="dw-headr" style="display:contents"></span>'); shell.append(head, box, dock, pop); }
+      else { box.appendChild(ur); box.appendChild(pop); }
     }
-    root.appendChild(box);
+    // opts.shape (width / height): the board has that shape in the room it gets, so a drawing looks the same here as on the wall
+    let stage = null;
+    if (shell && opts.shape > 0) { stage = document.createElement('div'); stage.className = 'dw-stage'; box.replaceWith(stage); stage.appendChild(box); }
+    root.appendChild(shell || box);
+    const q = (sel) => (shell || box).querySelector(sel);                 // something in the toolbar, wherever it is
 
     let W = 0, H = 0, mctx = null, lctx = null, noteTimer = null, barTimer = null, replayRaf = 0, recorder = null;
     function flash(msg) { note.textContent = msg; note.classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => note.classList.remove('on'), 2200); }
@@ -501,8 +556,8 @@
         e.preventDefault();                                                                               // a mouse wheel changes the pen size
         S.size = sizeAt(posOf(S.size) - Math.sign(e.deltaY) * 4);
         if (!opts.prefs) { try { localStorage.setItem(SIZE_KEY, String(S.size)); } catch (x) { /* nothing remembered */ } }
-        const dot = bar && bar.querySelector('.szdot'); if (dot) dot.style.cssText = dotStyle();
-        const sl = bar && bar.querySelector('input.size'); if (sl) sl.value = posOf(S.size);
+        const dot = bar && q('.szdot'); if (dot) dot.style.cssText = dotStyle();
+        const sl = bar && q('input.size'); if (sl) sl.value = posOf(S.size);
         notePrefs();
       }, { passive: false });
       zoomBtn.addEventListener('click', (e) => { e.stopPropagation(); resetZoom(); });
@@ -794,6 +849,8 @@
       if (d.t === 'marker' || d.kind !== 'free') drawStroke(mctx, stroke, W, H);
       S.sel = null;
       const saved = commit(stroke);
+      // the line under the finger was drawn in short straight bits: draw it again smooth, unless the board is so full (or has fills) that a slow device would notice
+      if (d.kind === 'free' && d.t !== 'marker' && d.p.length > 6 && pointsOnBoard() < 8000 && !S.strokes.some((st) => st.t === 'fill')) scheduleRedraw();
       if (d.kind === 'stamp') { S.sel = S.strokes.length - 1; syncBar(); }                 // the sticker just placed is the selected one
       await saved;
     }
@@ -825,25 +882,37 @@
     }
     function drawBar() {
       if (!bar) return;
-      const tool = (id, ico, label) => `<button type="button" data-tool="${id}" class="${S.tool === id ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}">${ico}</button>`;
+      const tool = (id, ico, label) => `<button type="button" data-tool="${id}" class="${S.tool === id ? 'on' : ''}" title="${esc(label)}" aria-label="${esc(label)}">${ico}${S.pane === 'shapes' ? `<span class="lb">${esc(label)}</span>` : ''}</button>`;
       const colors = () => COLORS.map((c) => `<button type="button" class="sw ${S.tool !== 'eraser' && S.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="${esc(t('Color'))}"></button>`).join('')
         + (COLORS.includes(S.color) ? '' : `<button type="button" class="sw ${S.tool !== 'eraser' ? 'on' : ''}" data-color="${S.color}" style="background:${S.color}" aria-label="${esc(t('Color'))}"></button>`)
         ;
-      const act = (id, ico, label, dis) => `<button type="button" data-act="${id}" title="${esc(label)}" aria-label="${esc(label)}" ${dis ? 'disabled' : ''}>${ico}</button>`;
+      const act = (id, ico, label, dis) => `<button type="button" data-act="${id}" title="${esc(label)}" aria-label="${esc(label)}" ${dis ? 'disabled' : ''}>${ico}<span class="lb">${esc(label)}</span></button>`;
+      const back = (title) => `<span class="paneh"><button type="button" data-act="pane-close" title="${esc(t('Back'))}" aria-label="${esc(t('Back'))}">${phqIco('left')}</button>${shell ? `<span class="dw-title">${esc(title)}</span>` : ''}</span>`;
+      const pens = () => ['pen', 'marker', 'eraser'].map((id) => `<button type="button" data-tool="${id}" class="pen ${S.tool === id ? 'on' : ''}" style="--ink:${S.color === '#ffffff' ? '#e9ebf0' : S.color}" title="${esc(t({ pen: 'Pen', marker: 'Marker', eraser: 'Eraser' }[id]))}" aria-label="${esc(t({ pen: 'Pen', marker: 'Marker', eraser: 'Eraser' }[id]))}" aria-pressed="${S.tool === id}">${penArt(id)}</button>`).join('');
+      const sizer = () => `<span class="szwrap"><span class="szbox"><i class="szdot" style="${dotStyle()}"></i></span><span class="szrun"><input type="range" class="size" min="0" max="100" step="1" value="${posOf(S.size)}" aria-label="${esc(t('Width'))}" title="${esc(t('Width'))}"></span></span>`;
+      const picked = S.sel !== null && selectable(S.strokes[S.sel]) ? S.strokes[S.sel] : null;
+      const forPicked = () => (picked && picked.t === 'text' ? act('text-edit', phqIco('pencil'), t('Edit the words')) : '') + (picked ? act('sel-del', phqIco('trash'), t('Delete')) : '');
+      const shapeIco = phqIco({ line: 'line', rect: 'boxoff', ellipse: 'oval' }[S.shape] || 'boxoff');
+      const things = () => tool('fill', phqIco('bucket'), t('Fill'))
+          + `<button type="button" data-act="shapes" class="${SHAPES.includes(S.tool) ? 'on' : ''}" title="${esc(t('Shapes'))}" aria-label="${esc(t('Shapes'))}">${shapeIco}</button>`
+          + `<button type="button" data-tool="stamp" class="${S.tool === 'stamp' ? 'on' : ''}" title="${esc(t('Stamp'))}" aria-label="${esc(t('Stamp'))}">${/^img:/.test(S.stamp) ? `<img class="stampimg" src="${stampUrl(S.stamp)}" alt="">` : S.stamp}</button>`
+          + tool('text', 'Aa', t('Text')) + tool('select', phqIco('pointer'), t('Select'));
+      if (S.pane) bar.dataset.pane = S.pane; else delete bar.dataset.pane;
+      if (head) { const r = head.querySelector('.dw-headr'); r.innerHTML = sizer() + forPicked() + act('clear', phqIco('broom'), t('Clear'), !S.strokes.length && !S.ink) + act('more', phqIco('dots'), t('More')); r.querySelectorAll('.lb').forEach((x) => x.remove()); }
       if (S.pane === 'clear') {
         bar.innerHTML = `<span class="ask">${esc(t('Clear the whole board?'))}</span><button type="button" data-act="clear-yes" class="on">${esc(t('Clear'))}</button><button type="button" data-act="clear-no">${esc(t('Cancel'))}</button>`;
       } else if (S.pane === 'color') {
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back')) + colors() + '<span class="sep"></span>' + `<button type="button" data-act="eyedrop" class="${S.eyedrop ? 'on' : ''}" title="${esc(t('Pick a color from the board'))}" aria-label="${esc(t('Pick a color from the board'))}">${phqIco('dropper')}</button>`;
+        bar.innerHTML = back(t('Color')) + colors() + '<span class="sep"></span>' + `<button type="button" data-act="eyedrop" class="${S.eyedrop ? 'on' : ''}" title="${esc(t('Pick a color from the board'))}" aria-label="${esc(t('Pick a color from the board'))}">${phqIco('dropper')}</button>`;
       } else if (S.pane === 'shapes') {
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back')) + tool('line', phqIco('line'), t('Line')) + tool('rect', phqIco('boxoff'), t('Rectangle')) + tool('ellipse', phqIco('oval'), t('Ellipse'))
-          + '<span class="sep"></span>' + `<button type="button" data-act="fillshape" class="${S.fillShape ? 'on' : ''}" title="${esc(t('Filled'))}" aria-label="${esc(t('Filled'))}">${phqIco('filled')}</button>`;
+        bar.innerHTML = back(t('Shapes')) + tool('line', phqIco('line'), t('Line')) + tool('rect', phqIco('boxoff'), t('Rectangle')) + tool('ellipse', phqIco('oval'), t('Ellipse'))
+          + '<span class="sep"></span>' + `<button type="button" data-act="fillshape" class="${S.fillShape ? 'on' : ''}" title="${esc(t('Filled'))}" aria-label="${esc(t('Filled'))}">${phqIco('filled')}<span class="lb">${esc(t('Filled'))}</span></button>`;
       } else if (S.pane === 'bg') {
         const cur = S.background, hex = bgHex(cur), solid = bgSolid(cur);
         const pre = (id, label, style) => `<button type="button" class="sw bgp ${cur === id ? 'on' : ''}" data-bg="${esc(id)}" style="${style}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
         const ruled = 'background-color:#ffffff;background-image:linear-gradient(rgba(0,0,0,0.3) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.3) 1px,transparent 1px);background-size:8px 8px';
         const lines = 'background-color:#fffef6;background-image:linear-gradient(transparent 6px,rgba(60,110,200,0.6) 7px);background-size:100% 8px';
         const checker = 'background-color:#ffffff;background-image:linear-gradient(45deg,#b8b8b8 25%,transparent 25%,transparent 75%,#b8b8b8 75%),linear-gradient(45deg,#b8b8b8 25%,transparent 25%,transparent 75%,#b8b8b8 75%);background-size:10px 10px;background-position:0 0,5px 5px';
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+        bar.innerHTML = back(t('Background'))
           + pre('white', t('White'), 'background:#ffffff') + pre('chalkboard', t('Chalkboard'), 'background:#22332c') + pre('paper', t('Paper'), 'background:#f6f0df')
           + pre('grid', t('Grid'), ruled) + pre('lined', t('Lined'), lines) + pre('clear', t('Transparent'), checker)
           + '<span class="sep"></span>'
@@ -853,20 +922,20 @@
           + `<span class="ask">${esc(t('See-through'))}</span>`
           + `<input type="range" class="bgalpha" min="0" max="90" step="5" value="${Math.round((1 - solid) * 100)}" ${hex ? '' : 'disabled'} aria-label="${esc(t('See-through'))}" title="${esc(t('See-through'))}">`;
       } else if (S.pane === 'more') {
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+        bar.innerHTML = back(t('More'))
           + act('bg', phqIco('palette'), t('Background')) + act('photo', phqIco('photo'), t('Picture'))
           + '<span class="sep"></span>'
           + act('replay', phqIco('play'), t('Replay'), !S.strokes.length) + act('print', phqIco('print'), t('Print'), !S.strokes.length)
           + (opts.noKeep ? '' : act('keep', phqIco('save'), t('Keep this drawing'), !S.strokes.length && !S.ink));
       } else if (S.pane === 'stamps') {
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
+        bar.innerHTML = back(t('Stickers'))
           + `<label class="btn" title="${esc(t('Make a stamp from a picture'))}">${phqIco('camera')}<input type="file" accept="image/*" data-stampfile="1"></label>`
           + (S.customStamps || []).map((x) => `<button type="button" class="stamp ${S.stamp === 'img:' + x.filename ? 'on' : ''}" data-stamp="img:${esc(x.filename)}" aria-label="${esc(t('Stamp'))}"><img class="stampimg" src="/uploads/${encodeURIComponent(x.filename)}" alt=""></button>`).join('')
           + (S.customStamps && S.customStamps.length ? '<span class="sep"></span>' : '')
           + STAMP_GROUPS.map((g) => g.map((s) => `<button type="button" class="stamp ${S.stamp === s ? 'on' : ''}" data-stamp="${esc(s)}" aria-label="${esc(t('Stamp'))}">${s}</button>`).join('')).join('<span class="sep"></span>');
       } else if (S.pane === 'photo') {
-        bar.innerHTML = act('pane-close', phqIco('left'), t('Back'))
-          + `<label class="btn" title="${esc(t('Take or choose a picture'))}">${phqIco('camera')}<input type="file" accept="image/*" data-file="1"></label>`
+        bar.innerHTML = back(t('Picture'))
+          + `<label class="btn" title="${esc(t('Take or choose a picture'))}">${phqIco('camera')}<span class="lb">${esc(t('Take or choose a picture'))}</span><input type="file" accept="image/*" data-file="1"></label>`
           + act('photo-none', phqIco('ban'), t('No picture'), S.background !== 'photo')
           + act('photo-fit', S.fit === 'fit' ? phqIco('screen') : phqIco('photo'), S.fit === 'fit' ? t('Fill the board') : t('Show the whole picture'), S.background !== 'photo')
           + '<span class="sep"></span>'
@@ -876,20 +945,12 @@
         const speed = (v) => `<button type="button" data-speed="${v}" class="${S.replaySpeed === v ? 'on' : ''}" aria-label="${esc(t('Speed'))} ${v}×">${v}×</button>`;
         bar.innerHTML = act('replay-stop', phqIco('stop'), t('Stop')) + (canRec && !recorder ? act('replay-video', phqIco('film'), t('Save as video')) : '') + '<span class="sep"></span>' + speed(0.5) + speed(1) + speed(2) + `<span class="ask">${esc(recorder ? t('Recording…') : t('Replay'))}</span>`;
       } else {
-        const shapeIco = phqIco({ line: 'line', rect: 'boxoff', ellipse: 'oval' }[S.shape] || 'boxoff');
-        bar.innerHTML = tool('pen', phqIco('pencil'), t('Pen')) + tool('marker', phqIco('marker'), t('Marker')) + tool('eraser', phqIco('eraser'), t('Eraser')) + tool('fill', phqIco('bucket'), t('Fill'))
-          + '<span class="sep"></span>'
-          + `<button type="button" data-act="shapes" class="${SHAPES.includes(S.tool) ? 'on' : ''}" title="${esc(t('Shapes'))}" aria-label="${esc(t('Shapes'))}">${shapeIco}</button>`
-          + `<button type="button" data-tool="stamp" class="${S.tool === 'stamp' ? 'on' : ''}" title="${esc(t('Stamp'))}" aria-label="${esc(t('Stamp'))}">${/^img:/.test(S.stamp) ? `<img class="stampimg" src="${stampUrl(S.stamp)}" alt="">` : S.stamp}</button>`
-          + tool('text', 'Aa', t('Text')) + tool('select', phqIco('pointer'), t('Select'))
-          + (S.sel !== null && selectable(S.strokes[S.sel]) && S.strokes[S.sel].t === 'text' ? `<button type="button" data-act="text-edit" title="${esc(t('Edit the words'))}" aria-label="${esc(t('Edit the words'))}">${phqIco('pencil')}</button>` : '')
-          + (S.sel !== null && selectable(S.strokes[S.sel]) ? `<button type="button" data-act="sel-del" title="${esc(t('Delete'))}" aria-label="${esc(t('Delete'))}">${phqIco('trash')}</button>` : '')
-          + '<span class="sep"></span>'
-          + `<button type="button" class="sw cur" data-act="colors" style="background:${S.color}" title="${esc(t('Color'))}" aria-label="${esc(t('Color'))}"></button>`
-          + `<span class="szwrap"><span class="szbox"><i class="szdot" style="${dotStyle()}"></i></span><input type="range" class="size" min="0" max="100" step="1" value="${posOf(S.size)}" aria-label="${esc(t('Width'))}" title="${esc(t('Width'))}"></span>`
-          + '<span class="sep"></span>'
-          + act('clear', phqIco('trash'), t('Clear'), !S.strokes.length && !S.ink)
-          + act('more', '⋯', t('More'));
+        const cur = COLORS.includes(S.color) ? '' : `<i style="background:${S.color}"></i>`;
+        bar.innerHTML = shell
+          ? `<div class="row1">${COLORS.map((c) => `<button type="button" class="sw ${S.tool !== 'eraser' && S.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="${esc(t('Color'))}"></button>`).join('')}<button type="button" class="sw rainbow ${cur && S.tool !== 'eraser' ? 'on' : ''}" data-act="colors" title="${esc(t('Color'))}" aria-label="${esc(t('Color'))}">${cur}</button></div><div class="row2">${pens()}<span class="sep"></span>${things()}</div>`
+          : pens() + '<span class="sep"></span>' + things() + forPicked() + '<span class="sep"></span>'
+            + `<button type="button" class="sw cur" data-act="colors" style="background:${S.color}" title="${esc(t('Color'))}" aria-label="${esc(t('Color'))}"></button>` + sizer()
+            + '<span class="sep"></span>' + act('clear', phqIco('broom'), t('Clear'), !S.strokes.length && !S.ink) + act('more', phqIco('dots'), t('More'));
       }
     }
     function syncBar() {
@@ -947,6 +1008,7 @@
       const want = S.pane === 'color';
       if (want && !popFor) { hsv = hexToHsv(S.color); buildPop(); paintPop(); }
       popFor = want; pop.style.display = want ? 'block' : 'none';
+      if (want) pop.style.bottom = (bar.offsetHeight + (shell ? 10 : 20)) + 'px';
     }
     function pngOfBoard(cb) { toPng(S.strokes, S.background, W, H, cb, photoUrl(), S.ink ? '/uploads/' + encodeURIComponent(S.ink) : '', S.fit); }
     async function setPhoto(blob) {
@@ -1164,8 +1226,10 @@
         });
       }
     }
-    if (bar) {
-      bar.addEventListener('click', async (e) => {
+    for (const part of [bar, head]) {
+      if (!part) continue;
+      part.addEventListener('click', async (e) => {
+        if (e.target.closest('.dw-ur')) return;                                // undo and redo have their own
         if (e.target.closest('label.btn')) return;                              // the file chooser opens by itself
         const b = e.target.closest('button'); if (!b || b.disabled) return;
         e.stopPropagation();
@@ -1194,7 +1258,7 @@
         else if (b.dataset.act) act(b.dataset.act);
       });
       // The size slider. While it moves only the little dot (and a stamp just placed) change; the bar is not redrawn, which would drop the slider from under the finger.
-      bar.addEventListener('input', (e) => {
+      part.addEventListener('input', (e) => {
         if (e.target.dataset && (e.target.dataset.bgcolor || (e.target.classList && e.target.classList.contains('bgalpha')))) {          // live while it moves; saved when it is let go
           const picker = bar.querySelector('input[data-bgcolor]'), slider = bar.querySelector('input.bgalpha');
           const hex = e.target.dataset.bgcolor ? e.target.value : (bgHex(S.background) || (picker && picker.value) || '#22332c');
@@ -1204,7 +1268,7 @@
         }
         if (!e.target.classList || !e.target.classList.contains('size')) return;
         S.size = sizeAt(Number(e.target.value));
-        const dot = bar.querySelector('.szdot'); if (dot) dot.style.cssText = dotStyle();
+        const dot = q('.szdot'); if (dot) dot.style.cssText = dotStyle();
         const idx = selTarget();
         if (idx >= 0 && !S.drawing && !S.replaying) {                                                      // the selected stroke follows the slider
           const st = S.strokes[idx];
@@ -1213,7 +1277,7 @@
         }
         showBar();
       });
-      bar.addEventListener('change', async (e) => {
+      part.addEventListener('change', async (e) => {
         if (e.target.dataset && (e.target.dataset.bgcolor || (e.target.classList && e.target.classList.contains('bgalpha')))) { syncBar(); await saveBackground(S.background); return; }
         if (e.target.dataset && e.target.dataset.stampfile) { const f0 = e.target.files && e.target.files[0]; if (f0) await makeStamp(f0); return; }
         if (e.target.classList && e.target.classList.contains('size')) {
@@ -1261,8 +1325,11 @@
     box.addEventListener('pointerdown', () => { if (opts.toolbar === 'touch') showBar(); }, true);
 
     // ── start ───────────────────────────────────────────────────────────────────────────────────────
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (fit() && !S.replaying) redraw(); }) : null;
-    if (ro) ro.observe(box);
+    const shape = () => { if (shell) { const r = shell.getBoundingClientRect(); shell.classList.toggle('wide', r.width >= 680); shell.classList.toggle('short', r.width >= 680 && r.height < 430); }
+      if (stage) { const w = stage.clientWidth, h = stage.clientHeight, bw = Math.min(w, h * opts.shape); if (bw > 4) { box.style.width = Math.round(bw) + 'px'; box.style.height = Math.round(bw / opts.shape) + 'px'; } } };
+    shape();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { shape(); if (fit() && !S.replaying) redraw(); }) : null;
+    if (ro) { ro.observe(box); if (shell) ro.observe(shell); if (stage) ro.observe(stage); }
     fit(); applyZoom(); syncBar(); showBar();
     load().then(() => { if (!S.strokes.length) { fit(); redraw(); } restoreOps(); });
     if (opts.prefs && !S.ro) { Promise.resolve().then(() => opts.prefs.load()).then(applyPrefs).catch(() => { prefsReady = true; }); }

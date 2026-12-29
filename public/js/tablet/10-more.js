@@ -120,7 +120,7 @@ async function tbBoardSheet(tile) {
   if (!b || typeof DrawUI === 'undefined') { sh.body.innerHTML = '<p class="tb-empty">No whiteboard on a wall screen yet.</p>'; return; }
   sh.body.innerHTML = '<div class="tb-wbhost"></div>';
   let ctl = null;
-  try { ctl = DrawUI.mount(sh.body.querySelector('.tb-wbhost'), { board: b.id, api: tbDrawApi, readOnly: !!TB.preview, toolbar: 'always', big: true, name: b.name || 'Whiteboard', isEditing: () => false }); } catch { ctl = null; }
+  try { ctl = DrawUI.mount(sh.body.querySelector('.tb-wbhost'), { board: b.id, api: tbDrawApi, readOnly: !!TB.preview, toolbar: 'always', big: true, shape: b.shape, name: b.name || 'Whiteboard', isEditing: () => false }); } catch { ctl = null; }
   const close0 = sh.close;
   sh.close = () => { const c = ctl; ctl = null; close0.call(sh); if (c) c.flush().then(() => { c.destroy(); tbBoardsChanged(); }); };
 }

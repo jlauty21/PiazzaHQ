@@ -9,7 +9,7 @@
 
   const NAME_MAX = 40;
   const MAX_DECORATIONS = 3;
-  const BG_STYLES = ['linear', 'radial', 'solid', 'stripes', 'dots', 'aurora'];
+  const BG_STYLES = ['linear', 'radial', 'solid', 'stripes', 'dots', 'aurora', 'linen', 'wood', 'brick', 'marble', 'lines', 'grid', 'felt', 'chalk'];   // from linen on: a surface (theme-scenes.js) over the colors
   const MOTIONS = ['fall', 'rise', 'float', 'twinkle'];
   // CSS-drawn or single text characters, so a decoration can take any color
   const SHAPES = { circle: '', ring: '', diamond: '◆', star: '★', heart: '♥', sparkle: '✦' };
@@ -174,6 +174,7 @@
       const under = fit === 'cover' ? st[0] : grad;      // bars beside a "fit inside" photo show the theme's own colors
       return `linear-gradient(rgba(${veil},${p.dim}), rgba(${veil},${p.dim})), ${layer}, ${under}`;
     }
+    const surface = surfaceCss(r, aspect); if (surface) return `${surface}, ${grad}`;
     switch (r.background.style) {
       case 'solid': return st[0];
       case 'radial': return `radial-gradient(circle at 50% 35%, ${st.join(', ')})`;
@@ -190,8 +191,11 @@
   function swatchCss(r) {
     const st = r.palette.background;
     if (r.photo) return `url('/uploads/${r.photo.file}') center / cover no-repeat, ${st[0]}`;
+    const surface = surfaceCss(r, 16 / 9); if (surface) return `${surface.replace('100% 100%', 'cover')}, linear-gradient(160deg, ${st.join(', ')})`;
     return r.background.style === 'solid' ? st[0] : `linear-gradient(160deg, ${st.join(', ')})`;
   }
+  // wood, linen, brick...: light and shadow only, drawn in theme-scenes.js, so the theme keeps its own colors under it ('' for the other styles)
+  function surfaceCss(r, aspect) { const T = root.ThemeScenes; return T && T.TEXTURES.includes(r.background.style) ? T.textureCss(r.background.style, aspect || 16 / 9) : ''; }
   // What the wall should spawn for each decoration: plain numbers and a string, never markup the wall has not built itself
   function decorationSpecs(r) { return (r.decorations || []).map((d) => ({ ...d, char: d.glyph || SHAPES[d.shape] || '' })); }
 

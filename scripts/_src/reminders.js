@@ -41,9 +41,10 @@ module.exports = function registerReminders({ path, fs, app, demoCleanText, db, 
   // bulletproof schema validator.
   function validateReminderSchedule(scheduleType, cfg) {
     cfg = cfg || {};
-    if (!['weekly', 'interval', 'monthly', 'yearly'].includes(scheduleType)) {
-      return "schedule_type must be 'weekly', 'interval', 'monthly', or 'yearly'";
+    if (!['once', 'weekly', 'interval', 'monthly', 'yearly'].includes(scheduleType)) {
+      return "schedule_type must be 'once', 'weekly', 'interval', 'monthly', or 'yearly'";
     }
+    if (scheduleType === 'once') return /^\d{4}-\d{2}-\d{2}$/.test(cfg.startDate || '') ? null : 'Pick a date';      // one day, startDate; nothing else applies
     if (scheduleType === 'weekly') {
       if (!Array.isArray(cfg.daysOfWeek) || !cfg.daysOfWeek.length) return 'Pick at least one day of the week';
     } else if (scheduleType === 'interval') {

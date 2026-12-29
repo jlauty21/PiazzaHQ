@@ -310,6 +310,8 @@ function renderSettings_wireAppointmentAlerts() {
     try { const r = await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify(body) }); if (r && r.error) { showToast(r.error); return; } showToast(msg); } catch { showToast('❌ Could not save — try again.'); }
   };
   min.addEventListener('change', () => save({ appt_alert_min: min.value }, min.value === '' ? 'Appointment alerts off' : 'Appointment alerts on'));
+  const leave = $('leave-alert-min');
+  if (leave) leave.addEventListener('change', () => save({ leave_alert_min: leave.value }, leave.value === '' ? 'Alerts for leaving are off' : 'Alerts for leaving are on'));
   snd.addEventListener('change', () => save({ appt_alert_sound: snd.value }, 'Alert sound saved'));
   if (test) test.addEventListener('click', () => {
     const kind = snd.value;
@@ -351,6 +353,7 @@ function renderSettings_wireSupportLog() {
 }
 
 function renderSettings_wireBackup() {
+  renderAutoBackup(); renderStorage();
   (function wireBackup() {
     const btn = $('backup-download-btn');
     if (!btn) return;
@@ -422,12 +425,8 @@ function renderSettings_wireRestore() {
           goBtn.disabled = false; pickBtn.disabled = false;
           return;
         }
-        status.textContent = '✓ ' + (j.message || 'Restored — restarting now.');
-        // The server process restarts itself a moment after responding (same
-        // as a code update does) — give it a few seconds, then reload so the
-        // person lands back in the app with their restored data rather than
-        // needing to notice the disconnect and refresh by hand themselves.
-        setTimeout(() => { location.reload(); }, 4000);
+        // The server restarts itself a moment after answering and swaps the backup in; only then is it known whether it worked.
+        if (!await awaitRestore((m, bad) => phqSay(status, (bad ? '❌ ' : '') + m))) { goBtn.disabled = false; pickBtn.disabled = false; }
       } catch (e) {
         status.textContent = 'Restore failed — check your connection and try again.';
         goBtn.disabled = false; pickBtn.disabled = false;

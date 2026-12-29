@@ -16,6 +16,7 @@ function drawWidgetSettingsPanel_Build_minical(_c) {
           + `<div class="ws-pair">${hours('cal-days-from-select', 'Hours From', CardGrid.calHourOptions(0, 23, w.calDaysFrom ?? 8))}${hours('cal-days-to-select', 'Hours To', CardGrid.calHourOptions(1, 24, w.calDaysTo ?? 20))}</div>`
           + wsNote('An earlier or later event stretches its day, so nothing is left out.')
           + wsSwitch('cal-days-people-toggle', 'Show Family', w.calDaysPeople !== false, { help: 'Everyone in their color, with chores done today' }) : '')
+      + (grid || days ? wsSwitch('cal-view-button-toggle', 'Week / Month button', !!w.calViewButton, { help: 'Tap it on the wall to switch views' }) : '')
       + (lay === 'agenda' ? wsSlider('cal-agenda-days-range', 'Days to Show', w.calAgendaDays || 14, { min: 3, max: 30, text: w.calAgendaDays || 14 }) : '')
       + (lay === 'strip' ? wsSlider('cal-strip-days-range', 'Days to Show', w.calStripDays || 7, { min: 3, max: 10, text: w.calStripDays || 7 }) : '')
       + wsSlider('cal-font-range', 'Text Size', font, { min: 6, max: 64 }));
@@ -66,7 +67,7 @@ function drawWidgetSettingsPanel_Wire_minical(_c) {
   pick('cal-weather-style-select', 'calWeatherStyle'); pick('cal-weather-position-select', 'calWeatherPosition'); pick('cal-weather-unit-select', 'wxUnit', (v) => v || undefined);      // '' follows Settings, Weather: the field the Weather widgets use
   pick('cal-reminder-position-select', 'calReminderPosition'); pick('cal-sticker-position-select', 'calStickerPosition');
   flip('cal-color-coding-toggle', 'calColorCoding', (on) => { if ($('cal-fullday-style-row')) $('cal-fullday-style-row').hidden = !on; });
-  flip('cal-adaptive-font-toggle', 'calAdaptiveFontSizing'); flip('cal-dim-past-toggle', 'calDimPast'); flip('cal-show-end-time-toggle', 'calShowEndTime'); flip('cal-days-people-toggle', 'calDaysPeople');
+  flip('cal-adaptive-font-toggle', 'calAdaptiveFontSizing'); flip('cal-dim-past-toggle', 'calDimPast'); flip('cal-view-button-toggle', 'calViewButton'); flip('cal-show-end-time-toggle', 'calShowEndTime'); flip('cal-days-people-toggle', 'calDaysPeople');
   flip('cal-show-weather-toggle', 'calShowWeather', show('cal-weather-more')); flip('cal-show-reminders-toggle', 'calShowReminders', show('cal-reminder-more')); flip('cal-show-stickers-toggle', 'calShowStickers', show('cal-sticker-more'));
   wsRange('cal-font-range', (v) => { w.calFontPx = v; });
   wsRange('cal-weather-size-range', (v) => { w.calWeatherSizePx = v; }); wsRange('cal-reminder-size-range', (v) => { w.calReminderSizePx = v; }); wsRange('cal-sticker-size-range', (v) => { w.calStickerSizePx = v; });

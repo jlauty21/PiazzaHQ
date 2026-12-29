@@ -68,8 +68,10 @@ module.exports = function registerScreenHealth({ app, fs, os, path, db, DEVICE_I
   function snapshot() {
     const at = now();
     const sp = displayPainted && displayPainted.sincePaintedMs ? displayPainted.sincePaintedMs() : null;
-    return { v: 1, version: APP_VERSION, deployment: DEPLOYMENT, model: modelName(), uptime_s: Math.round(os.uptime()), painted_s: sp === null || sp === undefined ? null : Math.round(sp / 1000), net: netInfo(), repairs: readRepairs(at) };
+    return { v: 1, version: APP_VERSION, deployment: DEPLOYMENT, model: modelName(), uptime_s: Math.round(os.uptime()), painted_s: sp === null || sp === undefined ? null : Math.round(sp / 1000), disk_mb: diskMB(), net: netInfo(), repairs: readRepairs(at) };
   }
+
+  function diskMB() { try { const s = fs.statfsSync(process.env.DATA_DIR || path.join(__dirname, '..')); return Math.floor((s.bavail === undefined ? s.bfree : s.bavail) * s.bsize / 1048576); } catch { return null; } }
 
   // What a mirror sent: only known fields, only sensible numbers, short strings. Returns null when it is not a summary at all.
   function sanitize(raw) {
@@ -85,7 +87,7 @@ module.exports = function registerScreenHealth({ app, fs, os, path, db, DEVICE_I
       .filter((i) => i.at !== null);
     return {
       v: 1, version: str(o.version, 24), deployment: str(o.deployment, 12), model: str(o.model, 40),
-      uptime_s: int(o.uptime_s, 0, 1e9), painted_s: int(o.painted_s, 0, 1e9),
+      uptime_s: int(o.uptime_s, 0, 1e9), painted_s: int(o.painted_s, 0, 1e9), disk_mb: int(o.disk_mb, 0, 1e9),
       net: { kind: ['wifi', 'wired', 'none', 'unknown'].includes(net.kind) ? net.kind : 'unknown', signal_dbm: int(net.signal_dbm, -120, -1) },
       repairs: { count7: Math.max(items.length, int(rep.count7, 0, 1000) || 0), items },
     };

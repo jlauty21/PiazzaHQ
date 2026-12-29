@@ -339,7 +339,10 @@ async function saveReminderFromModal() {
   if (!name) { showToast('Give this reminder a name first'); return; }
   const startDate = $('mr-f-start-date').value;
   let scheduleConfig;
-  if (scheduleType === 'weekly') {
+  if (scheduleType === 'once') {
+    if (!startDate) { showToast('Pick a date'); return; }
+    scheduleConfig = { startDate };
+  } else if (scheduleType === 'weekly') {
     const days = [...document.querySelectorAll('.mr-dow-btn.active')].map(b => parseInt(b.dataset.dow, 10));
     if (!days.length) { showToast('Pick at least one day of the week'); return; }
     const weekInterval = parseInt($('mr-f-week-interval').value, 10) || 1;
@@ -377,8 +380,8 @@ async function saveReminderFromModal() {
     }
   }
   // Universal end condition, layered onto whichever pattern was built above.
-  const endType = $('mr-f-end-type').value;
-  scheduleConfig.endType = endType;
+  const endType = scheduleType === 'once' ? 'never' : $('mr-f-end-type').value;
+  if (scheduleType !== 'once') scheduleConfig.endType = endType;
   if (endType === 'onDate') {
     const endDate = $('mr-f-end-date').value;
     if (!endDate) { showToast('Pick an end date'); return; }

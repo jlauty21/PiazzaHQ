@@ -299,7 +299,17 @@ function renderCameraAdvancedSettings(w) {
       <div class="was-row" id="cam-f-url-row" style="${_camFormSource === 'url' ? '' : 'display:none'}">
         <label>Stream URL</label>
         <input type="text" id="cam-f-url" placeholder="rtsp://user:pass@192.168.1.9:554/stream1" value="">
-        <p class="was-hint" style="margin-top:6px">${editing ? 'Leave blank to keep the saved URL. ' : ''}Needs RTSP/ONVIF/MJPEG — not a browser page. Credentials in the URL are fine; they stay on the server.</p>
+        <p class="was-hint" style="margin-top:6px">Needs RTSP/ONVIF/MJPEG — not a browser page. Credentials in the URL are fine; they stay on the server.</p>
+        ${editing ? '<p class="was-hint" style="margin-top:6px">Leave it empty to keep the saved one.</p>' : ''}
+        <div class="was-toggle-row" style="margin-top:10px">
+          <label for="cam-f-hd-on">Sharper picture for full screen</label>
+          <input type="checkbox" id="cam-f-hd-on" ${editing && editing.hd_set ? 'checked' : ''}>
+        </div>
+        <div id="cam-f-hd-row" style="margin-top:8px;${editing && editing.hd_set ? '' : 'display:none'}">
+          <label>Full-screen address</label>
+          <input type="text" id="cam-f-url-hd" placeholder="rtsp://user:pass@192.168.1.9:554/stream0" value="">
+          ${editing && editing.hd_set ? '<p class="was-hint" style="margin-top:6px">Leave it empty to keep the saved one.</p>' : ''}
+        </div>
       </div>
       <div class="was-row" id="cam-f-ha-row" style="${_camFormSource === 'ha' ? '' : 'display:none'}">
         <label>Camera entity</label>
@@ -404,11 +414,13 @@ function wireCameraAdvancedSettings(w) {
     if (out) out.textContent = 'testing…';
     try {
       const r = await (await fetch(`/api/cameras/${w.camId}/test`)).json();
-      if (out) { out.textContent = r.ok ? '✓ streaming' : ('✗ ' + (r.error || 'no signal')); out.style.color = r.ok ? '#3ec97a' : '#ff9b9b'; }
+      if (out) { phqCamTestText(out, r); out.style.color = r.ok ? '#3ec97a' : '#ff9b9b'; }
     } catch { if (out) { out.textContent = '✗ could not test'; out.style.color = '#ff9b9b'; } }
   });
 
   // The add/edit form
+  const hdOn = document.getElementById('cam-f-hd-on');
+  if (hdOn) hdOn.addEventListener('change', () => { document.getElementById('cam-f-hd-row').style.display = hdOn.checked ? '' : 'none'; });
   const src = document.getElementById('cam-f-source');
   if (src) src.addEventListener('change', (e) => {
     _camFormSource = e.target.value;
@@ -426,7 +438,7 @@ function wireCameraAdvancedSettings(w) {
     const name = document.getElementById('cam-f-name').value.trim();
     if (!name) return showErr('Give the camera a name.');
     const kind = _camFormSource === 'ha' ? 'ha' : 'url';
-    let url = '';
+    let url = '', urlHd;
     if (kind === 'ha') {
       url = document.getElementById('cam-f-ha-entity').value;
       if (!url) return showErr('Pick a Home Assistant camera entity.');
@@ -434,10 +446,13 @@ function wireCameraAdvancedSettings(w) {
     } else {
       url = document.getElementById('cam-f-url').value.trim();
       if (!_camFormEditId && !url) return showErr('Enter the stream URL.');
+      const saved = ((state.cameras || []).find(c => String(c.id) === String(_camFormEditId)) || {}).hd_set;
+      urlHd = hdOn.checked ? document.getElementById('cam-f-url-hd').value.trim() : null;       // null = no full-screen address
+      if (urlHd === '' && !saved) return showErr('Enter the full-screen address, or turn it off.');
     }
     save.disabled = true; save.textContent = 'Saving…';
     try {
-      const body = { name, kind };
+      const body = { name, kind, url_hd: urlHd };
       if (url) body.url = url;
       let res;
       if (_camFormEditId) res = await fetch(`/api/cameras/${_camFormEditId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -499,12 +514,12 @@ function closeManageRemindersPanel() {
 function renderManageRemindersList() {
   document.getElementById('manage-reminders-title').textContent = 'Manage Reminders';
   const body = document.getElementById('manage-reminders-body');
-  const reminders = state.reminders || [];
+  const reminders = [...(state.reminders || [])].sort((a, b) => reminderIsOverD(a) - reminderIsOverD(b));
   const scheduleLabel = (r) => reminderScheduleSummaryD(r);
   body.innerHTML = `
     <button id="mr-add-btn" class="wsh-btn primary" type="button">+ Add Reminder</button>
     ${reminders.length ? reminders.map(r => `
-      <div class="mr-item">
+      <div class="mr-item"${reminderIsOverD(r) ? ' style="opacity:.55"' : ''}>
         <div class="mr-item-icon">${reminderIconHtml(r)}</div>
         <div class="mr-item-info">
           <div class="mr-item-name">${escapeHtmlD(r.name)}</div>
@@ -586,6 +601,7 @@ function openManageRemindersForm(id) {
     <div class="mr-form-row">
       <label>Repeats</label>
       <select id="mr-f-type">
+        <option value="once" ${scheduleType==='once'?'selected':''}>Does not repeat</option>
         <option value="weekly" ${scheduleType==='weekly'?'selected':''}>Weekly</option>
         <option value="interval" ${scheduleType==='interval'?'selected':''}>Daily</option>
         <option value="monthly" ${scheduleType==='monthly'?'selected':''}>Monthly</option>
@@ -646,10 +662,10 @@ function openManageRemindersForm(id) {
       </div>
     </div>
     <div class="mr-form-row" id="mr-f-startdate-row">
-      <label>Starts</label>
+      <label id="mr-f-start-label">${scheduleType==='once'?'Date':'Starts'}</label>
       <input type="date" id="mr-f-start-date" value="${cfg.startDate || todayStr()}">
     </div>
-    <div class="mr-form-row">
+    <div class="mr-form-row" id="mr-f-ends-row" style="${scheduleType==='once'?'display:none':''}">
       <label>Ends</label>
       <select id="mr-f-end-type">
         <option value="never" ${(cfg.endType||'never')==='never'?'selected':''}>Never</option>
@@ -674,6 +690,8 @@ function openManageRemindersForm(id) {
     document.getElementById('mr-f-interval-row').style.display = e.target.value === 'interval' ? '' : 'none';
     document.getElementById('mr-f-monthly-row').style.display = e.target.value === 'monthly' ? '' : 'none';
     document.getElementById('mr-f-yearly-row').style.display = e.target.value === 'yearly' ? '' : 'none';
+    document.getElementById('mr-f-ends-row').style.display = e.target.value === 'once' ? 'none' : '';
+    document.getElementById('mr-f-start-label').textContent = e.target.value === 'once' ? 'Date' : 'Starts';
   });
   if (document.getElementById('mr-f-monthly-mode')) {
     document.getElementById('mr-f-monthly-mode').addEventListener('change', (e) => {
@@ -740,7 +758,10 @@ async function saveReminderForm() {
   if (!name) { appAlert('Give this reminder a name first.'); return; }
   const startDate = document.getElementById('mr-f-start-date').value;
   let scheduleConfig;
-  if (scheduleType === 'weekly') {
+  if (scheduleType === 'once') {
+    if (!startDate) { appAlert('Pick a date.'); return; }
+    scheduleConfig = { startDate };
+  } else if (scheduleType === 'weekly') {
     const days = [...document.querySelectorAll('.mr-dow-btn.active')].map(b => parseInt(b.dataset.dow, 10));
     if (!days.length) { appAlert('Pick at least one day of the week.'); return; }
     const weekInterval = parseInt(document.getElementById('mr-f-week-interval').value, 10) || 1;
@@ -777,8 +798,8 @@ async function saveReminderForm() {
       scheduleConfig.yearlyNthWeekday = parseInt(document.getElementById('mr-f-yearly-nth-weekday').value, 10);
     }
   }
-  const endType = document.getElementById('mr-f-end-type').value;
-  scheduleConfig.endType = endType;
+  const endType = scheduleType === 'once' ? 'never' : document.getElementById('mr-f-end-type').value;
+  if (scheduleType !== 'once') scheduleConfig.endType = endType;
   if (endType === 'onDate') {
     const endDate = document.getElementById('mr-f-end-date').value;
     if (!endDate) { appAlert('Pick an end date.'); return; }

@@ -2,7 +2,12 @@
 // iCal feeds API: add, edit, remove and sync calendar feeds (ICS links, Google and iCloud sources).
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/ical*.test.js, google-calendar-pull, icloud-calendar-pull.
-module.exports = function registerIcalFeeds({ app, db, markHostEditing, broadcastUpdate, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudFeedUrlValid, syncFeed }) {
+module.exports = function registerIcalFeeds({ URL, app, db, markHostEditing, broadcastUpdate, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudFeedUrlValid, syncFeed }) {
+
+  const problemOf = (id, err) => (db.prepare(`SELECT sync_error e FROM ical_feeds WHERE id = ?`).get(id) || {}).e || err.message;      // in plain words (feedProblem in src/calendar-sync.js)
+  // A calendar is a web address (http, https or webcal), or one picked from a connected Google or iCloud account.
+  const BAD_URL = 'That is not a calendar address. It should start with https:// or webcal://.';
+  const feedUrlOk = (u) => { if (isGoogleFeedUrl(u) || isIcloudFeedUrl(u)) return true; try { return ['http:', 'https:', 'webcal:'].includes(new URL(u).protocol) && /^[a-z]+:\/\/[^/\s]+/i.test(u); } catch { return false; } };
 
   // GET /api/feeds
   app.get('/api/feeds', (req, res) => {
@@ -23,8 +28,9 @@ module.exports = function registerIcalFeeds({ app, db, markHostEditing, broadcas
 
   // POST /api/feeds
   app.post('/api/feeds', async (req, res) => {
-    const { name, url, color } = req.body;
+    const { name, color } = req.body, url = String(req.body.url || '').trim();
     if (!name || !url) return res.status(400).json({ error: 'name and url are required' });
+    if (!feedUrlOk(url)) return res.status(400).json({ error: BAD_URL });
     if (isGoogleFeedUrl(url) && !googleFeedUrlValid(url)) return res.status(400).json({ error: 'That Google calendar id does not look right.' });
     if (isIcloudFeedUrl(url) && !icloudFeedUrlValid(url)) return res.status(400).json({ error: 'That iCloud calendar address does not look right. Pick the calendar from the list instead.' });
     try {
@@ -43,7 +49,7 @@ module.exports = function registerIcalFeeds({ app, db, markHostEditing, broadcas
         broadcastUpdate('events');
         res.status(201).json({ ...feed, sync_warning: null });
       } catch (syncErr) {
-        res.status(201).json({ ...feed, sync_warning: syncErr.message });
+        res.status(201).json({ ...db.prepare(`SELECT * FROM ical_feeds WHERE id = ?`).get(feed.id), sync_warning: problemOf(feed.id, syncErr) });
       }
     } catch (e) {
       if (e.message.includes('UNIQUE')) return res.status(409).json({ error: 'Feed URL already exists' });
@@ -59,6 +65,7 @@ module.exports = function registerIcalFeeds({ app, db, markHostEditing, broadcas
 
     const newUrl = (url !== undefined && url !== null && url.trim() !== '') ? url.trim() : feed.url;
     const urlChanged = newUrl !== feed.url;
+    if (urlChanged && !feedUrlOk(newUrl)) return res.status(400).json({ error: BAD_URL });
     if (urlChanged && isGoogleFeedUrl(newUrl) && !googleFeedUrlValid(newUrl)) return res.status(400).json({ error: 'That Google calendar id does not look right.' });
     if (urlChanged && isIcloudFeedUrl(newUrl) && !icloudFeedUrlValid(newUrl)) return res.status(400).json({ error: 'That iCloud calendar address does not look right. Pick the calendar from the list instead.' });
 
@@ -101,7 +108,7 @@ module.exports = function registerIcalFeeds({ app, db, markHostEditing, broadcas
       try {
         await syncFeed(updated);
       } catch (syncErr) {
-        sync_warning = syncErr.message;
+        sync_warning = problemOf(req.params.id, syncErr);
       }
     }
 

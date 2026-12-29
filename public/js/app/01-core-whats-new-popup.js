@@ -30,6 +30,14 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.97.1': [
+    "New: \"Getting there\" for events. Set who drives, when to leave and what to bring.",
+    "New: drawn scenery for holiday themes, a second Christmas, and 8 plain themes.",
+    "New: a Help guide inside the app. Tap the ? at the top.",
+    "New: repeating events, one-time reminders, and a Week / Month button.",
+    "New: turn a screen off at night, automatic weekly backups, and a sharper full-screen camera picture.",
+    "Other minor fixes.",
+  ],
   '1.97.0': [
     "A simpler app: Home, Calendar, Family, Screens and More, with clean line icons.",
     "Cards look better: color sets, icons, a weather card that shows the sky, backgrounds, and dark at night. Tap \"Card look…\" in the layout editor.",
@@ -799,7 +807,7 @@ function wireScreenSubAccordions() {
   document.querySelectorAll('#screens-list .acc-section[data-acc^="screensub-"]').forEach(sec => {
     const btn = sec.querySelector(':scope > .acc-head');
     if (!btn) return;
-    const [, deviceId, subId] = sec.dataset.acc.match(/^screensub-(.+)-(display|ambient|tv|fls|rot|ptr)$/) || [];
+    const [, deviceId, subId] = sec.dataset.acc.match(/^screensub-(.+)-(display|ambient|off|tv|fls|rot|ptr)$/) || [];
     if (!deviceId) return;
     btn.addEventListener('click', (e) => {
       e.stopPropagation(); // don't let this also trigger the outer Screen Settings toggle
@@ -811,7 +819,7 @@ function wireScreenSubAccordions() {
         otherSec.classList.remove('open');
         if (otherBody) otherBody.style.display = 'none';
         if (otherCaret) otherCaret.textContent = '▸';
-        const [, , otherSubId] = otherSec.dataset.acc.match(/^screensub-(.+)-(display|ambient|tv|fls|rot|ptr)$/) || [];
+        const [, , otherSubId] = otherSec.dataset.acc.match(/^screensub-(.+)-(display|ambient|off|tv|fls|rot|ptr)$/) || [];
         if (otherSubId) openScreenSubAccordions.delete(deviceId + ':' + otherSubId);
       });
       if (!isOpen) {
@@ -966,6 +974,7 @@ const SETTINGS_ICONS = {
   'Multi-Device': 'M3 5h12v9H3zM7 18h4M17 9h4v10h-4z',
   'Daily Briefing': 'M4 6h16v12.5H4zM4.5 7l7.5 6 7.5-6',
   'Backup': 'M12 4.5v10M8 11l4 4 4-4M5 19.5h14',
+  'Storage': 'M5 6.5c0-3 14-3 14 0v11c0 3-14 3-14 0zM5 6.5c0 3 14 3 14 0M5 12c0 3 14 3 14 0',
   'Update Backups': 'M4 5h16v4H4zM5.5 9v10.5h13V9M10 13h4',
   'Beta Checklist': 'M4 7.5l2 2 3.5-4M13 7.5h7M4 16.5l2 2 3.5-4M13 16.5h7',
   'AI': 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8zM18.5 16v4M16.5 18h4',
@@ -996,6 +1005,7 @@ const SETTINGS_GROUPS = {
   'Multi-Device':       'Advanced',
   'Daily Briefing':     'Advanced',
   'Backup':             'Advanced',
+  'Storage':            'Advanced',
   'Update Backups':     'Advanced',
   'Beta Checklist':     'Advanced',
   'AI':                 'Advanced',
@@ -1016,7 +1026,7 @@ const DEMO_HIDDEN_SETTINGS_SECTIONS = new Set([
   'Custom Theme', 'Calendar Sync', 'Push to iCloud Calendar', 'Push to Google Calendar',
   'Handwriting input', 'Todoist', 'Google Tasks', 'Home Assistant', 'Cameras', 'Home Assistant Control', 'Voice Control (Siri Shortcuts)', 'AI',
   'Daily Briefing', 'Security', 'Feedback & Ideas', 'Multi-Device', 'Version & License',
-  'Update Backups', 'Beta Checklist', 'Backup',
+  'Update Backups', 'Beta Checklist', 'Backup', 'Storage',
 ]);
 // Demo mode in the control app: a slim countdown strip + a broker heartbeat
 // that holds the lease open while this tab is here (mirrors display.html).

@@ -42,7 +42,7 @@ function ruleActive(rule, today, events) {
   return false;
 }
 
-module.exports = function registerThemeRules({ app, db, broadcastUpdate, isSlave, localDateStr, getTemplate, start = true }) {
+module.exports = function registerThemeRules({ app, db, localEvents, broadcastUpdate, isSlave, localDateStr, getTemplate, start = true }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS theme_rules (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, start TEXT NOT NULL DEFAULT '', end TEXT NOT NULL DEFAULT '',
@@ -65,7 +65,7 @@ module.exports = function registerThemeRules({ app, db, broadcastUpdate, isSlave
 
   function eventsNear(today) {
     const hi = addDays(today, 15);                                   // an event can start up to 14 days ahead
-    const own = db.prepare(`SELECT title, date, end_date FROM events WHERE date <= ? AND COALESCE(end_date, date) >= ?`).all(hi, addDays(today, -1));
+    const own = localEvents(addDays(today, -1), hi);
     let feed = [];
     try { feed = db.prepare(`SELECT ie.title, ie.date, ie.end_date FROM ical_events ie JOIN ical_feeds f ON f.id = ie.feed_id WHERE f.enabled = 1 AND ie.date <= ? AND COALESCE(ie.end_date, ie.date) >= ?`).all(hi, addDays(today, -1)); } catch { /* no feeds table yet */ }
     return [...own, ...feed];

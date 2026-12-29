@@ -256,9 +256,10 @@ function drawWidgetSettingsPanel_Wire_camera(_c) {
       if (out) out.textContent = 'testing…';
       try {
         const r = await apiFetch(`/api/cameras/${w.camId}/test`);
-        if (out) { out.textContent = r && r.ok ? '✓ streaming' : ('✗ ' + ((r && r.error) || 'no signal')); out.style.color = r && r.ok ? '#30a46c' : '#e5484d'; }
+        if (out) { phqCamTestText(out, r); out.style.color = r && r.ok ? '#30a46c' : '#e5484d'; }
       } catch { if (out) { out.textContent = '✗ could not test'; out.style.color = '#e5484d'; } }
     });
+    if ($('cam-f-hd-on')) $('cam-f-hd-on').addEventListener('change', (e) => { wsShow('cam-f-hd-row', e.target.checked); });
     if ($('cam-f-source')) $('cam-f-source').addEventListener('change', (e) => { _appCamForm.source = e.target.value; drawWidgetSettingsPanel(); });
     if ($('cam-f-cancel')) $('cam-f-cancel').addEventListener('click', () => { _appCamForm = { open: false, editId: null, source: 'url' }; drawWidgetSettingsPanel(); });
     if ($('cam-f-save')) $('cam-f-save').addEventListener('click', async () => {
@@ -267,7 +268,7 @@ function drawWidgetSettingsPanel_Wire_camera(_c) {
       const name = ($('cam-f-name').value || '').trim();
       if (!name) return showErr('Give the camera a name.');
       const kind = _appCamForm.source === 'ha' ? 'ha' : 'url';
-      let url = '';
+      let url = '', urlHd;
       if (kind === 'ha') {
         url = $('cam-f-ha-entity').value;
         if (!url) return showErr('Pick a Home Assistant camera entity.');
@@ -275,11 +276,14 @@ function drawWidgetSettingsPanel_Wire_camera(_c) {
       } else {
         url = ($('cam-f-url').value || '').trim();
         if (!_appCamForm.editId && !url) return showErr('Enter the stream URL.');
+        const saved = (_appCamList.find(c => String(c.id) === String(_appCamForm.editId)) || {}).hd_set;
+        urlHd = $('cam-f-hd-on').checked ? ($('cam-f-url-hd').value || '').trim() : null;       // null = no full-screen address
+        if (urlHd === '' && !saved) return showErr('Enter the full-screen address, or turn it off.');
       }
       const save = $('cam-f-save');
       save.disabled = true; save.textContent = 'Saving…';
       try {
-        const body = { name, kind };
+        const body = { name, kind, url_hd: urlHd };
         if (url) body.url = url;
         let r;
         if (_appCamForm.editId) r = await apiFetch(`/api/cameras/${_appCamForm.editId}`, { method: 'PUT', body: JSON.stringify(body) });

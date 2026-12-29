@@ -49,6 +49,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
         screensaver_schedule: normaliseSaverSchedule(s.screensaver_schedule),
         screensaver_cycle_on_sec: Number(s.screensaver_cycle_on_sec) || 0,
         screensaver_cycle_off_sec: Number(s.screensaver_cycle_off_sec) || 0,
+        sleep_hours: normaliseSaverSchedule(s.sleep_hours),
         presentation_deck_id: s.presentation_deck_id || null,
         presentation_playlist_id: s.presentation_playlist_id || null,
         presentation_recipe_id: s.presentation_recipe_id || null,
@@ -101,7 +102,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
 
   // Rename a screen (also used to set its name the first time).
   app.put('/api/screens/:deviceId', (req, res) => {
-    const { name, info_corner, screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_fade_duration, ambient_photo_interval, ambient_blur_bg, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec, fx_scale, fx_density, tv_control_type, tv_ip, floating_switcher_enabled, floating_switcher_presets, floating_switcher_schedule, floating_switcher_edge, floating_switcher_icon, floating_switcher_color, floating_switcher_style, floating_switcher_bar_mode, floating_switcher_reveal, alert_banner_position, alert_banner_size, alert_banner_style } = req.body;
+    const { name, info_corner, screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_fade_duration, ambient_photo_interval, ambient_blur_bg, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec, sleep_hours, fx_scale, fx_density, tv_control_type, tv_ip, floating_switcher_enabled, floating_switcher_presets, floating_switcher_schedule, floating_switcher_edge, floating_switcher_icon, floating_switcher_color, floating_switcher_style, floating_switcher_bar_mode, floating_switcher_reveal, alert_banner_position, alert_banner_size, alert_banner_style } = req.body;
     const existing = db.prepare(`SELECT device_id FROM screens WHERE device_id = ?`).get(req.params.deviceId);
     if (!existing) return res.status(404).json({ error: 'Screen not found' });
     // two screens can't share a name (the pickers all over the app list screens by name). Nothing is saved until the name is different; a blank name stays allowed.
@@ -202,6 +203,12 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     if (screensaver_mode !== undefined) {
       db.prepare(`UPDATE screens SET screensaver_mode = ? WHERE device_id = ?`).run(screensaver_mode === 'photo' ? 'photo' : 'photo_datetime', req.params.deviceId);
       sendScreenCommand(req.params.deviceId, 'refresh-photos', {});
+    }
+    if (sleep_hours !== undefined) {
+      const clean = Array.isArray(sleep_hours) ? normaliseSaverSchedule(sleep_hours) : null;
+      if (!clean || sleep_hours.length > 1 || clean.length !== sleep_hours.length) return res.status(400).json({ error: 'Pick when the screen goes off and a different time when it comes on, like 23:00 and 06:00.' });
+      db.prepare(`UPDATE screens SET sleep_hours = ? WHERE device_id = ?`).run(JSON.stringify(clean), req.params.deviceId);
+      sendScreenCommand(req.params.deviceId, 'refresh-photos', {});      // the wall reads its settings again
     }
     if (screensaver_schedule !== undefined) {
       if (!Array.isArray(screensaver_schedule)) return res.status(400).json({ error: 'Each scheduled time needs a start and a different end time, like 22:00 and 06:00.' });
@@ -545,6 +552,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
         screensaver_schedule: JSON.stringify(normaliseSaverSchedule(full.screensaver_schedule)),
         screensaver_cycle_on_sec: Number(full.screensaver_cycle_on_sec) || 0,
         screensaver_cycle_off_sec: Number(full.screensaver_cycle_off_sec) || 0,
+        sleep_hours: JSON.stringify(normaliseSaverSchedule(full.sleep_hours)),
         tv_control_type: full.tv_control_type || '',
         tv_ip: full.tv_ip || '',
         tv_schedule_on: full.tv_schedule_on || '',
@@ -590,7 +598,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     const hostHasLocalScreen = fromLocal || getSetting('host_has_local_screen') === '1';
     const json = (o) => res.json({ ...o, local: fromLocal, hostHasLocalScreen });
     const addrs = getReachableAddresses();
-    const port = addrs.override && addrs.port ? addrs.port : PORT;
+    const port = (addrs.override || addrs.container) && addrs.port ? addrs.port : PORT;
     // The canonical, server-persisted identity of THIS Pi. The display adopts this
     // so it stays the same screen across cache wipes, URL changes, and updates.
     const canonicalId = DEVICE_ID;

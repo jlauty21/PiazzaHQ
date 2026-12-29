@@ -101,16 +101,30 @@ module.exports = function registerWhiteboard({ app, express, db, fs, path, crypt
 
   // The same board name the display works out for a widget (public/js/display/02-widget-renderers.js, wbBoardId).
   const boardIdOf = (w) => String((w && w.wbBoard) || ('wb_' + (w && w.id))).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'wb';
+  // The shape (width / height) a board has on its wall, so a phone can show the board in that shape and a circle stays a circle. A layout has a wide and a tall version; the one its
+  // screen shows counts. Best effort: another screen of the house can have another shape than this device's own (16:9 when nothing is known).
+  function wallOf(r) {
+    const n = (k) => parseInt((db.prepare('SELECT value FROM settings WHERE key = ?').get(k) || {}).value, 10) || 0;
+    let w = n('display_res_w') || 1920, h = n('display_res_h') || 1080;
+    const scr = r.slug ? db.prepare(`SELECT screen_orientation, screen_rotation FROM screens WHERE assigned_display_slug = ? AND (screen_orientation NOT IN ('', 'auto') OR screen_rotation >= 0) LIMIT 1`).get(r.slug) : null;
+    const turn = scr && scr.screen_rotation >= 0 ? scr.screen_rotation : r.rotation || 0;
+    if (turn === 90 || turn === 270) [w, h] = [h, w];
+    const forced = (scr && scr.screen_orientation) || r.force_orientation || 'auto';
+    const shows = forced === 'portrait' || forced === 'landscape' ? forced : w >= h ? 'landscape' : 'portrait';
+    if ((w >= h) !== (r.orientation !== 'portrait')) [w, h] = [h, w];
+    return { shown: r.orientation === shows, ratio: w / h };
+  }
   app.get('/api/boards', (req, res) => {
     const seen = new Map();
-    const rows = db.prepare(`SELECT l.widgets AS widgets, d.name AS dname FROM layouts l LEFT JOIN displays d ON d.id = l.display_id`).all();
+    const rows = db.prepare(`SELECT l.widgets AS widgets, l.orientation AS orientation, d.name AS dname, d.slug AS slug, d.rotation AS rotation, d.force_orientation AS force_orientation FROM layouts l LEFT JOIN displays d ON d.id = l.display_id`).all()
+      .map((r) => ({ ...r, wall: wallOf(r) })).sort((a, b) => b.wall.shown - a.wall.shown);
     for (const r of rows) {
       let ws = []; try { ws = JSON.parse(r.widgets || '[]'); } catch { ws = []; }
       for (const w of Array.isArray(ws) ? ws : []) {
         if (!w || w.type !== 'whiteboard') continue;
         const id = boardIdOf(w);
         if (!ID.test(id) || seen.has(id)) continue;
-        seen.set(id, { id, name: w.wbBoard ? String(w.wbBoard) : (r.dname ? String(r.dname) + ' whiteboard' : 'Whiteboard') });
+        seen.set(id, { id, name: w.wbBoard ? String(w.wbBoard) : (r.dname ? String(r.dname) + ' whiteboard' : 'Whiteboard'), shape: w.w > 0 && w.h > 0 ? Math.round(Math.min(5, Math.max(0.2, r.wall.ratio * w.w / w.h)) * 1000) / 1000 : 0 });
       }
     }
     const out = [...seen.values()].map((b) => { const row = rowOf(b.id); return { ...b, strokes: row ? strokesOf(row).length : 0, version: row ? row.version : 0 }; });

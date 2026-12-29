@@ -311,7 +311,7 @@ async function tbRefreshCams() {
   if (!cams.length) return;
   if (!TB.camsAt || Date.now() - TB.camsAt > 120000) {
     const r = await tbApi('/api/cameras');
-    if (tbOk(r)) { TB.cams = {}; TB.camKinds = {}; tbList(r).forEach((c) => { TB.cams[String(c.id)] = c.name; TB.camKinds[String(c.id)] = c.kind; }); TB.camsLoaded = true; TB.camsAt = Date.now(); tbRedraw(); }   // the names are known now: draw them
+    if (tbOk(r)) { TB.cams = {}; TB.camKinds = {}; TB.camHd = {}; tbList(r).forEach((c) => { TB.cams[String(c.id)] = c.name; TB.camKinds[String(c.id)] = c.kind; TB.camHd[String(c.id)] = !!c.hd_set; }); TB.camsLoaded = true; TB.camsAt = Date.now(); tbRedraw(); }   // the names are known now: draw them
   }
   await Promise.all(cams.map(async (t) => {
     const id = String(t.ref).replace('cam_', '');
@@ -397,7 +397,7 @@ function tbLiveStart(id) {
       vs.className = 'tb-camvideo'; vs.background = true; vs.media = 'video,audio'; vs.mode = 'webrtc,mse,mjpeg';
       vs.src = `/api/camera/${encodeURIComponent(id)}/ws`;
       holder.appendChild(vs); entry.el = vs;
-      entry.stop = () => { try { vs.src = ''; } catch { /* already gone */ } vs.remove(); };
+      entry.stop = () => { phqCamStop(vs); vs.remove(); };
       setTimeout(() => { if (vs.video) { vs.video.controls = false; vs.video.muted = true; vs.video.setAttribute('playsinline', ''); } }, 0);
       on();
     });
@@ -481,8 +481,8 @@ async function tbCamLive(tile) {
   tbEl('tb-overlays').appendChild(box);
   const live = box.querySelector('.tb-camlive');
   let timer = null;
-  let haStop = null;
-  const close = () => { clearInterval(timer); if (haStop) haStop(); live.innerHTML = ''; box.remove(); delete TB.camOpen[id]; tbLiveSync(); };
+  let haStop = null, big = null;
+  const close = () => { clearInterval(timer); if (haStop) haStop(); if (big) big.stop(); live.innerHTML = ''; box.remove(); delete TB.camOpen[id]; tbLiveSync(); };
   box.querySelector('[data-close]').addEventListener('click', close);
   box.addEventListener('click', (e) => { if (e.target === box) close(); });
   // The sound button: shares the choice remembered for this camera. Shown once there is video (and, where it is known, sound to hear).
@@ -508,11 +508,10 @@ async function tbCamLive(tile) {
     return;
   }
   if (!(await tbLoadRtc())) { stills(); return; }
+  if (!box.isConnected) return;                                   // closed while the player was loading
   try {
-    const vs = document.createElement('video-stream');
-    vs.background = true; vs.media = 'video,audio'; vs.mode = 'webrtc,mse,mjpeg';
-    live.appendChild(vs); vs.src = `/api/camera/${encodeURIComponent(id)}/ws`;
-    setTimeout(() => { if (vs.video) { vs.video.controls = false; vs.video.muted = true; vs.video.setAttribute('playsinline', ''); vs.video.poster = TB.camImg[id] || ''; } apply(); }, 0);
+    big = phqCamBig(live, { id, hd_set: TB.camHd[id] }, apply);
+    if (TB.camImg[id]) setTimeout(() => { const v = vid(); if (v && !String(v.poster).startsWith('data:')) v.poster = TB.camImg[id]; }, 0);
     setTimeout(paint, 2000);
   } catch { stills(); }
 }

@@ -1,0 +1,487 @@
+# start | Getting started | spark
+
+## getting-around | Finding your way around
+@find menu navigation bar tabs where
+On a phone, the bar at the bottom has [[Home]], [[Calendar]], [[Family]], [[Screens]] and [[More]]. Photos, Settings and this guide are under [[More]]. On a computer everything is in the list on the left.
+- [[More > Change the bottom bar]] picks which buttons are on your phone's bar, up to four, and their order.
+- Most lists work the same way. Hold an item and drag it to change the order. Swipe it left to remove it.
+- If you slip, tap [[Undo]] when it is offered.
+- In Settings, use the search box at the top when you don't know where something is.
+
+## first-steps | Your first three steps
+@go calendars/feeds
+@find begin new setup start
+1. **Connect a calendar.** Open [[Calendar]] and pick Google, iCloud, Outlook or another calendar.
+2. **Set your place.** The weather needs to know where you are: [[Settings > Weather & News > Weather]].
+3. **Make the screen yours.** Open [[Screens > Layouts]], tap [[Edit]], and move things around or pick a theme.
+Chores, shopping, meals and recipes are off until you want them. Turn them on under [[Settings > Features & Family Hub]].
+
+## words | Words you will see
+@find meaning glossary layout widget theme
+- A **screen** is a real display on your wall or shelf: a TV, a monitor, a tablet.
+- A **layout** is what a screen shows. One layout can be on several screens.
+- A **widget** is one piece of a layout, such as the clock, the weather or the calendar.
+- A **theme** is the look: colors, background and decorations.
+
+## phone-app | Put the app on your phone
+@go settings/Get the app
+@find install icon home screen iphone android link
+Open [[Settings > Get the app]] and scan the code with your phone. Then add the page to your Home Screen.
+- **iPhone and iPad:** open it in Safari, tap the Share button, then Add to Home Screen.
+- **Android:** open it in Chrome, tap the menu, then Add to Home screen or Install.
+Your phone has to be on the same Wi-Fi as your screen, unless you set up access from outside.
+
+## language | Language, dates and time
+@go settings/Display
+@find german french spanish currency timezone clock 24 hour week monday sunday
+[[Settings > Display & Appearance > Display]] has the language of the app and the wall, the currency, the time and date format, and the day your week starts on.
+
+# home | Home | home
+
+## home-cards | Cards on the Home page
+@go favorites
+@find favorites dashboard shortcuts quick
+Home holds the things you check or do often. Tap [[+ Add a Card]] and pick what you want, for example the weather, today's chores, a quick event, a shopping checklist or restarting a display.
+- Hold a card and drag it to move it. Swipe it left to remove it.
+- Everyone in the house sees the same Home page.
+- An idea for a card that isn't there? Tap [[Request a New Card]].
+
+## checklist-card | A checklist that clears itself
+@go favorites
+@find before leaving routine daily morning
+The [[Checklist]] card holds daily lists, such as "Before leaving for work". Tick things off, and the list is empty again the next day. A list can show only on certain days and at certain hours.
+
+# calendar | Calendar | cal
+
+## connect-calendar | Connect a calendar
+@go calendars/feeds
+@find google icloud apple outlook ical ics link feed subscribe school add
+Open [[Calendar > Calendar Feeds]] and pick where your calendar lives. Each one shows you the steps for that service.
+- **Google:** sign in, or paste the calendar's secret address.
+- **iCloud:** your Apple ID and an app-specific password, which is not your normal one.
+- **Outlook, a school or a team:** a link that you copy from that calendar.
+- Give each calendar a name and a color. The color shows on every event from it.
+- Removing a calendar here only stops showing it. Nothing is deleted from the calendar itself.
+
+## add-event | Add an event
+@go calendars/events
+@find new create appointment birthday repeat weekly every
+In the app, open [[Calendar > Events]] and tap [[Add event]]. On the wall, hold your finger on a day in the calendar.
+- [[Repeats]] makes it come back every day, every week, every other week, every month or every year.
+- [[Add to]] picks where it is kept: only here, or in your iCloud or Google calendar too, if you connected one for sending.
+
+## change-event | Change, delete or hide an event
+@go calendars/events
+@find edit remove wall move cancel
+Tap the event, in [[Calendar > Events]] or on the wall.
+- An event you made in Piazza HQ can be changed or deleted. If it repeats, you choose: [[Only this one]], [[This and later ones]] or [[All of them]].
+- An event from a connected calendar is changed in that calendar. Here you can only hide it: [[Hide from display]].
+- To bring a hidden event back, turn on [[Show hidden]] in [[Calendar > Events]].
+
+## getting-there | Who drives, when to leave, what to bring
+@go calendars/events
+@find logistics carpool pick up drop off driver leave travel pack bring list sports practice
+Tap the car next to an event in [[Calendar > Events]]. On the wall, tap the event, then [[Plan getting there]]. It works for every event, also one from a connected calendar.
+- Choose who drives there and who drives back. For somebody who is not in the app, tap [[Someone else…]].
+- [[When to leave]] is a time before the start. If the event has a place, [[Work out the drive from home]] looks the drive up.
+- Add what to bring. On the wall and on the tablet you tick things off as you pack.
+- If the event repeats, choose [[Every time]] or [[Only this day]].
+The wall and the phones say when it is time to leave. Change that in [[Settings > Calendars > Appointment Alerts]]. The plan stays in Piazza HQ: nothing of it is written to your Google or iCloud calendar.
+
+## push-events | Send events to Apple or Google
+@go settings/Calendars
+@find sync push icloud google phone export two-way
+An event you add in Piazza HQ can also be written to your own iCloud or Google calendar, so it shows up on your phone. Set it up in [[Settings > Calendars]].
+- [[Push to iCloud Calendar]] needs your Apple ID and an app-specific password, which you make at appleid.apple.com under Sign-In and Security.
+- [[Push to Google Calendar]] needs a one-time setup with Google. The steps are on that page.
+- Only events you make after connecting are sent. If you move, rename or delete a sent event there, it follows here.
+
+## calendar-views | Choose how the calendar looks
+@go layout/editor
+@find month week agenda days hours view
+Open [[Screens > Layouts]], tap [[Edit]], then tap the calendar and [[Settings]]. You can show a month, a few weeks, a list, or a few days side by side with the hours down the side.
+A Week / Month button on the calendar lets anyone switch the view on the wall. Turn it on in the same settings.
+
+## appointment-alerts | A reminder on the wall before an appointment
+@go settings/Appointment Alerts
+@find alarm notify popup sound chime
+[[Settings > Calendars > Appointment Alerts]] shows a message on the wall before an event starts, from right when it starts to an hour before, with a sound if you like.
+
+# family | Family | people
+
+## turn-on-family | Turn on chores, lists, meals and recipes
+@go settings/Features & Family Hub
+@find enable features missing tab hidden
+Open [[Settings > Features & Family Hub]] and switch on what your family wants to use. Each one then has its own button at the top of [[Family]]. To see it on the wall as well, add its widget to a layout.
+
+## chores | Chores and kids
+@go family/chores
+@find kid child allowance task assign bonus photo
+Add each kid with [[Add Kid]], then add what needs doing with [[+ Add Chore]].
+- A chore can be for one kid or for everyone, and come back daily, on certain days, or just once.
+- A bonus chore is for whoever takes it first. A chore can also ask for a photo before it counts as done.
+- An allowance can be a fixed amount a week or an amount per chore.
+- [[Today]] shows everyone's chores for the day. You can hand one to another kid there.
+
+## stickers | Stickers and rewards
+@go family/chores
+@find star prize redeem points motivation
+Kids earn stickers and trade them for prizes that you choose.
+- Under [[Rewards > Stickers]], pick [[Manual]] to give them yourself, or [[Auto (on chore completion)]].
+- [[+ Add Reward]] makes a prize and sets what it costs, such as ten stickers for ice cream.
+- Traded one by mistake? It can be undone.
+
+## kids-page | A page for the kids' own tablet
+@go family/chores
+@find ipad kid own device check off drawing
+Open the kids' page on their tablet once and choose whose it is. It shows only that kid's name and today's chores, big enough to tap. The link and its code are under [[Chores > Kids page and Family Hub app]].
+Turn on [[Kids can draw]] and they get a drawing pad too. A finished drawing can go up on the wall, after your OK if you prefer.
+
+## lists | To-do and shopping lists
+@go family/shopping
+@find groceries store buy walmart todoist google tasks
+Make as many lists as you like and name them. Tick things off as you go.
+- On the wall, a list widget can show one list or another, so the kitchen can have groceries and the office can have work.
+- A shopping item has a link to look it up in your store. It doesn't order anything.
+- Already use Todoist or Google Tasks? Connect it under [[Settings > Lists & Tasks]].
+
+## family-reminders | Reminders
+@go family/reminders
+@find medicine trash alarm once
+[[Family > Reminders]] keeps things like "take out the trash". Tap [[+ Add Reminder]] and choose how often it comes back, or a single day for something that happens once.
+
+## board | Message board
+@go family/board
+@find note sticky family message
+Short notes for each other, such as "Grandma is coming on Saturday". Write one in [[Family > Board]] or right on the wall. Anyone can clear a note, and a pinned note stays at the top. Old notes clear themselves after the number of days you set.
+
+## meals | Meal plan
+@go family/meals
+@find dinner lunch breakfast week menu cook
+Plan the week in [[Family > Meals]], so the wall can answer "what's for dinner?". Pick breakfast, lunch or dinner at the top, tap a day and type. [[Copy last week]] fills the empty days with last week's meals.
+
+## recipes | Recipes
+@go family/recipes
+@find import cook ingredients anylist website cookbook community
+Tap [[+ New recipe]] to type one in, or [[Import]] to read one from a web page, from pasted text or from an AnyList file.
+- Change the servings and the amounts follow.
+- Send the ingredients to a shopping list, or put the recipe on the meal plan.
+- Cooking view shows the ingredients next to the steps, with timers.
+
+## family-hub-app | The Family Hub app
+@go settings/Features & Family Hub
+@find separate small app phone qr hub
+A small app with only chores and lists, for someone who doesn't need the rest. Scan its code under [[Settings > Features & Family Hub]], then add the page to the Home Screen.
+
+# screens | Screens | screen
+
+## add-screen | Add another screen
+@go displays/screens
+@find tv monitor fire stick chromecast second display browser
+Anything with a web browser can be a screen: an old tablet, a streaming stick, a spare monitor.
+1. Open [[Screens]] and scroll down to [[Add a Display]].
+2. Choose what it should show.
+3. Scan the code with the new device, or type in the address you see there.
+It shows up in the list the first time it opens the page. It has to be on the same Wi-Fi.
+
+## change-layout | Change what a screen shows
+@go displays/screens
+@find assign layout switch pick
+In [[Screens]], each screen has a [[Layout]] menu. Pick another one and the wall changes right away.
+
+## screen-turned | The picture is sideways or upside down
+@go displays/screens
+@find rotate portrait landscape orientation vertical
+Open the screen's [[Screen Settings]].
+- [[Display > Rotate view]] turns the picture on that screen.
+- On a Raspberry Pi, [[Screen Rotation]] turns the whole screen, touch included. Tap [[Keep]] if it looks right. If you don't, it goes back by itself.
+
+## screensaver | Show photos when nobody is using the screen
+@go displays/screens
+@find ambient idle frame slideshow
+[[Screen Settings > Photo Screensaver]] starts your photos after a while without a touch, at certain hours, or all the time so the screen is a photo frame. A tap brings the calendar back.
+
+## off-hours | Turn a screen off at night
+@go displays/screens
+@find sleep dark schedule tv power bedtime
+[[Screen Settings > Screen Off Hours]] makes the screen dark between two times, on the days you choose. A tap lights it, and it goes dark again after five minutes without a touch.
+To switch the TV itself off, set up [[TV Control]] too. It works over the HDMI cable with many TVs, and over Wi-Fi with Roku and Samsung.
+
+## switcher | Switch layouts from the wall, or by the clock
+@go displays/screens
+@find button change schedule rotate morning evening
+[[Screen Settings > Screen Switcher]] puts buttons on the wall that change what it shows, for example Kitchen, Kids and Photos.
+Its [[Schedule]] does the same on its own: at a time you pick, or taking turns every few minutes.
+
+## screen-problem | See if a screen has a problem
+@go displays/screens
+@find offline health frozen restart reload
+Under each screen, [[Health]] shows how long it has been running and what looks wrong. [[Reload display]] starts its page again, which fixes most small problems.
+
+# layouts | Layouts and themes | layout
+
+## edit-layout | Change a layout
+@go layout/editor
+@find move resize widget editor drag
+Open [[Screens > Layouts]] and tap [[Edit]].
+- Tap a widget to select it. Drag it to move it, drag its edge to resize it.
+- [[Settings]] has everything for the widget you selected.
+- The plus button adds a widget. In the list under the picture, swipe one left to remove it.
+- The arrow at the top takes back your last change.
+- Turn your phone sideways for a bigger view.
+
+## live-edit | Change it right on the wall
+@find pencil touch display edit in person
+On a touch screen, tap an empty spot on the wall. A small pencil shows up in the corner. Tap it, then move, resize and add widgets with your finger. Tap [[Done]] when you're finished.
+
+## cards | Cards or Freeform
+@go layout/editor
+@find grid tiles neat rounded color
+In [[Cards]], every widget is a rounded card on a neat grid, and cards never overlap. In Freeform you can put anything anywhere. The [[Cards]] button in the editor switches between the two, and switching back keeps your old places.
+[[Card look…]] changes all the cards at once: colors, background, and dark at night.
+
+## themes | Change the look
+@go layout/editor
+@find theme color background decoration snow christmas halloween photo custom
+In the editor, open the menu with the three dots and tap [[Theme…]]. A theme changes the look and leaves your widgets where they are. The holiday and season themes put a drawn scene behind your calendar. Untick [[Moving decorations, such as snow or leaves]] there if you want the picture to stay still.
+You can also make your own from any colors, as a gradient or on a surface such as wood, linen or a chalkboard, or from a photo, add things that drift by, such as snowflakes, and have a theme come on by itself for a season or a birthday.
+
+## new-layout | Make another layout
+@go displays/layouts
+@find second create template copy wizard duplicate
+Open [[Screens > Layouts]] and tap [[New layout…]]. Give it a name, choose a look, tick the widgets you want, and it's built for you. Your other layouts are not touched.
+[[Save as template…]] in the editor keeps a copy you can start from later.
+
+## delete-layout | Delete or copy a layout
+@go layout/layouts
+@find remove duplicate rename
+Open [[Screens > Layouts > Manage layouts]]. Swipe a layout left to delete it, or right to copy it.
+
+# widgets | Widgets | box
+
+## which-widgets | What you can put on a screen
+@go layout/editor
+@find list all available
+- **Time:** clock, date, countdown, timer.
+- **Calendar:** month, coming up, today, agenda.
+- **Weather:** now, forecast, by the hour, radar, air quality, moon.
+- **Family:** chores, reminders, recipe, meals, messages, whiteboard, kids' drawings.
+- **Lists and news:** tasks, shopping, news, stocks, travel time, a quote, scores.
+- **Photos and more:** photos, QR code, web page, buttons, cameras and smart home.
+Tap the plus button in the editor to see them all.
+
+## widget-hours | Show a widget only sometimes
+@go layout/editor
+@find schedule hide hours condition rotate
+Select the widget in the editor and open [[Settings]].
+- [[Show only at certain times]] sets the hours and days.
+- [[Show only when]] follows your smart home, such as only while someone is home.
+- [[Rotation]] lets several widgets take turns in the same spot.
+
+## whiteboard | Whiteboard
+@go layout/editor
+@find draw pen note finger
+Add the [[Whiteboard]] widget and write on the wall with your finger. The same board opens in the Family Hub on a phone, so you can draw on it from the couch. There are pens, colors, stickers, and a way to save the drawing.
+
+## game-hub | Scores and your teams
+@go settings/Game Hub
+@find sports football soccer nfl nba score pickem espn
+Turn it on in [[Settings > Game Hub]] and add your teams. Then add the [[Game Hub]] widget to a layout.
+- It can show the score, the schedule or past results, and it can stay hidden until game day.
+- The wall can tell you when your team scores. If your TV runs behind, set how long the wall should wait.
+- With Family pick'em, everyone guesses the winners each week.
+
+## flight-map | Flight map
+@go settings/Features & Family Hub
+@find airplane plane aircraft tracker
+A map with live airplanes. Turn on [[Flight Map]] in [[Settings > Features & Family Hub]], add the widget, and choose what to follow: planes near home, one flight, or a kind of aircraft. Over oceans you see the last known place.
+
+## weather | Weather
+@go settings/Weather
+@find location wrong city zip fahrenheit celsius storm warning
+Set your place and the units in [[Settings > Weather & News > Weather]]. If the weather is for the wrong town, look up your city there again and pick the right one from the list.
+[[Severe Weather Alerts]] on the same page can put storm warnings on the wall. They are for the US only.
+
+# photos | Photos | photo
+
+## add-photos | Add photos
+@go photos
+@find upload picture tag album delete
+Open [[Photos]] and tap [[+ Add photos]]. They can be used in a photo widget on any layout and by the screensaver.
+Tags group photos, such as "vacation", so a widget can show just those.
+
+## albums | Show an album from iCloud, Google or Immich
+@go photos
+@find shared album google photos icloud immich sync automatic
+Each one has its own row in [[Photos]]. Connect it once and new photos arrive by themselves.
+- [[iCloud Shared Album]] uses the album's public link.
+- [[Google Photos shared album]] is an experiment. It reads the album's shared page, so it can stop working if Google changes that page.
+- [[Immich]] needs your server's address and a key that may only read.
+
+## guest-photos | Let guests add photos
+@go photos
+@find party wedding qr code upload
+Turn on [[Guest photo upload]] and the screen can show a code while photos play. Guests scan it and add their pictures, with no app and no sign-in. New photos can wait for your OK. It works only on your Wi-Fi.
+
+## presentations | Presentations
+@go photos/presentations
+@find slideshow party slides playlist
+[[Photos > Presentations]] plays a set of photos or pages on a screen of your choice, for a party or a family night, then goes back to the usual layout.
+
+# tablet | Tablet and phone display | tablet
+
+## tablet-setup | Set up a wall tablet
+@go layout/tablet
+@find ipad android dashboard panel touch
+A page of tiles for a tablet on the wall or for your phone. It opens in the browser, so there's nothing to install.
+1. Open [[Screens > Layouts > Tablet and phone pages]] and add a tablet.
+2. Scan its code with the tablet, or type the address.
+3. Add pages, usually one per room, and put tiles on them.
+You can also hold your finger on the clock on the tablet and change things right there.
+
+## tablet-tiles | What a tile can do
+@go layout/tablet
+@find button scene several actions toggle choose
+A tile can be a light, a lock, a camera, a sensor, or something from Piazza HQ such as the shopping list, chores, dinner or a timer.
+An [[Actions]] tile does several things with one tap. It can run them all, switch on and off, show a short list to pick from, or do the next one with each tap.
+For something you don't want touched by accident, turn on [[Ask first]] in the tile's options, or have it ask for a PIN.
+
+## tablet-remote | A TV remote on the tablet
+@go layout/tablet
+@find roku samsung vizio apple tv television volume
+Add a remote from Home Assistant as a tile. Choose Roku, Samsung TV, Vizio or Apple TV and the buttons are ready. You can add your own buttons and change their order.
+
+## tablet-phone | Use it on a phone
+@go layout/tablet
+@find small rows half
+Open the same address on your phone. For each page you can choose how it looks on a phone: how wide and tall each tile is, their order, and which ones to hide.
+
+# smart | Smart home | bulb
+
+## connect-ha | Connect Home Assistant
+@go settings/Home Assistant
+@find token url smart lights server
+Piazza HQ works with a Home Assistant server you already have. Open [[Settings > Smart Home > Home Assistant]], type its address and a long-lived access token, and tap [[Test Connection]].
+You make the token in Home Assistant: open your profile, then Security, and look for long-lived access tokens at the bottom.
+Then add [[Entity Status]] or [[Smart Home Grid]] to a layout. They show your devices and also control them.
+
+## cameras | Cameras
+@go settings/Cameras
+@find rtsp doorbell nest live video frigate
+Add the [[Camera]] widget to a layout, then choose a camera from Home Assistant or type its stream address. Tap it on the wall to fill the screen.
+- Many cameras send two streams. Use the small one as the stream address, turn on [[Sharper picture for full screen]] and enter the large one there. The wall stays light, and a tap shows the sharp picture. Choose H.264 for it in the camera.
+- Live video is hard work for a small computer. A Raspberry Pi 4 or 5 handles one or two.
+- For the tablet, add your cameras under [[Settings > Smart Home > Cameras]].
+
+## ha-alerts | Get told when something is wrong at home
+@go settings/Home Assistant
+@find garage open freezer door notify push phone
+In [[Settings > Smart Home > Home Assistant]], [[+ Add alert]] makes a rule such as "garage open for 15 minutes". A message then shows on every screen until someone clears it. It can go to your phone too, and show a camera.
+
+## ha-control | Let Home Assistant control your screens
+@go settings/Home Assistant Control
+@find automation mqtt hacs yaml turn off layout
+[[Settings > Smart Home > Home Assistant Control]] has three ways, from a simple token to an integration with its own setup. Your automations can then switch a screen on or off, or change its layout.
+
+## voice | Siri
+@go settings/Voice Control (Siri Shortcuts)
+@find voice shortcut speak add milk
+[[Settings > Smart Home > Voice Control (Siri Shortcuts)]] shows how to make a shortcut on your iPhone, so you can add things by voice.
+
+# settings | People, safety and updates | gear
+
+## profiles | A view for each person
+@go settings/Family profiles
+@find user account member hide avatar
+With [[Settings > Family profiles]], each person sees only what they use. You switch by tapping your picture. It's a picker and not a login, so don't rely on it to keep things secret. A manager can change everyone's view.
+
+## pin | Lock the app with a PIN
+@go settings/Security
+@find password lock security code
+[[Settings > Security]] has the PINs.
+- [[App PIN]] is asked for when someone opens this app. The wall can always be seen.
+- [[Tablet PIN]] is asked for before tiles are moved, and by tiles that open doors.
+
+## outside | Use it away from home
+@go settings/Security
+@find remote access tailscale internet vpn travel
+There are two ways. Both are off until you set them up.
+- [[Remote access link]] in [[Settings > Security]] gives you a private web address, behind a password that you choose.
+- Tailscale is a free app that joins your phone to your home network. Install it on both sides.
+
+## daily-email | A daily email
+@go settings/Daily Briefing
+@find morning summary newsletter briefing
+[[Settings > Advanced > Daily Briefing]] sends the day's events, tasks, weather and news to anyone you like, at the time you choose. It needs a Gmail address to send from.
+
+## backup | Back up and restore
+@go settings/Backup
+@find save copy usb sd card lost move new device
+Piazza HQ saves a copy of your events, lists, layouts and settings every week and keeps the last four. You'll find them in [[Settings > Advanced > Backup]].
+- Plug in a USB stick and turn on the copy to it, and your photos are saved too. That helps if the memory card ever fails.
+- [[Download Backup]] saves everything as one file, on your phone or computer. Use it to move to a new device.
+
+## updates | Updates
+@go settings/Version & License
+@find version upgrade new install
+[[More > Updates]] shows your version and any new one. Updates can install right away or at a set hour. If a new version doesn't start, your device goes back to the one before by itself.
+
+## storage | Running out of space
+@go settings/Storage
+@find full disk memory card low space
+[[Settings > Advanced > Storage]] shows what takes up room. Photos are usually the biggest part. You get a warning before it fills up.
+
+## several-devices | Several devices, one calendar
+@go settings/Multi-Device
+@find host mirror second pi sync
+If you have more than one Raspberry Pi, make one the main device and let the others follow it. They share the same calendars, photos and layouts. Set it up in [[Settings > Advanced > Multi-Device]].
+A second screen that only opens the page in a browser doesn't need this.
+
+## ai | AI helper
+@go settings/AI
+@find claude chatgpt openai anthropic agent assistant key mcp
+[[Settings > Advanced > AI]] has two separate things. Both are off until you add a key.
+- **The helper** makes a theme or a layout from your words. You need your own key from Anthropic or OpenAI. Your calendar and photos are never sent.
+- **AI agents** let an assistant you already use read your calendar and lists and add to them. You decide what each one may do, and it can't delete anything.
+
+# help | Something isn't working | warn
+
+## no-connect | My phone can't open the app
+@find connect wifi address not loading page unreachable
+- Check that the phone is on the same Wi-Fi as the screen, and not on a guest network.
+- Turn off a VPN on the phone for a moment.
+- The address can change after the router restarts. Check the screen itself: a small sign with the address can be shown on it. Turn it on in [[Screen Settings > Display > Control-URL badge]].
+
+## old-calendar | The calendar is missing events
+@go calendars/feeds
+@find sync not updating late refresh missing stale
+- Open [[Calendar > Calendar Feeds]]. A calendar that stopped updating says so there, and why.
+- New events can take a while. [[Settings > Calendars > Calendar Sync]] sets how often Piazza HQ looks.
+- Google and Outlook can take hours to update the link they share, even when it looks right in their own app.
+- Check that the event isn't hidden: turn on [[Show hidden]] in [[Calendar > Events]].
+
+## blank-screen | The screen is white or black
+@go displays/screens
+@find blank dark nothing boot start raspberry pi f11 f5
+- After a restart, a small Raspberry Pi can take a minute or two.
+- If it's dark at a set time, check [[Screen Off Hours]] and [[Photo Screensaver]] in the screen's settings. A tap should light it.
+- With a keyboard on the Pi, press F5 to load the page again, or F11 to fill the screen.
+- Still nothing? Turn the device off and on again.
+
+## old-look | A change doesn't show on the wall
+@go displays/screens
+@find not saving refresh stuck wrong layout
+- Look at [[Screens]] and check that the screen uses the layout you changed.
+- A layout has a wide and a tall version. Make sure you changed the one your screen uses.
+- Tap [[Reload display]] under that screen.
+
+## no-keyboard | Typing on a touch screen
+@go settings/Display
+@find on-screen keyboard text field
+If no keyboard shows up when you touch a text field on the wall, change [[On-screen keyboard]] in [[Settings > Display & Appearance > Display]].
+
+## ask | Ask us
+@go settings/Feedback & Ideas
+@find contact support bug report idea help email developer
+Write to us in [[Settings > Feedback & Ideas]]. Say what you did and what happened, and add a photo if it helps. The answer comes back in the same place.
+For a problem that's hard to explain, [[Download support log]] under [[Settings > Advanced > Version & License]] saves a file you can send along.

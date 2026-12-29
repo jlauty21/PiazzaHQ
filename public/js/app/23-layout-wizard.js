@@ -74,11 +74,11 @@ async function nlwThemes() {
   try { mine = await apiFetch('/api/theme-recipes'); } catch { mine = []; }
   if (!grid || !_nlw || _nlw.step !== 2) return;
   const tile = (id, name, swatch, emoji) => `<div class="nlw-theme" data-theme="${escapeHtml(id)}" data-name="${escapeHtml(name)}" style="border:2px solid ${id === n.theme ? 'var(--accent)' : 'var(--border)'};border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card)">
-      <div style="height:52px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div><div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div></div>`;
+      <div style="height:72px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div><div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div></div>`;
   const mineHtml = (Array.isArray(mine) && mine.length)
-    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map((t) => tile('recipe:' + t.id, t.name, ThemeRecipe.swatchCss(t.recipe), t.source === 'photo' ? phqIco('photo') : t.source === 'library' ? phqIco('globe') : t.source === 'ai' || t.source === 'ai-key' ? phqIco('spark') : phqIco('palette'))).join('')
+    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map((t) => tile('recipe:' + t.id, t.name, ThemeRecipe.swatchCss(t.recipe), '')).join('')
       + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">Ready-made</div>` : '';
-  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + (Array.isArray(list) ? list : []).filter((t) => !THEME_PICKER_SKIP.has(t.id)).map((t) => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '')).join('');
+  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + themeGroupsHtml(list, tile);
 }
 
 async function nlwCreate() {

@@ -137,7 +137,7 @@ function dayCardRows(events, nowMs, w) {
     const time = e.start_time ? `${fmtTime(e.start_time)}${e.end_time && !(e.end_date && e.end_date > e.date) ? ' – ' + fmtTime(e.end_time) : ''}` : (e.end_date && e.end_date > e.date ? 'All day' : 'All day');
     rows.push(`<div class="dc-ev ${state === 'allday' ? '' : state}" data-event-key="${eventDetailKey(e)}" style="--dc-c:${eventPillColor(e, w)}">
       <span class="dc-dot"></span>
-      <div><div class="dc-title">${escapeHtmlD(e.title)}</div><div class="dc-time">${escapeHtmlD(time)}</div></div>
+      <div><div class="dc-title">${escapeHtmlD(e.title)}</div><div class="dc-time">${escapeHtmlD(time)}</div>${state === 'past' ? '' : phqPlan.line(e, fmtTime)}</div>
     </div>`);
   }
   if (!nowPlaced && list.some((e) => e.start_time)) rows.push(nowPill);   // every timed event is over: the line sits after the last one

@@ -25,7 +25,7 @@ const THEME_SYSTEM = `You design themes for a family wall calendar display. Answ
 {
   "name": "a short name, 1 to 3 words",
   "background_colors": ["#rrggbb", "#rrggbb"],   // 1 to 3 colors; the first is the top, the last the bottom
-  "background_style": "linear | radial | solid | stripes | dots | aurora",
+  "background_style": "${TR.BG_STYLES.join(' | ')}",
   "accent": "#rrggbb",                            // the highlight color
   "text": "light | dark | auto",
   "font": "" or one of ${TR.FONTS.join(', ')},

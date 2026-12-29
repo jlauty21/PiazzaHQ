@@ -4,7 +4,8 @@
 const TS_DECOS = [['g:✨', 'Sparkles'], ['g:❄️', 'Snow'], ['g:🍂', 'Leaves'], ['g:🌸', 'Petals'], ['g:⭐', 'Stars'], ['g:💗', 'Hearts'], ['g:🎈', 'Balloons'], ['g:🦇', 'Bats'],
   ['g:🎃', 'Pumpkins'], ['g:🎄', 'Trees'], ['g:🌿', 'Greenery'], ['g:🫧', 'Bubbles'], ['g:🔥', 'Embers'], ['s:circle', 'Dots'], ['s:ring', 'Rings'], ['s:star', 'Stars (one color)'], ['s:heart', 'Hearts (one color)']];
 const TS_MOTIONS = [['fall', 'Falls'], ['rise', 'Rises'], ['float', 'Floats slowly'], ['twinkle', 'Twinkles']];
-const TS_STYLES = [['linear', 'Smooth gradient'], ['radial', 'Spotlight'], ['solid', 'Solid color'], ['stripes', 'Soft stripes'], ['dots', 'Soft dots'], ['aurora', 'Aurora glow']];
+const TS_STYLES = [['linear', 'Smooth gradient'], ['radial', 'Spotlight'], ['solid', 'Solid color'], ['stripes', 'Soft stripes'], ['dots', 'Soft dots'], ['aurora', 'Aurora glow'],
+  ['linen', 'Linen'], ['wood', 'Wood planks'], ['brick', 'Brick wall'], ['marble', 'Marble'], ['lines', 'Lined paper'], ['grid', 'Grid paper'], ['felt', 'Letter board'], ['chalk', 'Chalkboard']];
 const TS_SOURCE = { hand: 'Made by you', photo: 'Made from a photo', ai: 'Made by an AI assistant', 'ai-key': 'Made with your AI key', library: 'From the shared library' };
 let _ts = null;          // { view: 'list' | 'edit', id, work, fixes, ctx }
 

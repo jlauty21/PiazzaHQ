@@ -1457,6 +1457,14 @@ function openEventDetail(key, openerWidget) {
   notesEl.textContent = e.notes || '';
   notesEl.style.display = e.notes ? '' : 'none';
 
+  // who drives, when to leave, what to bring (js/shared/event-plan.js)
+  const planEl = document.getElementById('event-detail-plan'), planBtn = document.getElementById('event-detail-plan-btn');
+  if (planEl && planBtn) {
+    planEl.innerHTML = phqPlan.full(e, fmtTime); phqPlan.wireTicks(planEl, e, wallPlanSend);
+    planBtn.textContent = e.plan ? 'Change the plan' : 'Plan getting there';
+    planBtn.onclick = () => { closeEventDetail(); phqPlan.edit({ event: e, fmt: fmtTime, get: wallPlanGet, send: wallPlanSend, toast: showDisplayToast, saved: async () => { try { await fetchEvents(); renderLayout(); } catch {} } }); };
+  }
+
   // Delete is only offered for events created in Piazza HQ — deleting one
   // that came from a subscribed feed would just have it re-sync on the next
   // poll, which is confusing. `source` is 'local' vs 'ical'. Feed events get
@@ -1470,6 +1478,8 @@ function openEventDetail(key, openerWidget) {
     delBtn.textContent = 'Delete event';
     _eventDetailLocalId = canDelete ? e.id : null;
   }
+  _eventDetailEvent = canDelete ? e : null;
+  { const edit = document.getElementById('event-detail-edit'); if (edit) edit.hidden = !canDelete; }
 
   const hideBtn = document.getElementById('event-detail-hide');
   const hideSeriesBtn = document.getElementById('event-detail-hide-series');
@@ -1495,7 +1505,27 @@ function openEventDetail(key, openerWidget) {
 
   overlay.style.display = 'flex';
 }
+// Calls of the plan form on the wall. With a PIN set only the screen plugged into the device may change a plan (requireAuth in server.js); ticking off always works.
+async function wallPlanGet(path) {
+  try { const r = await fetch(path, { headers: { 'x-piazza-wall': '1' } }); return r.status === 401 ? { error: WALL_NEEDS_APP } : await r.json(); } catch { return null; }
+}
+async function wallPlanSend(path, method, body) {
+  try {
+    const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'x-piazza-wall': '1' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+    if (r.ok) return j;
+    showDisplayToast(r.status === 401 ? WALL_NEEDS_APP : j.error || 'Could not save. Try again.');
+  } catch { showDisplayToast('Could not save. Try again.'); }
+  return null;
+}
 let _eventDetailLocalId = null;
+const WALL_NEEDS_APP = 'This screen cannot change the calendar while a PIN is set. Use the app on your phone.';      // a browser elsewhere on the network, see requireAuth in server.js
+let _eventDetailEvent = null;      // the event that is open, when it was made in Piazza HQ (so it can be changed or deleted)
+function editEventFromDetail() {
+  const e = _eventDetailEvent;
+  if (!e) return;
+  closeEventDetail();
+  openEventAddSheet(e.date, '', e);
+}
 let _eventDetailHideCtx = null;
 async function hideEventFromDetail(scope) {
   const ctx = _eventDetailHideCtx;
@@ -1527,11 +1557,14 @@ async function hideEventFromDetail(scope) {
 async function deleteEventFromDetail() {
   const id = _eventDetailLocalId;
   if (id == null) return;
-  if (!await appConfirm('Delete this event? If it was pushed to iCloud or Google, it will be removed there too.')) return;
+  const ev = _eventDetailEvent; let which = '';
+  if (ev && ev.repeat_rule) { const scope = await phqRepeat.ask('delete'); if (!scope) return; which = `?occurrence=${ev.date}&scope=${scope}`; }
+  else if (!await appConfirm('Delete this event? If it was pushed to iCloud or Google, it will be removed there too.')) return;
   const btn = document.getElementById('event-detail-delete');
   if (btn) { btn.disabled = true; btn.textContent = 'Deleting…'; }
   try {
-    const r = await fetch(`/api/events/${id}`, { method: 'DELETE' });
+    const r = await fetch(`/api/events/${id}${which}`, { method: 'DELETE', headers: { 'x-piazza-wall': '1' } });
+    if (r.status === 401) { closeEventDetail(); showDisplayToast(WALL_NEEDS_APP); return; }
     if (!r.ok) throw new Error('delete failed');
     closeEventDetail();
     try { await fetchEvents(); renderLayout(); } catch {}

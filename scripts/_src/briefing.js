@@ -4,7 +4,7 @@
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/api/briefing.test.js.
 const { forLanguage } = require('./i18n-server.js');
 
-module.exports = function registerBriefing({ path, fs, crypto, nodemailer, PORT, getReachableAddresses, app, IS_DEMO, db, UPLOAD_DIR, localDateStr, localHHMM, isSlave, checkTvSchedules, WMO_DESC, emailFormatTemp, emailTempUnitLabel, getWeatherResolved, fetchUrl, todoistGet, getNews, parseNewsRSS, getStocks, getAllStockTickersFromLayouts, reminderOccursOnDateServer }) {
+module.exports = function registerBriefing({ eventPlans, path, fs, crypto, nodemailer, PORT, getReachableAddresses, app, IS_DEMO, db, UPLOAD_DIR, localDateStr, localHHMM, isSlave, checkTvSchedules, WMO_DESC, emailFormatTemp, emailTempUnitLabel, getWeatherResolved, fetchUrl, todoistGet, getNews, parseNewsRSS, getStocks, getAllStockTickersFromLayouts, reminderOccursOnDateServer, localEvents }) {
   // Assembles today's events, tasks, news, and weather into one email, sent at a
   // configured time each day. Gmail SMTP is the only provider wired up right now,
   // but the transporter is built from a `provider` setting so adding others later
@@ -100,21 +100,16 @@ module.exports = function registerBriefing({ path, fs, crypto, nodemailer, PORT,
     const today = localDateStr();
 
     // Events happening today (span-aware, same logic as the calendar widgets)
-    const events = db.prepare(`
-    SELECT title, date, end_date, start_time, end_time, color, notes, 'local' as source
-    FROM events
-    WHERE date <= ? AND COALESCE(end_date, date) >= ?
-    ORDER BY start_time ASC
-  `).all(today, today);
+    const events = localEvents(today, today);
     const icalEvents = db.prepare(`
-    SELECT ie.title, ie.date, ie.end_date, ie.start_time, ie.end_time, ie.notes,
+    SELECT ie.uid as id, ie.title, ie.date, ie.end_date, ie.start_time, ie.end_time, ie.notes,
            f.name as feed_name, 'ical' as source
     FROM ical_events ie
     JOIN ical_feeds f ON f.id = ie.feed_id
     WHERE f.enabled = 1 AND ie.date <= ? AND COALESCE(ie.end_date, ie.date) >= ?
     ORDER BY ie.start_time ASC
   `).all(today, today);
-    const allEvents = [...events, ...icalEvents].sort((a, b) => {
+    const allEvents = eventPlans.attach([...events, ...icalEvents]).sort((a, b) => {
       if (!a.start_time) return -1;
       if (!b.start_time) return 1;
       return a.start_time < b.start_time ? -1 : 1;
@@ -259,7 +254,7 @@ module.exports = function registerBriefing({ path, fs, crypto, nodemailer, PORT,
         ${e.end_date && e.end_date > e.date ? T('All day') : (e.start_time ? fmtBriefingTime(e.start_time, T) : T('All day'))}
       </td>
       <td style="padding:8px 0;border-bottom:1px solid #2a3142;font-size:14px;color:#e8edf5">
-        ${escHtml(e.title)}${e.feed_name ? `<span style="color:#8b93a7;font-size:12px"> · ${escHtml(e.feed_name)}</span>` : ''}
+        ${escHtml(e.title)}${e.feed_name ? `<span style="color:#8b93a7;font-size:12px">· ${escHtml(e.feed_name)}</span>` : ''}${e.plan ? `<div style="margin-top:3px;color:#8fc1f5;font-size:13px">${eventPlans.words(e.plan, T).map(escHtml).join(' · ')}</div>` : ''}
       </td>
     </tr>`).join('') : `<tr><td style="padding:8px 0;color:#8b93a7;font-size:13px">${T('Nothing on the calendar today.')}</td></tr>`;
 
@@ -472,6 +467,7 @@ module.exports = function registerBriefing({ path, fs, crypto, nodemailer, PORT,
       content.events.forEach(e => {
         const time = e.end_date && e.end_date > e.date ? T('All day') : (e.start_time ? fmtBriefingTime(e.start_time, T) : T('All day'));
         lines.push(`  ${time} — ${e.title}`);
+        if (e.plan) lines.push(`      ${eventPlans.words(e.plan, T).join(' · ')}`);
       });
     } else {
       lines.push('  ' + T('Nothing scheduled.'));

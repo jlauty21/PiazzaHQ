@@ -1,0 +1,487 @@
+# start | Premiers pas | spark
+
+## getting-around | Se repérer dans l'app
+@find menu navigation barre onglets où chercher
+Sur un téléphone, la barre du bas contient [[Home]], [[Calendar]], [[Family]], [[Screens]] et [[More]]. Les photos, les paramètres et ce guide sont sous [[More]]. Sur un ordinateur, tout est dans la liste à gauche.
+- [[More > Change the bottom bar]] choisit les boutons de la barre de votre téléphone, jusqu'à quatre, et leur ordre.
+- La plupart des listes fonctionnent de la même façon. Maintenez un élément et faites-le glisser pour changer l'ordre. Balayez-le vers la gauche pour le retirer.
+- Une erreur ? Touchez [[Undo]] quand c'est proposé.
+- Dans les paramètres, utilisez la recherche en haut si vous ne savez pas où se trouve quelque chose.
+
+## first-steps | Vos trois premières étapes
+@go calendars/feeds
+@find commencer nouveau configurer début installation
+1. **Connectez un calendrier.** Ouvrez [[Calendar]] et choisissez Google, iCloud, Outlook ou un autre calendrier.
+2. **Indiquez votre lieu.** La météo doit savoir où vous êtes : [[Settings > Weather & News > Weather]].
+3. **Personnalisez l'écran.** Ouvrez [[Screens > Layouts]], touchez [[Edit]], puis déplacez les éléments ou choisissez un thème.
+Les tâches, les courses, les repas et les recettes restent désactivés tant que vous n'en voulez pas. Activez-les sous [[Settings > Features & Family Hub]].
+
+## words | Les mots que vous verrez
+@find signification glossaire disposition widget thème
+- Un **écran** est un vrai appareil au mur ou sur une étagère : un téléviseur, un moniteur, une tablette.
+- Une **disposition** est ce qu'un écran affiche. La même peut être sur plusieurs écrans.
+- Un **widget** est une partie d'une disposition, comme l'horloge, la météo ou le calendrier.
+- Un **thème** est l'apparence : couleurs, arrière-plan et décorations.
+
+## phone-app | Mettre l'app sur votre téléphone
+@go settings/Get the app
+@find installer icône écran d'accueil iphone android lien
+Ouvrez [[Settings > Get the app]] et scannez le code avec votre téléphone. Ajoutez ensuite la page à votre écran d'accueil.
+- **iPhone et iPad :** ouvrez-la dans Safari, touchez Partager, puis « Sur l'écran d'accueil ».
+- **Android :** ouvrez-la dans Chrome, touchez le menu, puis « Ajouter à l'écran d'accueil » ou « Installer ».
+Votre téléphone doit être sur le même Wi-Fi que l'écran, sauf si vous configurez l'accès depuis l'extérieur.
+
+## language | Langue, date et heure
+@go settings/Display
+@find français anglais allemand espagnol devise fuseau horaire 24 heures semaine lundi dimanche
+[[Settings > Display & Appearance > Display]] contient la langue de l'app et du mur, la devise, le format de l'heure et de la date, et le jour où commence votre semaine.
+
+# home | Accueil | home
+
+## home-cards | Les cartes de la page d'accueil
+@go favorites
+@find favoris tableau de bord raccourcis rapide
+L'accueil réunit ce que vous consultez ou faites souvent. Touchez [[+ Add a Card]] et choisissez, par exemple la météo, les tâches du jour, un événement rapide, une liste de courses ou le redémarrage d'un écran.
+- Maintenez une carte et faites-la glisser pour la déplacer. Balayez-la vers la gauche pour la retirer.
+- Toute la maison voit la même page d'accueil.
+- Il manque une carte ? Touchez [[Request a New Card]].
+
+## checklist-card | Une liste qui se vide toute seule
+@go favorites
+@find avant de partir routine quotidienne matin
+La carte [[Checklist]] contient des listes quotidiennes, comme « Avant de partir au travail ». Cochez, et la liste est de nouveau vide le lendemain. Une liste peut n'apparaître que certains jours et à certaines heures.
+
+# calendar | Calendrier | cal
+
+## connect-calendar | Connecter un calendrier
+@go calendars/feeds
+@find google icloud apple outlook ical ics lien flux abonnement école ajouter agenda
+Ouvrez [[Calendar > Calendar Feeds]] et choisissez où se trouve votre calendrier. Chaque service affiche ses propres étapes.
+- **Google :** connectez-vous, ou collez l'adresse secrète du calendrier.
+- **iCloud :** votre identifiant Apple et un mot de passe pour application, différent de votre mot de passe habituel.
+- **Outlook, une école ou un club :** un lien que vous copiez depuis ce calendrier.
+- Donnez à chaque calendrier un nom et une couleur. La couleur apparaît sur tous ses événements.
+- Retirer un calendrier ici arrête seulement de l'afficher. Rien n'est supprimé du calendrier lui-même.
+
+## add-event | Ajouter un événement
+@go calendars/events
+@find nouveau créer rendez-vous anniversaire répéter chaque semaine
+Dans l'app, ouvrez [[Calendar > Events]] et touchez [[Add event]]. Sur le mur, gardez le doigt sur un jour du calendrier.
+- [[Repeats]] le fait revenir chaque jour, chaque semaine, toutes les deux semaines, chaque mois ou chaque année.
+- [[Add to]] choisit où il est enregistré : seulement ici, ou aussi dans votre calendrier iCloud ou Google si vous en avez connecté un pour l'envoi.
+
+## change-event | Modifier, supprimer ou masquer un événement
+@go calendars/events
+@find changer enlever mur déplacer annuler
+Touchez l'événement, dans [[Calendar > Events]] ou sur le mur.
+- Un événement créé dans Piazza HQ peut être modifié ou supprimé. S'il se répète, vous choisissez : [[Only this one]], [[This and later ones]] ou [[All of them]].
+- Un événement d'un calendrier connecté se modifie dans ce calendrier. Ici, vous pouvez seulement le masquer : [[Hide from display]].
+- Pour faire revenir un événement masqué, activez [[Show hidden]] dans [[Calendar > Events]].
+
+## getting-there | Qui conduit, quand partir, quoi apporter
+@go calendars/events
+@find logistique covoiturage déposer chercher conducteur départ trajet préparer sac apporter liste sport entraînement
+Touchez la voiture à côté d'un événement dans [[Calendar > Events]]. Sur le mur, touchez l'événement, puis [[Plan getting there]]. Cela marche pour tous les événements, même ceux d'un calendrier connecté.
+- Choisissez qui conduit à l'aller et au retour. Pour quelqu'un qui n'est pas dans l'app, touchez [[Someone else…]].
+- [[When to leave]] est une durée avant le début. Si l'événement a un lieu, [[Work out the drive from home]] cherche la durée du trajet.
+- Ajoutez ce qu'il faut apporter. Sur le mur et sur la tablette, vous cochez au fur et à mesure.
+- Si l'événement se répète, choisissez [[Every time]] ou [[Only this day]].
+Le mur et les téléphones préviennent quand il faut partir. Réglez cela dans [[Settings > Calendars > Appointment Alerts]]. Le trajet reste dans Piazza HQ : rien n'est écrit dans votre calendrier Google ou iCloud.
+
+## push-events | Envoyer des événements vers Apple ou Google
+@go settings/Calendars
+@find synchroniser push icloud google téléphone exporter
+Un événement ajouté dans Piazza HQ peut aussi être écrit dans votre propre calendrier iCloud ou Google, et apparaître ainsi sur votre téléphone. Configurez-le dans [[Settings > Calendars]].
+- [[Push to iCloud Calendar]] demande votre identifiant Apple et un mot de passe pour application, à créer sur appleid.apple.com sous « Connexion et sécurité ».
+- [[Push to Google Calendar]] demande une configuration unique chez Google. Les étapes sont sur cette page.
+- Seuls les événements créés après la connexion sont envoyés. Si vous déplacez, renommez ou supprimez un événement envoyé là-bas, il suit ici.
+
+## calendar-views | Choisir l'apparence du calendrier
+@go layout/editor
+@find mois semaine agenda jours heures vue
+Ouvrez [[Screens > Layouts]], touchez [[Edit]], puis le calendrier et [[Settings]]. Vous pouvez afficher un mois, quelques semaines, une liste, ou quelques jours côte à côte avec les heures sur le côté.
+Un bouton Semaine / Mois sur le calendrier permet à chacun de changer de vue sur le mur. Activez-le dans les mêmes réglages.
+
+## appointment-alerts | Un rappel sur le mur avant un rendez-vous
+@go settings/Appointment Alerts
+@find alarme notification message son carillon
+[[Settings > Calendars > Appointment Alerts]] affiche un message sur le mur avant un événement, du moment où il commence jusqu'à une heure avant, avec un son si vous voulez.
+
+# family | Famille | people
+
+## turn-on-family | Activer les tâches, les listes, les repas et les recettes
+@go settings/Features & Family Hub
+@find activer fonctions manque onglet caché
+Ouvrez [[Settings > Features & Family Hub]] et activez ce que votre famille veut utiliser. Chaque fonction a alors son bouton en haut de [[Family]]. Pour la voir aussi sur le mur, ajoutez son widget à une disposition.
+
+## chores | Les tâches et les enfants
+@go family/chores
+@find enfant argent de poche attribuer bonus photo ménage
+Ajoutez chaque enfant avec [[Add Kid]], puis ce qu'il y a à faire avec [[+ Add Chore]].
+- Une tâche peut être pour un enfant ou pour tous, et revenir chaque jour, certains jours ou une seule fois.
+- Une tâche bonus est au premier qui la prend. Une tâche peut aussi demander une photo avant de compter comme faite.
+- L'argent de poche peut être un montant fixe par semaine ou un montant par tâche.
+- [[Today]] montre les tâches de tous pour la journée. Vous pouvez y confier une tâche à un autre enfant.
+
+## stickers | Autocollants et récompenses
+@go family/chores
+@find étoile prix échanger points motivation
+Les enfants gagnent des autocollants et les échangent contre des récompenses que vous choisissez.
+- Sous [[Rewards > Stickers]], choisissez [[Manual]] pour les donner vous-même, ou [[Auto (on chore completion)]].
+- [[+ Add Reward]] crée une récompense et fixe son prix, par exemple dix autocollants pour une glace.
+- Un échange par erreur ? Il peut être annulé.
+
+## kids-page | Une page pour la tablette des enfants
+@go family/chores
+@find ipad enfant appareil cocher dessin
+Ouvrez une fois la page des enfants sur leur tablette et choisissez à qui elle est. Elle ne montre que le nom de l'enfant et ses tâches du jour, assez grandes pour être touchées. Le lien et son code sont sous [[Chores > Kids page and Family Hub app]].
+Activez [[Kids can draw]] et ils ont aussi un bloc à dessin. Un dessin terminé peut aller sur le mur, après votre accord si vous préférez.
+
+## lists | Listes de choses à faire et de courses
+@go family/shopping
+@find épicerie magasin acheter todoist google tasks
+Créez autant de listes que vous voulez et donnez-leur un nom. Cochez au fur et à mesure.
+- Sur le mur, chaque widget de liste peut montrer une liste différente : les courses dans la cuisine, le travail dans le bureau.
+- Un article a un lien pour le chercher dans votre magasin. Rien n'est commandé.
+- Vous utilisez déjà Todoist ou Google Tasks ? Connectez-les sous [[Settings > Lists & Tasks]].
+
+## family-reminders | Rappels
+@go family/reminders
+@find médicament poubelle alarme une fois
+[[Family > Reminders]] garde des choses comme « sortir la poubelle ». Touchez [[+ Add Reminder]] et choisissez sa fréquence, ou un seul jour si cela n'arrive qu'une fois.
+
+## board | Tableau de messages
+@go family/board
+@find note mot famille message
+De petits mots entre vous, comme « Mamie arrive samedi ». Écrivez-les dans [[Family > Board]] ou directement sur le mur. Chacun peut effacer un mot, et un mot épinglé reste en haut. Les anciens s'effacent après le nombre de jours que vous fixez.
+
+## meals | Menu de la semaine
+@go family/meals
+@find dîner déjeuner petit-déjeuner semaine menu cuisiner
+Planifiez la semaine dans [[Family > Meals]], et le mur saura ce qu'on mange ce soir. Choisissez le petit-déjeuner, le déjeuner ou le dîner en haut, touchez un jour et écrivez. [[Copy last week]] remplit les jours vides avec les repas de la semaine dernière.
+
+## recipes | Recettes
+@go family/recipes
+@find importer cuisiner ingrédients anylist site livre de cuisine communauté
+Touchez [[+ New recipe]] pour en saisir une, ou [[Import]] pour en lire une depuis une page web, un texte collé ou un fichier AnyList.
+- Changez le nombre de portions et les quantités suivent.
+- Envoyez les ingrédients vers une liste de courses, ou mettez la recette au menu.
+- La vue cuisine montre les ingrédients à côté des étapes, avec des minuteurs.
+
+## family-hub-app | L'app Hub familial
+@go settings/Features & Family Hub
+@find petite app séparée téléphone qr hub
+Une petite app avec seulement les tâches et les listes, pour ceux qui n'ont pas besoin du reste. Scannez son code sous [[Settings > Features & Family Hub]], puis ajoutez la page à l'écran d'accueil.
+
+# screens | Écrans | screen
+
+## add-screen | Ajouter un autre écran
+@go displays/screens
+@find télé moniteur fire stick chromecast deuxième navigateur
+Tout ce qui a un navigateur web peut être un écran : une vieille tablette, une clé de streaming, un moniteur en trop.
+1. Ouvrez [[Screens]] et descendez jusqu'à [[Add a Display]].
+2. Choisissez ce qu'il doit afficher.
+3. Scannez le code avec le nouvel appareil, ou tapez-y l'adresse affichée.
+Il apparaît dans la liste dès qu'il ouvre la page. Il doit être sur le même Wi-Fi.
+
+## change-layout | Changer ce qu'un écran affiche
+@go displays/screens
+@find attribuer disposition changer choisir
+Dans [[Screens]], chaque écran a un menu [[Layout]]. Choisissez-en une autre et le mur change aussitôt.
+
+## screen-turned | L'image est de côté ou à l'envers
+@go displays/screens
+@find tourner portrait paysage orientation vertical
+Ouvrez [[Screen Settings]] pour cet écran.
+- [[Display > Rotate view]] tourne l'image sur cet écran.
+- Sur un Raspberry Pi, [[Screen Rotation]] tourne tout l'écran, y compris le tactile. Touchez [[Keep]] si c'est bon. Sinon, il revient tout seul comme avant.
+
+## screensaver | Montrer des photos quand personne n'utilise l'écran
+@go displays/screens
+@find cadre photo veille repos diaporama économiseur
+[[Screen Settings > Photo Screensaver]] lance vos photos après un moment sans toucher l'écran, à certaines heures, ou tout le temps pour en faire un cadre photo. Un toucher ramène le calendrier.
+
+## off-hours | Éteindre un écran la nuit
+@go displays/screens
+@find dormir sombre horaire télé courant nuit
+[[Screen Settings > Screen Off Hours]] rend l'écran noir entre deux heures, les jours que vous choisissez. Un toucher le rallume, et il s'éteint de nouveau après cinq minutes sans contact.
+Pour éteindre aussi le téléviseur, configurez [[TV Control]]. Cela passe par le câble HDMI avec beaucoup de téléviseurs, et par le Wi-Fi avec Roku et Samsung.
+
+## switcher | Changer de disposition depuis le mur ou à l'heure dite
+@go displays/screens
+@find bouton changer horaire rotation matin soir
+[[Screen Settings > Screen Switcher]] met sur le mur des boutons qui changent ce qu'il montre, par exemple Cuisine, Enfants et Photos.
+Son [[Schedule]] le fait tout seul : à une heure choisie, ou à tour de rôle toutes les quelques minutes.
+
+## screen-problem | Voir si un écran a un problème
+@go displays/screens
+@find hors ligne état figé redémarrer recharger
+Sous chaque écran, [[Health]] indique depuis quand il fonctionne et ce qui ne va pas. [[Reload display]] recharge sa page, ce qui règle la plupart des petits problèmes.
+
+# layouts | Dispositions et thèmes | layout
+
+## edit-layout | Modifier une disposition
+@go layout/editor
+@find déplacer taille widget éditeur glisser
+Ouvrez [[Screens > Layouts]] et touchez [[Edit]].
+- Touchez un widget pour le sélectionner. Faites-le glisser pour le déplacer, ou tirez son bord pour changer sa taille.
+- [[Settings]] contient tout pour le widget sélectionné.
+- Le bouton plus ajoute un widget. Dans la liste sous l'image, balayez-en un vers la gauche pour le retirer.
+- La flèche en haut annule votre dernière modification.
+- Tournez votre téléphone sur le côté pour voir plus grand.
+
+## live-edit | Modifier directement sur le mur
+@find crayon tactile écran sur place
+Sur un écran tactile, touchez un endroit vide. Un petit crayon apparaît dans le coin. Touchez-le, puis déplacez, redimensionnez et ajoutez des widgets avec le doigt. Touchez [[Done]] quand vous avez fini.
+
+## cards | Cartes ou libre
+@go layout/editor
+@find grille tuiles rangé arrondi couleur freeform
+Avec [[Cards]], chaque widget est une carte arrondie sur une grille bien rangée, et les cartes ne se chevauchent jamais. En mode libre, vous placez tout où vous voulez. Le bouton [[Cards]] de l'éditeur passe de l'un à l'autre, et vos anciens emplacements sont conservés.
+[[Card look…]] change toutes les cartes à la fois : couleurs, arrière-plan, et sombre la nuit.
+
+## themes | Changer l'apparence
+@go layout/editor
+@find thème couleur arrière-plan décoration neige noël halloween photo personnalisé
+Dans l'éditeur, ouvrez le menu à trois points et touchez [[Theme…]]. Un thème change l'apparence et laisse vos widgets en place. Les thèmes de fêtes et de saisons ajoutent un paysage dessiné derrière votre calendrier. Décochez-y [[Moving decorations, such as snow or leaves]] si vous préférez que rien ne bouge.
+Vous pouvez aussi créer le vôtre avec vos couleurs, en dégradé ou sur une surface comme le bois, le lin ou un tableau noir, ou à partir d'une photo, y faire flotter des choses comme des flocons, et programmer un thème pour une saison ou un anniversaire.
+
+## new-layout | Créer une autre disposition
+@go displays/layouts
+@find deuxième créer modèle copier assistant
+Ouvrez [[Screens > Layouts]] et touchez [[New layout…]]. Donnez un nom, choisissez une apparence, cochez les widgets voulus, et elle est construite pour vous. Vos autres dispositions ne changent pas.
+[[Save as template…]] dans l'éditeur garde une copie dont vous pourrez repartir.
+
+## delete-layout | Supprimer ou copier une disposition
+@go layout/layouts
+@find enlever dupliquer renommer
+Ouvrez [[Screens > Layouts > Manage layouts]]. Balayez une disposition vers la gauche pour la supprimer, ou vers la droite pour la copier.
+
+# widgets | Widgets | box
+
+## which-widgets | Ce que vous pouvez mettre sur un écran
+@go layout/editor
+@find liste tous disponibles
+- **Temps :** horloge, date, compte à rebours, minuteur.
+- **Calendrier :** mois, à venir, aujourd'hui, agenda.
+- **Météo :** maintenant, prévisions, heure par heure, radar, qualité de l'air, lune.
+- **Famille :** tâches, rappels, recette, repas, messages, tableau blanc, dessins des enfants.
+- **Listes et infos :** choses à faire, courses, actualités, bourse, temps de trajet, une citation, scores.
+- **Photos et plus :** photos, code QR, page web, boutons, caméras et maison connectée.
+Touchez le bouton plus dans l'éditeur pour tout voir.
+
+## widget-hours | N'afficher un widget que parfois
+@go layout/editor
+@find horaire masquer heures condition alterner
+Sélectionnez le widget dans l'éditeur et ouvrez [[Settings]].
+- [[Show only at certain times]] fixe les heures et les jours.
+- [[Show only when]] suit votre maison connectée, par exemple seulement quand quelqu'un est là.
+- [[Rotation]] fait alterner plusieurs widgets au même endroit.
+
+## whiteboard | Tableau blanc
+@go layout/editor
+@find dessiner stylo note doigt
+Ajoutez le widget [[Whiteboard]] et écrivez sur le mur avec le doigt. Le même tableau s'ouvre dans le Hub familial sur un téléphone, pour dessiner depuis le canapé. Il y a des stylos, des couleurs, des autocollants, et vous pouvez enregistrer le dessin.
+
+## game-hub | Les scores et vos équipes
+@go settings/Game Hub
+@find sport football nfl nba résultat pronostics espn ligue
+Activez-le dans [[Settings > Game Hub]] et ajoutez vos équipes. Ajoutez ensuite le widget [[Game Hub]] à une disposition.
+- Il peut montrer le score, le calendrier ou les anciens résultats, et rester caché jusqu'au jour du match.
+- Le mur peut vous prévenir quand votre équipe marque. Si votre télé a du retard, réglez combien de temps il doit attendre.
+- Avec les pronostics en famille, chacun devine les gagnants de la semaine.
+
+## flight-map | Carte des vols
+@go settings/Features & Family Hub
+@find avion aéronef suivre
+Une carte avec les avions en direct. Activez [[Flight Map]] dans [[Settings > Features & Family Hub]], ajoutez le widget et choisissez quoi suivre : les avions près de chez vous, un vol ou un type d'avion. Au-dessus des océans, vous voyez le dernier endroit connu.
+
+## weather | Météo
+@go settings/Weather
+@find lieu faux ville code postal fahrenheit celsius tempête alerte
+Réglez votre lieu et les unités dans [[Settings > Weather & News > Weather]]. Si la météo est celle d'une autre ville, cherchez de nouveau la vôtre et choisissez la bonne dans la liste.
+[[Severe Weather Alerts]] sur la même page peut afficher les alertes de tempête sur le mur. Elles n'existent que pour les États-Unis.
+
+# photos | Photos | photo
+
+## add-photos | Ajouter des photos
+@go photos
+@find importer image étiquette album supprimer
+Ouvrez [[Photos]] et touchez [[+ Add photos]]. Elles servent dans un widget photo sur n'importe quelle disposition et dans l'écran de veille.
+Les étiquettes regroupent des photos, comme « vacances », pour qu'un widget ne montre que celles-là.
+
+## albums | Montrer un album iCloud, Google ou Immich
+@go photos
+@find album partagé google photos icloud immich synchroniser automatique
+Chacun a sa ligne dans [[Photos]]. Connectez-le une fois et les nouvelles photos arrivent toutes seules.
+- [[iCloud Shared Album]] utilise le lien public de l'album.
+- [[Google Photos shared album]] est expérimental. Il lit la page partagée de l'album et peut s'arrêter si Google change cette page.
+- [[Immich]] demande l'adresse de votre serveur et une clé qui peut seulement lire.
+
+## guest-photos | Laisser les invités ajouter des photos
+@go photos
+@find fête mariage code qr envoyer
+Activez [[Guest photo upload]] et l'écran peut montrer un code pendant que les photos défilent. Les invités le scannent et ajoutent leurs images, sans app et sans compte. Les nouvelles photos peuvent attendre votre accord. Cela marche seulement sur votre Wi-Fi.
+
+## presentations | Présentations
+@go photos/presentations
+@find diaporama fête pages liste de lecture
+[[Photos > Presentations]] fait défiler des photos ou des pages sur l'écran de votre choix, pour une fête ou une soirée en famille, puis revient à la disposition habituelle.
+
+# tablet | Affichage tablette et téléphone | tablet
+
+## tablet-setup | Installer une tablette au mur
+@go layout/tablet
+@find ipad android tableau de bord panneau tactile
+Une page de tuiles pour une tablette au mur ou pour votre téléphone. Elle s'ouvre dans le navigateur, il n'y a rien à installer.
+1. Ouvrez [[Screens > Layouts > Tablet and phone pages]] et ajoutez une tablette.
+2. Scannez son code avec la tablette, ou tapez l'adresse.
+3. Ajoutez des pages, en général une par pièce, et posez-y des tuiles.
+Vous pouvez aussi garder le doigt sur l'horloge de la tablette et tout modifier sur place.
+
+## tablet-tiles | Ce qu'une tuile peut faire
+@go layout/tablet
+@find bouton scène plusieurs actions basculer choisir
+Une tuile peut être une lampe, une serrure, une caméra, un capteur, ou quelque chose de Piazza HQ comme la liste de courses, les tâches, le dîner ou un minuteur.
+Une tuile [[Actions]] fait plusieurs choses d'un seul toucher. Elle peut tout exécuter, allumer et éteindre, proposer une petite liste, ou faire la suivante à chaque toucher.
+Pour éviter un geste par erreur, activez [[Ask first]] dans les options de la tuile, ou faites-lui demander un code PIN.
+
+## tablet-remote | Une télécommande sur la tablette
+@go layout/tablet
+@find roku samsung vizio apple tv télévision volume
+Ajoutez comme tuile une télécommande de Home Assistant. Choisissez Roku, Samsung TV, Vizio ou Apple TV et les boutons sont prêts. Vous pouvez ajouter les vôtres et changer leur ordre.
+
+## tablet-phone | L'utiliser sur un téléphone
+@go layout/tablet
+@find petit rangées moitié
+Ouvrez la même adresse sur votre téléphone. Pour chaque page, vous choisissez son apparence sur un téléphone : la largeur et la hauteur des tuiles, leur ordre, et celles à masquer.
+
+# smart | Maison connectée | bulb
+
+## connect-ha | Connecter Home Assistant
+@go settings/Home Assistant
+@find jeton url intelligent lumières serveur
+Piazza HQ fonctionne avec un serveur Home Assistant que vous avez déjà. Ouvrez [[Settings > Smart Home > Home Assistant]], tapez son adresse et un jeton d'accès de longue durée, puis touchez [[Test Connection]].
+Le jeton se crée dans Home Assistant : ouvrez votre profil, puis « Sécurité », et cherchez les jetons d'accès de longue durée tout en bas.
+Ajoutez ensuite [[Entity Status]] ou [[Smart Home Grid]] à une disposition. Ils montrent vos appareils et les commandent aussi.
+
+## cameras | Caméras
+@go settings/Cameras
+@find rtsp sonnette nest direct vidéo frigate
+Ajoutez le widget [[Camera]] à une disposition, puis choisissez une caméra de Home Assistant ou tapez l'adresse de son flux. Touchez-la sur le mur pour remplir l'écran.
+- Beaucoup de caméras envoient deux flux. Mettez le petit comme adresse, activez [[Sharper picture for full screen]] et tapez-y le grand. Le mur reste fluide, et un toucher montre l'image nette. Choisissez H.264 pour ce flux dans la caméra.
+- La vidéo en direct est lourde pour un petit ordinateur. Un Raspberry Pi 4 ou 5 en supporte une ou deux.
+- Pour la tablette, ajoutez vos caméras sous [[Settings > Smart Home > Cameras]].
+
+## ha-alerts | Être prévenu quand quelque chose ne va pas à la maison
+@go settings/Home Assistant
+@find garage ouvert congélateur porte notification push téléphone
+Dans [[Settings > Smart Home > Home Assistant]], [[+ Add alert]] crée une règle comme « garage ouvert depuis 15 minutes ». Un message s'affiche alors sur chaque écran jusqu'à ce que quelqu'un le ferme. Il peut aussi arriver sur votre téléphone et montrer une caméra.
+
+## ha-control | Laisser Home Assistant commander vos écrans
+@go settings/Home Assistant Control
+@find automatisation mqtt hacs yaml éteindre disposition
+[[Settings > Smart Home > Home Assistant Control]] propose trois façons, d'un simple jeton à une intégration avec sa propre configuration. Vos automatisations peuvent alors allumer ou éteindre un écran, ou changer sa disposition.
+
+## voice | Siri
+@go settings/Voice Control (Siri Shortcuts)
+@find voix raccourci parler ajouter lait
+[[Settings > Smart Home > Voice Control (Siri Shortcuts)]] montre comment créer un raccourci sur votre iPhone pour ajouter des choses à la voix.
+
+# settings | Personnes, sécurité et mises à jour | gear
+
+## profiles | Une vue pour chaque personne
+@go settings/Family profiles
+@find utilisateur compte membre masquer avatar
+Avec [[Settings > Family profiles]], chacun ne voit que ce qu'il utilise. On change en touchant son image. C'est un choix et non une connexion, donc n'y comptez pas pour garder un secret. Un gestionnaire peut modifier la vue de tous.
+
+## pin | Verrouiller l'app avec un code PIN
+@go settings/Security
+@find mot de passe verrou sécurité code
+Les codes PIN sont dans [[Settings > Security]].
+- [[App PIN]] est demandé quand quelqu'un ouvre cette app. Le mur reste toujours visible.
+- [[Tablet PIN]] est demandé avant de déplacer des tuiles, et par les tuiles qui ouvrent des portes.
+
+## outside | L'utiliser hors de la maison
+@go settings/Security
+@find accès à distance tailscale internet vpn voyage
+Il y a deux façons. Les deux sont désactivées tant que vous ne les configurez pas.
+- [[Remote access link]] dans [[Settings > Security]] vous donne une adresse web privée, protégée par un mot de passe que vous choisissez.
+- Tailscale est une app gratuite qui relie votre téléphone à votre réseau. Installez-la des deux côtés.
+
+## daily-email | Un e-mail chaque jour
+@go settings/Daily Briefing
+@find matin résumé lettre briefing
+[[Settings > Advanced > Daily Briefing]] envoie les événements, les tâches, la météo et les actualités du jour à qui vous voulez, à l'heure choisie. Il faut une adresse Gmail pour l'envoi.
+
+## backup | Sauvegarder et restaurer
+@go settings/Backup
+@find enregistrer copie usb carte sd perdu déménager nouvel appareil sauvegarde
+Piazza HQ enregistre chaque semaine une copie de vos événements, listes, dispositions et réglages, et garde les quatre dernières. Elles sont dans [[Settings > Advanced > Backup]].
+- Branchez une clé USB et activez la copie dessus : vos photos sont alors enregistrées aussi. C'est utile si la carte mémoire tombe en panne.
+- [[Download Backup]] enregistre tout dans un seul fichier, sur votre téléphone ou ordinateur. Servez-vous-en pour passer à un nouvel appareil.
+
+## updates | Mises à jour
+@go settings/Version & License
+@find version mettre à jour nouveau installer
+[[More > Updates]] montre votre version et s'il y en a une nouvelle. Les mises à jour peuvent s'installer tout de suite ou à une heure fixe. Si une nouvelle version ne démarre pas, votre appareil revient tout seul à la précédente.
+
+## storage | L'espace commence à manquer
+@go settings/Storage
+@find plein disque carte mémoire place
+[[Settings > Advanced > Storage]] montre ce qui prend de la place. Ce sont en général les photos. Vous êtes prévenu avant que ce soit plein.
+
+## several-devices | Plusieurs appareils, un seul calendrier
+@go settings/Multi-Device
+@find hôte miroir deuxième pi synchroniser
+Si vous avez plus d'un Raspberry Pi, faites de l'un l'appareil principal et les autres le suivent. Ils partagent les calendriers, les photos et les dispositions. Configurez-le dans [[Settings > Advanced > Multi-Device]].
+Un deuxième écran qui ouvre seulement la page dans un navigateur n'en a pas besoin.
+
+## ai | Assistant IA
+@go settings/AI
+@find claude chatgpt openai anthropic agent clé mcp intelligence artificielle
+[[Settings > Advanced > AI]] réunit deux choses distinctes. Les deux sont désactivées tant que vous n'ajoutez pas de clé.
+- **L'assistant** crée un thème ou une disposition à partir de vos mots. Il vous faut votre propre clé Anthropic ou OpenAI. Votre calendrier et vos photos ne sont jamais envoyés.
+- **Les agents IA** permettent à un assistant que vous utilisez déjà de lire votre calendrier et vos listes et d'y ajouter des choses. Vous décidez ce que chacun peut faire, et il ne peut rien supprimer.
+
+# help | Quelque chose ne marche pas | warn
+
+## no-connect | Mon téléphone n'ouvre pas l'app
+@find connecter wifi adresse page ne charge pas injoignable
+- Vérifiez que le téléphone est sur le même Wi-Fi que l'écran, et non sur un réseau invité.
+- Coupez un instant le VPN du téléphone.
+- L'adresse peut changer après un redémarrage du routeur. L'écran peut l'afficher lui-même dans une petite étiquette. Activez-la dans [[Screen Settings > Display > Control-URL badge]].
+
+## old-calendar | Il manque des événements dans le calendrier
+@go calendars/feeds
+@find synchroniser pas à jour retard actualiser absent ancien
+- Ouvrez [[Calendar > Calendar Feeds]]. Un calendrier qui ne se met plus à jour l'indique là, avec la raison.
+- Les nouveaux événements peuvent prendre du temps. [[Settings > Calendars > Calendar Sync]] fixe à quelle fréquence Piazza HQ regarde.
+- Google et Outlook mettent parfois des heures à actualiser le lien partagé, même si tout est juste dans leur app.
+- Vérifiez que l'événement n'est pas masqué : activez [[Show hidden]] dans [[Calendar > Events]].
+
+## blank-screen | L'écran est blanc ou noir
+@go displays/screens
+@find vide sombre rien démarrage raspberry pi f11 f5
+- Après un redémarrage, un petit Raspberry Pi peut mettre une minute ou deux.
+- S'il devient noir à heure fixe, vérifiez [[Screen Off Hours]] et [[Photo Screensaver]] dans les réglages de l'écran. Un toucher devrait le rallumer.
+- Avec un clavier sur le Pi, F5 recharge la page et F11 remplit l'écran.
+- Toujours rien ? Éteignez l'appareil et rallumez-le.
+
+## old-look | Une modification n'apparaît pas sur le mur
+@go displays/screens
+@find n'enregistre pas actualiser bloqué mauvaise disposition
+- Regardez dans [[Screens]] si l'écran utilise bien la disposition que vous avez modifiée.
+- Une disposition a une version large et une version haute. Vérifiez que vous avez modifié celle que votre écran utilise.
+- Touchez [[Reload display]] sous cet écran.
+
+## no-keyboard | Écrire sur un écran tactile
+@go settings/Display
+@find clavier à l'écran champ texte
+Si aucun clavier n'apparaît quand vous touchez un champ de texte sur le mur, changez [[On-screen keyboard]] dans [[Settings > Display & Appearance > Display]].
+
+## ask | Posez-nous la question
+@go settings/Feedback & Ideas
+@find contact aide signaler bug idée e-mail développeur
+Écrivez-nous dans [[Settings > Feedback & Ideas]]. Dites ce que vous avez fait et ce qui s'est passé, et ajoutez une photo si cela aide. La réponse arrive au même endroit.
+Pour un problème difficile à expliquer, [[Download support log]] sous [[Settings > Advanced > Version & License]] enregistre un fichier à joindre.

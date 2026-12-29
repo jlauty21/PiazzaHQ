@@ -5,6 +5,17 @@
 // for up to a minute, and a tap closes it. An appointment with no start time (all day) never alerts.
 const APPT_TYPES = ['minical', 'upcoming', 'today', 'agenda', 'daycard', 'calendar'];
 const APPT_SHOW_MS = 60 * 1000;
+// Events with a time to leave (js/shared/event-plan.js) also get "Leave in 10 min": leave_alert_min '' = off, else minutes before it is time to leave (10 unless changed).
+function leaveAlertDue(events, now, leadMin, doneKeys) {
+  const out = [], lead = Number(leadMin) * 60000;
+  if (leadMin === '' || !Number.isFinite(lead) || lead < 0) return out;
+  for (const e of events || []) {
+    if (!e || !e.start_time || !e.plan || !e.plan.leave_min) continue;
+    const start = new Date(`${e.date}T${e.start_time}:00`).getTime() - e.plan.leave_min * 60000, key = `leave:${e.source || ''}:${e.id}:${e.date}:${start}`;
+    if (Number.isFinite(start) && !(doneKeys && doneKeys.has(key)) && now >= start - lead && now < start + 60000) out.push({ key, start, title: e.title || '', e, leave: true });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
 // Which appointments are due now: not yet alerted, with a start time, whose alert moment (start minus the lead) has come and whose start was less than a minute ago.
 function apptAlertDue(events, now, leadMin, doneKeys) {
   const out = [], lead = Number(leadMin) * 60000;
@@ -52,6 +63,7 @@ function apptAlertShow(due, now) {
   const rows = due.slice(0, 3).map((d) => {
     const mins = Math.round((d.start - now) / 60000);
     const when = mins > 0 ? `in ${mins} min` : 'now';
+    if (d.leave) return `<div class="aa-row"><div class="aa-when">${mins > 0 ? `Leave in ${mins} min` : 'Time to leave'}</div><div class="aa-title">${escapeHtmlD(d.title || 'Appointment')}</div>${phqPlan.line({ plan: { ...d.e.plan, leave_at: null } }, fmtTime)}</div>`;
     return `<div class="aa-row"><div class="aa-when">${escapeHtmlD(fmtTime(d.e.start_time))} · ${when}</div><div class="aa-title">${escapeHtmlD(d.title || 'Appointment')}</div></div>`;
   }).join('');
   el.innerHTML = `<div class="aa-card"><div class="aa-head">Coming up</div>${rows}<div class="aa-tap">Tap to close</div></div>`;
@@ -63,11 +75,11 @@ function apptAlertTick() {
   try {
     if (typeof editModeActive !== 'undefined' && editModeActive) return;
     const s = state.settings || {}, lead = s.appt_alert_min;
-    if (lead === undefined || lead === null || lead === '') return;
     if (!(state.layout || []).some((w) => APPT_TYPES.includes(w.type))) return;
     let done;
     try { done = new Set(JSON.parse(localStorage.getItem('phq-appt-done') || '[]')); } catch { done = new Set(); }
-    const now = Date.now(), due = apptAlertDue(state.events, now, lead, done);
+    const now = Date.now(), off = lead === undefined || lead === null || lead === '';
+    const due = [...leaveAlertDue(state.events, now, s.leave_alert_min === undefined ? 10 : s.leave_alert_min, done), ...(off ? [] : apptAlertDue(state.events, now, lead, done))];
     if (!due.length) return;
     due.forEach((d) => done.add(d.key));
     try { localStorage.setItem('phq-appt-done', JSON.stringify([...done].slice(-300))); } catch {}
@@ -75,6 +87,6 @@ function apptAlertTick() {
     phqApptSound.play(['chime', 'bell', 'beep', 'none'].includes(s.appt_alert_sound) ? s.appt_alert_sound : 'chime');
   } catch (e) { /* never let an alert problem touch the screen */ }
 }
-window.apptAlertDue = apptAlertDue; window.apptAlertTick = apptAlertTick; window.apptAlertClear = apptAlertClear; window.phqApptSound = phqApptSound;
+window.apptAlertDue = apptAlertDue; window.leaveAlertDue = leaveAlertDue; window.apptAlertTick = apptAlertTick; window.apptAlertClear = apptAlertClear; window.phqApptSound = phqApptSound;
 setInterval(apptAlertTick, 15000);
 document.addEventListener('pointerdown', () => { try { phqApptSound.unlock(); } catch {} }, { once: true, capture: true });

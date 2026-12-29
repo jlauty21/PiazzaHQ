@@ -1,0 +1,50 @@
+/* Themes with drawn scenery (js/display/29-theme-scenes.js). body[data-scene] is "dark" or "light", --scene-panel the red, green, blue of the panel. */
+#theme-bg { will-change: transform; } /* a layer of its own: the picture is drawn once, not again each time the clock changes */
+body[data-scene] { --scene-a: .62; --scene-line: rgba(255,255,255,.14); }
+body[data-scene="light"] { --scene-a: .7; --scene-line: rgba(70,90,80,.16); }
+
+/* a soft panel behind each day, and one behind the lists. Cards bring their own surface, and so does a widget with its own tile. */
+body[data-scene] .mc-cell { background: rgba(var(--scene-panel), var(--scene-a)); border-color: var(--scene-line); }
+body[data-scene] .mc-cell.today { background: rgba(var(--scene-panel), calc(var(--scene-a) + .2)); }
+body[data-scene] .widget:not(.card) .mc-list { background: rgba(var(--scene-panel), var(--scene-a)); border-radius: calc(14px * var(--ui-scale,1)); }
+body[data-scene] .widget:not(.card):not(.has-tile):is(.widget-weather, .widget-upcoming, .widget-agenda, .widget-today, .widget-todo, .widget-tasks, .widget-reminders, .widget-shoppinglist, .widget-chorechart, .widget-mealplan, .widget-news, .widget-metar, .widget-stocks, .widget-dailyquote, .widget-onthisday),
+body[data-scene] .widget-minical:not(.card):not(.has-tile):not(:has(.mc-cell)) {
+  background: rgba(var(--scene-panel), calc(var(--scene-a) + .02)); border-radius: calc(14px * var(--ui-scale,1)); box-shadow: 0 0 0 calc(9px * var(--ui-scale,1)) rgba(var(--scene-panel), calc(var(--scene-a) + .02));
+}
+body[data-scene] .mc-names, body[data-scene] .mc-month, body[data-scene] .mc-year { color: var(--accent); }
+
+/* Christmas Eve in the snow */
+body[data-theme="christmasnight"] #theme-bg { background: linear-gradient(180deg, #0b1f3a, #1b4257 55%, #4d8295); }
+body[data-theme="christmasnight"] { --accent: #ffd98c; }
+
+/* Chalkboard, the one that is easy to read. It shares the chalk rules in 01-base-rotation-wrapper.css with Chalkboard Classic; this is what is different. */
+body[data-theme="chalk"] { --text: #fdfbf0; --accent: #ffe9a8; --pill-text: #fdfbf0; --today-color: #ffd766; }
+body[data-theme="chalk"] .mc-cell { border-color: rgba(253,251,240,.34); }
+body[data-theme="chalk"] .mc-ev-text, body[data-theme="chalk"] .mc-ev-pill, body[data-theme="chalk"] .mc-daynum, body[data-theme="chalk"] .mc-names { font-weight: 700; }
+body[data-theme="chalk"] .mc-ev-text { color: var(--text); }
+body[data-theme="chalk"] .w-date, body[data-theme="chalk"] .w-weather { font-weight: 700; }
+
+/* The basic themes: a plain surface, nothing drifting. The second line of text (times, places) is stronger on the light ones: 55% of the text color is too pale across a room */
+body:is([data-theme="whiteboard"], [data-theme="notebook"], [data-theme="linen"], [data-theme="marble"], [data-theme="brick"]),
+body:is([data-theme="whiteboard"], [data-theme="notebook"], [data-theme="linen"], [data-theme="marble"], [data-theme="brick"]) .widget,
+body[data-theme="recipe"][data-scene="light"], body[data-theme="recipe"][data-scene="light"] .widget { --muted: color-mix(in srgb, var(--text) 78%, transparent); }
+body[data-theme="whiteboard"] { --text: #22252b; --accent: #2f6fc9; --today-color: #d8404b; }
+body[data-theme="whiteboard"] .mc-cell { background: transparent; border-color: rgba(47,111,201,.3); }
+body[data-theme="letterboard"] { --accent: #ffffff; --theme-font-family: 'Oswald','Arial Narrow',sans-serif; --today-color: #b5452f; }
+body[data-theme="letterboard"] .mc-cell { background: transparent; border-color: rgba(255,255,255,.16); }
+body[data-theme="letterboard"] :is(.mc-ev-text, .mc-ev-pill, .mc-month, .w-date, .w-upcoming, .w-weather) { text-transform: uppercase; letter-spacing: .05em; }
+body[data-theme="notebook"] { --text: #22335c; --accent: #c8323a; --today-color: #c8323a; --theme-font-family: 'Caveat','Comic Sans MS',cursive; }
+body[data-theme="notebook"] .mc-cell { background: rgba(255,255,255,.4); border-color: rgba(34,51,92,.28); }
+body[data-theme="notebook"] :is(.mc-ev-text, .mc-ev-pill, .mc-daynum, .mc-names, .w-date, .w-weather, .w-upcoming) { font-weight: 700; }
+body[data-theme="notebook"] .mc-ev-text { color: var(--text); }
+body[data-theme="blueprint"] { --accent: #cfe3ff; --today-color: #e07a3f; }
+body[data-theme="blueprint"] .mc-cell { background: rgba(10,36,74,.35); border-color: rgba(219,232,255,.42); }
+body[data-theme="wood"] { --accent: #ffcf8f; }
+body[data-theme="linen"] { --text: #3a3026; --accent: #8a5a34; }
+body[data-theme="marble"] { --text: #24272d; --accent: #8a6d2f; }
+body[data-theme="brick"] { --text: #2c2a27; --accent: #a1452f; }
+
+/* Post-it Notes: a day without plans is a clean, pale note instead of a see-through colored one */
+body[data-theme="postit"] .mc-note-empty { background: #f7efd9; opacity: .5; box-shadow: none; }
+body[data-theme="postit"] .mc-note { color: #1f1b16; font-weight: 500; }
+body[data-theme="postit"] .mc-cell-postit .mc-daynum { font-weight: 700; color: #2a1d0c; }

@@ -366,7 +366,7 @@ function mountBoard(id) {
   closeBoard();
   const host = $('board-host'); host.innerHTML = '';
   try { localStorage.setItem('hub_board_id', id); } catch {}
-  boardCtl = DrawUI.mount(host, { board: id, api: (path, init) => api(path, init), toolbar: 'always', big: true, name: 'Whiteboard', isEditing: () => false });
+  boardCtl = DrawUI.mount(host, { board: id, api: (path, init) => api(path, init), toolbar: 'always', big: true, shape: (boardList.find((b) => b.id === id) || {}).shape, name: 'Whiteboard', isEditing: () => false });
 }
 async function loadBoardTab() {
   try { boardList = await api('/api/boards'); } catch { boardList = []; }

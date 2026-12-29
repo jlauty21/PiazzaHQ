@@ -102,11 +102,11 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
     let screensaverIdleSec = 0;
     let screensaverMode = 'photo_datetime';
     let screensaverSchedule = [];
-    let screensaverCycleOnSec = 0, screensaverCycleOffSec = 0;
+    let screensaverCycleOnSec = 0, screensaverCycleOffSec = 0, sleepHours = [];
 
     const deviceId = (req.query.device || req.query.screen || '').toString();
     if (deviceId) {
-      const scr = db.prepare(`SELECT screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_photo_interval, ambient_blur_bg, ambient_fade_duration, fx_scale, fx_density, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec FROM screens WHERE device_id = ?`).get(deviceId);
+      const scr = db.prepare(`SELECT screen_orientation, screen_rotation, screensaver_tag, screensaver_photo_id, ambient_mode, ambient_clock_corner, ambient_photo_fit, ambient_fade_transition, ambient_photo_interval, ambient_blur_bg, ambient_fade_duration, fx_scale, fx_density, screensaver_idle_sec, screensaver_mode, screensaver_schedule, screensaver_cycle_on_sec, screensaver_cycle_off_sec, sleep_hours FROM screens WHERE device_id = ?`).get(deviceId);
       if (scr) {
         if (scr.screen_orientation && scr.screen_orientation !== '') force_orientation = scr.screen_orientation;
         if (typeof scr.screen_rotation === 'number' && scr.screen_rotation >= 0) rotation = scr.screen_rotation;
@@ -125,9 +125,12 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
         screensaverMode = scr.screensaver_mode === 'photo' ? 'photo' : 'photo_datetime';
         screensaverCycleOnSec = Number(scr.screensaver_cycle_on_sec) || 0;
         screensaverCycleOffSec = Number(scr.screensaver_cycle_off_sec) || 0;
+        try { const p = JSON.parse(scr.sleep_hours || '[]'); if (Array.isArray(p)) sleepHours = p; } catch { /* bad text: none */ }
         try { const p = JSON.parse(scr.screensaver_schedule || '[]'); if (Array.isArray(p)) screensaverSchedule = p; } catch { /* bad text: no schedule */ }
       }
     }
+
+    if (display.fx_off) fxDensity = '0';      // this layout has its moving decorations switched off, whatever the screen's own amount is
 
     // a theme made as a recipe: send the recipe along so the wall draws it without a second request (a deleted one is just no theme)
     let themeOfDisplay = display.theme || '', themeRecipe = null;
@@ -164,6 +167,7 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
       screensaverSchedule,
       screensaverCycleOnSec,
       screensaverCycleOffSec,
+      sleepHours,
       customBg: updateSetting('custom_theme_bg', ''),
       customDeco1: updateSetting('custom_theme_deco1', ''),
       customDeco2: updateSetting('custom_theme_deco2', ''),
@@ -196,7 +200,7 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
   app.put('/api/displays/:id', (req, res) => {
     const existing = db.prepare(`SELECT * FROM displays WHERE id = ?`).get(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Display not found' });
-    const { name, force_orientation, rotation, theme, fontFamily } = req.body;
+    const { name, force_orientation, rotation, theme, fontFamily, movingDecorations } = req.body;
     if (name !== undefined && String(name).trim() && displayNameTaken(name, existing.id)) return res.status(409).json({ error: NAME_TAKEN });
     // Slug is intentionally NOT changed on rename — the physical screen's bookmarked
     // URL (?display=old-slug) would otherwise silently break.
@@ -208,12 +212,13 @@ module.exports = function registerDisplays({ app, db, seedDefaultLayoutsForDispl
       ? Number(rotation) : existing.rotation;
     const newTheme = (theme !== undefined) ? String(theme) : existing.theme;
     const newFontFamily = (fontFamily !== undefined) ? String(fontFamily) : existing.font_family;
-    db.prepare(`UPDATE displays SET name=?, force_orientation=?, rotation=?, theme=?, font_family=? WHERE id=?`).run(
+    db.prepare(`UPDATE displays SET name=?, force_orientation=?, rotation=?, theme=?, font_family=?, fx_off=? WHERE id=?`).run(
       name !== undefined ? name.trim() : existing.name,
       newOrientation,
       newRotation,
       newTheme,
       newFontFamily,
+      movingDecorations !== undefined ? (movingDecorations ? 0 : 1) : (existing.fx_off || 0),
       req.params.id
     );
     broadcastUpdate('displays');

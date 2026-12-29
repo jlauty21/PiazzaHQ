@@ -42,6 +42,7 @@ module.exports = function registerLayoutLibrary({ app, db, broadcastUpdate, reso
       port?.widgets || '[]',
       src.theme || ''
     );
+    if (src.fx_off) db.prepare('UPDATE displays SET fx_off = 1 WHERE id = ?').run(newId);
     broadcastUpdate('displays');
     const created = db.prepare(`SELECT slug FROM displays WHERE id = ?`).get(newId);
     res.json({ ok: true, id: newId, name, slug: created?.slug });

@@ -115,7 +115,8 @@ button { font-family: inherit; color: inherit; }
 .tb-camlabel { z-index: 1; position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 10px; background: linear-gradient(0deg, rgba(0,0,0,.7), rgba(0,0,0,0)); color: #fff; font-size: calc(16px * var(--ts)); font-weight: 600; }
 .tb-camview .tb-camframe { width: min(1100px, 100%); display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .tb-camtitle { color: #fff; font-size: 22px; font-weight: 600; text-align: center; }
-.tb-camlive { background: #000; border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 9; width: 100%; display: flex; } .tb-camlive video-stream, .tb-camlive video, .tb-camstill { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tb-camlive video-stream.cam-hd-wait { position: absolute; inset: 0; visibility: hidden; }       /* the sharper stream, until it has a picture (js/shared/cam-live.js) */
+.tb-camlive { position: relative; background: #000; border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 9; width: 100%; display: flex; } .tb-camlive video-stream, .tb-camlive video, .tb-camstill { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tb-dbody { display: flex; flex-direction: column; gap: 14px; }
 .tb-rpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .tb-rcrow { display: flex; flex-direction: column; gap: 6px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 10px; } .tb-rcrow .tb-input { flex: 1; min-width: 0; }
 .tb-tile.remote-inline { justify-content: flex-start; gap: 6px; padding: 8px; cursor: default; }

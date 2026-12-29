@@ -24,10 +24,14 @@
 <script src="/js/shared/i18n.js"></script>
 <script src="/js/shared/icons.js"></script>
 <script src="/js/shared/dialogs.js"></script>
+<script src="/js/shared/event-repeat.js"></script>
+<script src="/js/shared/event-plan.js"></script>
 <script src="/js/shared/hold-drag.js"></script>
+<script src="/js/shared/cam-live.js"></script>
 <script src="/js/shared/ha-template-builder.js"></script>
 <script src="/js/shared/card-grid.js"></script>
 <script src="/js/shared/theme-recipe.js"></script>
+<script src="/js/shared/theme-scenes.js"></script>
 <script src="/js/shared/recipes-ui.js"></script>
 <script src="/js/shared/pickem-ui.js"></script>
 <script src="/js/shared/pantry-ui.js"></script>
@@ -45,6 +49,7 @@
   <link rel="stylesheet" href="/css/app/02-settings.css">
   <link rel="stylesheet" href="/css/app/03-setup.css">
   <link rel="stylesheet" href="/css/app/04-photos.css">
+  <link rel="stylesheet" href="/css/app/05-help.css">
 </head>
 <body>
 <!-- First-run setup wizard. Hidden by default; shown on first launch (no setup_complete).
@@ -114,6 +119,13 @@
       <h2>Pick a look <span class="wiz-opt">(optional)</span></h2>
       <p class="wiz-lead">You can change this anytime in the layout editor. Skip to keep the plain default for now.</p>
       <div id="wiz-theme-grid"></div>
+    </div>
+
+    <!-- Step 7 (host only, between the theme and Home Assistant): only the choice; the app opens that service's steps when setup is done (27-connect-calendar.js) -->
+    <div class="wiz-step" data-step="7" style="display:none">
+      <h2>Which calendar do you use? <span class="wiz-opt">(optional)</span></h2>
+      <p class="wiz-lead">Your events are what the screen is for. Pick one and we connect it right after setup. You can add more later.</p>
+      <div id="wiz-cal"></div>
     </div>
 
     <!-- Step 5 (host only): optional Home Assistant connection, so someone who
@@ -245,6 +257,7 @@
       <!-- Manual local event creation hidden — calendars (Google/iCloud sync) are the
            supported way to add events now. Code/modal kept intact, just not surfaced. -->
       <button class="nav-btn" id="add-btn" title="Add event" style="display:none">+</button>
+      <button type="button" id="help-btn" aria-label="Help" title="Help" aria-controls="help"><i data-ico="help"></i><span>Help</span></button>
     </nav>
 
    </div>
@@ -280,9 +293,20 @@
       <div id="more-tabs"></div><!-- the pages that are not on the bar, filled in by 26-navigation.js -->
       <button type="button" class="more-row" data-more="updates"><svg class="tab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19.5h14"/></svg><span>Updates</span></button>
       <button type="button" class="more-row" data-more="feedback"><svg class="tab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/></svg><span>Feedback and ideas</span></button>
+      <button type="button" class="more-row" data-more="help"><i class="tab-ic" data-ico="help"></i><span>Help</span></button>
       <button type="button" class="more-row" data-more="bar"><svg class="tab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="14" width="18" height="6.5" rx="2"/><path d="M7 17.2h.01M12 17.2h.01M17 17.2h.01M8 9.5V4M5.8 6.2L8 4l2.2 2.2M16 4v5.5M13.8 7.3L16 9.5l2.2-2.2"/></svg><span>Change the bottom bar</span></button>
     </div>
   </div>
+  <!-- The guide: full screen on a phone, beside the page on a computer. 28-help.js -->
+  <section id="help" role="dialog" aria-labelledby="help-title">
+    <header class="help-head">
+      <button type="button" class="icon-btn" id="help-back" aria-label="Back" hidden><i data-ico="left"></i></button>
+      <h1 id="help-title" tabindex="-1" class="notranslate"></h1>
+      <button type="button" class="icon-btn" id="help-close" aria-label="Close"><i data-ico="x"></i></button>
+    </header>
+    <form id="help-search" role="search"><i data-ico="search"></i><input type="search" id="help-q" placeholder="What do you want to do?" aria-label="Search the guide" autocomplete="off" enterkeyhint="search"></form>
+    <div id="help-body" class="notranslate"></div>
+  </section>
   <!-- Which buttons are on the bottom bar, and their order. 26-navigation.js -->
   <div class="overlay" id="nav-edit">
     <div class="modal more-list" role="dialog" aria-modal="true" aria-labelledby="nav-edit-title">
@@ -367,6 +391,11 @@
           <input class="form-input" id="f-end" type="time">
         </div>
       </div>
+    </div>
+    <div class="form-group" id="f-repeat"></div>
+    <div class="form-group">
+      <label class="form-label" for="f-location">Where</label>
+      <input class="form-input" id="f-location" type="text" maxlength="300" placeholder="Address or place" autocomplete="off">
     </div>
     <div class="form-group">
       <label class="form-label">Color</label>
@@ -501,7 +530,8 @@
     </div>
     <div id="tp-name" style="font-size:12px;color:var(--muted);margin:0 0 10px"></div>
     <div id="tp-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:340px;overflow-y:auto;grid-auto-rows:max-content;padding-bottom:4px"></div>
-    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:12px;line-height:1.4"><input type="checkbox" id="tp-match-cal" style="margin-top:2px"><span>Also match the calendar decorations to the theme</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:12px;line-height:1.4"><input type="checkbox" id="tp-moving" style="margin-top:2px"><span>Moving decorations, such as snow or leaves</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;line-height:1.4"><input type="checkbox" id="tp-match-cal" style="margin-top:2px"><span>Also match the calendar decorations to the theme</span></label>
     <p style="font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.4">Your widgets stay exactly as they are. Tap a theme to apply it.</p>
     <button type="button" class="btn" id="tp-studio-btn" style="margin-top:10px;background:var(--card);border:1px solid var(--border)"><i data-ico="spark"></i> Make or manage my themes</button>
   </div>
@@ -571,6 +601,7 @@
 <script src="/js/app/settings/01-build-content-markup.js"></script>
 <script src="/js/app/settings/02-wire-block1982-etc.js"></script>
 <script src="/js/app/settings/03-wire-s-google-connect-btn.js"></script>
+<script src="/js/app/settings/04-backups-storage.js"></script>
 <script src="/js/app/09-init.js"></script>
 <script src="/js/app/10-my-flights-profiles.js"></script>
 <script src="/js/app/11-widget-rotation.js"></script>
@@ -591,5 +622,8 @@
 <script src="/js/app/23-layout-wizard.js"></script>
 <script src="/js/app/24-layout-bar.js"></script>
 <script src="/js/app/26-navigation.js"></script>
+<script src="/js/app/27-connect-calendar.js"></script>
+<script src="/js/shared/help-text.js"></script>
+<script src="/js/app/28-help.js"></script>
 </body>
 </html>

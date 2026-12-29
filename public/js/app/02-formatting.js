@@ -263,8 +263,10 @@ function buildColorPicker() {
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
 let editingWasMultiDay = false;
+let editingEvent = null, eventRepeat = null;      // the event as it was opened, and the "Repeats" part of the form (js/shared/event-repeat.js)
 function openModal(event = null) {
   editingId = event ? event.id : null;
+  editingEvent = event;
   editingWasMultiDay = !!(event && event.end_date);
   $('modal-title').textContent = event ? 'Edit Event' : 'New Event';
   $('f-title').value  = event?.title      || '';
@@ -272,6 +274,7 @@ function openModal(event = null) {
   $('f-start').value  = event?.start_time || '';
   $('f-end').value    = event?.end_time   || '';
   $('f-notes').value  = event?.notes      || '';
+  $('f-location').value = event?.location || '';
   selectedColor       = event?.color      || COLORS[0];
   $('delete-btn').style.display = event ? 'block' : 'none';
 
@@ -281,6 +284,8 @@ function openModal(event = null) {
   $('f-enddate-group').style.display = isMultiDay ? 'block' : 'none';
   $('f-time-group').style.display = isMultiDay ? 'none' : 'block';
 
+  if (!eventRepeat) { eventRepeat = phqRepeat.fields($('f-repeat'), () => $('f-date').value, 'form-label', 'form-input'); $('f-date').addEventListener('change', () => eventRepeat.dateChanged()); }
+  eventRepeat.set(event?.repeat_rule || '');
   buildColorPicker();
   $('modal-overlay').classList.add('open');
   setTimeout(() => $('f-title').focus(), 100);
@@ -391,6 +396,8 @@ $('save-btn').addEventListener('click', async () => {
     showToast('End date must be after the start date');
     return;
   }
+  const rule = eventRepeat.value(), was = editingEvent?.repeat_rule || '';
+  if (rule && eventRepeat.until() && eventRepeat.until() < date) { showToast('The last day is before the event itself.'); return; }
 
   const body = {
     title, date,
@@ -399,7 +406,15 @@ $('save-btn').addEventListener('click', async () => {
     end_time:   isMultiDay ? null : ($('f-end').value   || null),
     color:      selectedColor,
     notes:      $('f-notes').value.trim(),
+    location:   $('f-location').value.trim(),
   };
+  const ruleChanged = !phqRepeat.same(rule, was) && !(was === 'FREQ=WEEKLY' && phqRepeat.same(rule, 'FREQ=WEEKLY;BYDAY=' + phqRepeat.weekdayOf(date)));
+  if (ruleChanged || !editingId) body.repeat_rule = rule;
+  if (editingId && was) {                                      // one day of a repeating event is open: is the change for this day only?
+    const scope = await phqRepeat.ask('change', !ruleChanged);
+    if (!scope) return;
+    body.occurrence = editingEvent.date; body.scope = scope;
+  }
 
   if (editingId && editingWasMultiDay && isMultiDay) { delete body.start_time; delete body.end_time; }   // this form does not show the times of a multi-day event, so leave them alone
   const r = await apiFetch(editingId ? `/api/events/${editingId}` : '/api/events', { method: editingId ? 'PUT' : 'POST', body: JSON.stringify(body) });
@@ -412,7 +427,9 @@ $('save-btn').addEventListener('click', async () => {
 
 $('delete-btn').addEventListener('click', async () => {
   const tab = currentTab;
-  if (await deleteWithUndo(`/api/events/${editingId}`, 'Event deleted', () => { closeModal(); if (currentTab === tab) return loadEvents(); })) closeModal();
+  let which = '';
+  if (editingEvent?.repeat_rule) { const scope = await phqRepeat.ask('delete'); if (!scope) return; which = `?occurrence=${editingEvent.date}&scope=${scope}`; }
+  if (await deleteWithUndo(`/api/events/${editingId}${which}`, 'Event deleted', () => { closeModal(); if (currentTab === tab) return loadEvents(); })) closeModal();
 });
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -680,7 +697,7 @@ const favKidTile = (card, data) => { const k = ((data.chart && data.chart.kids) 
 const favHaTile = (icon, off) => (card, data) => { const e = (data.haEntities || []).find((x) => x.entity_id === card.config.entity_id), on = !!e && ['on', 'unlocked', 'open', 'playing'].includes(e.state); return { icon: on ? icon : off || icon, on }; };
 const FAV_COLORS = { 'Quick actions': '#4a90d9', 'At a glance': '#2fa58a', 'Shortcuts': '#8b6fd6', 'Utility': '#7a869c', 'Home Assistant': '#d9963a', 'Lists': '#4caf6e', 'Meals': '#dd7650' };
 const FAV_TINT = { give_sticker: '#e0aa3e', redeem_reward: '#d65c8b', sticker_balances: '#e0aa3e', add_shopping_item: '#4caf6e', shopping_count: '#4caf6e', send_message: '#8b6fd6', quick_messages: '#8b6fd6',
-  presentation: '#d65c8b', photo_frame: '#d65c8b', add_photo: '#d65c8b', weather_today: '#3f9fd8', next_up: '#dd5f5f', quick_event: '#dd5f5f', quick_reminder: '#e0aa3e' };
+  presentation: '#d65c8b', photo_frame: '#d65c8b', add_photo: '#d65c8b', weather_today: '#3f9fd8', next_up: '#dd5f5f', quick_event: '#dd5f5f', quick_reminder: '#e0aa3e', weather_alert: '#d9534f' };
 const FAVORITE_CARD_DEFS = {
   give_sticker: {
     label: 'Give a Sticker', icon: phqIco('medal'), category: 'Quick actions', needs: ['kids'],
@@ -1436,7 +1453,7 @@ async function renderFavoritesTab() {
           const body = def ? def.render(card, data) : `<p style="font-size:12px;color:var(--muted);margin:0">Unknown card type.</p>`;
           const tile = { icon: def ? def.icon : phqIco('help'), ...(def && def.tile ? def.tile(card, data) : {}) };
           return `
-          <div class="swipe-wrap fav-wrap" data-id="${card.id}">
+          <div class="swipe-wrap fav-wrap" data-id="${card.id}"${def && def.hidden && def.hidden(card, data) ? ' hidden' : ''}>
             <div class="swipe-bg swipe-bg-delonly" aria-hidden="true"><span class="swipe-bg-del">Remove</span></div>
             <div class="settings-card fav-card swipe-card" data-id="${card.id}" style="--tint:${FAV_TINT[card.type] || (def && FAV_COLORS[def.category]) || '#7a869c'}">
               <div class="fav-tile${tile.on ? ' on' : ''}" aria-hidden="true">${favIconHtml(tile.icon)}</div>
@@ -1476,7 +1493,7 @@ async function renderFavoritesTab() {
     });
   });
   const grid = $('favorites-grid');
-  wireHoldDrag(grid, { items: () => [...grid.children], drop: saveFavoriteOrder });
+  wireHoldDrag(grid, { items: () => [...grid.children].filter((x) => !x.hidden), drop: saveFavoriteOrder });
   if (gripOf) { const g = grid.querySelector(`.fav-card[data-id="${gripOf}"] .hold-grip`); if (g) g.focus({ preventScroll: true }); }   // moved with the keyboard: stay on it
   [...grid.children].forEach((wrap) => wireRowSwipe(wrap, { left: () => removeFavoriteCard(wrap.dataset.id) }));
   document.querySelectorAll('.fav-remove').forEach(b => b.addEventListener('click', () => removeFavoriteCard(b.dataset.id)));
@@ -1543,11 +1560,12 @@ function openAddFavoriteCardPicker() {
   });
   // Hide the whole Home Assistant category when the active profile has HA off.
   if (typeof profileAllows === 'function' && !profileAllows('ha')) delete categories['Home Assistant'];
+  const there = (d) => d.comesAndGoes && favoriteCards.find((c) => c.type === d.type);      // a card that is not on Home all the time is taken off here
   const listHtml = Object.entries(categories).map(([cat, defs]) => `
     <div class="section-header" style="font-size:12px;margin-top:14px">${cat}</div>
     ${defs.map(d => `
-      <button class="fav-pick-btn" data-type="${d.type}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:6px;cursor:pointer;color:var(--text);font-size:14px">
-        <span style="font-size:20px">${d.icon}</span> ${d.label}
+      <button class="fav-pick-btn" data-type="${d.type}"${there(d) ? ` data-remove="${there(d).id}"` : ''} style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:6px;cursor:pointer;color:var(--text);font-size:14px">
+        <span style="font-size:20px">${d.icon}</span> ${there(d) ? `<span style="flex:1;min-width:0">${d.label}<small style="display:block;font-size:12px;color:var(--muted)">${d.comesAndGoes}</small></span><span style="font-size:13px;color:var(--danger)">Remove</span>` : d.label}
       </button>`).join('')}
   `).join('');
   showSheet(`
@@ -1561,6 +1579,7 @@ function openAddFavoriteCardPicker() {
     btn.addEventListener('click', async () => {
       const type = btn.dataset.type;
       const def = FAVORITE_CARD_DEFS[type];
+      if (btn.dataset.remove) { closeSheet(); removeFavoriteCard(btn.dataset.remove); return; }
       if (def.configField === 'kid') {
         closeSheet();
         openPickKidForFavoriteCard(type);
@@ -1584,7 +1603,7 @@ function openAddFavoriteCardPicker() {
       }
       const r = await apiFetch('/api/favorite-cards', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ type, config:{} }) });
       closeSheet();
-      if (r && r.id) { showToast('Added ✓'); renderFavoritesTab(); }
+      if (r && r.id) { showToast(def.comesAndGoes ? 'Added. It shows up while there is an alert.' : 'Added ✓'); renderFavoritesTab(); }
       else showToast('❌ ' + ((r && r.error) || 'Could not add'));
     });
   });

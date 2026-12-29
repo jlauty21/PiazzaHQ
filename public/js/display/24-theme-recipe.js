@@ -56,11 +56,11 @@ function applyRecipeFx(h, rec) {
   }
 }
 
-// A photo that is zoomed, fitted inside or stretched is sized from the screen's shape, so it is worked out again when that shape changes (turning the screen, a window resize)
+// A surface (wood, linen...) is drawn for the screen's shape. A photo that is zoomed, fitted inside or stretched is sized from the screen's shape, so it is worked out again when that shape changes (turning the screen, a window resize)
 let _recipePhotoShape = 0;
 window.addEventListener('resize', () => {
   const r = recipeThemeOf();
-  if (!r || !r.photo || (r.photo.fit === 'cover' && r.photo.zoom === 1)) return;
+  if (!r || !(r.photo ? (r.photo.fit !== 'cover' || r.photo.zoom !== 1) : ThemeScenes.TEXTURES.includes(r.background.style))) return;
   const bg = document.getElementById('theme-bg'); if (!bg) return;
   const shape = Math.round(((bg.offsetWidth || window.innerWidth) / (bg.offsetHeight || window.innerHeight || 1)) * 100);
   if (shape === _recipePhotoShape) return;

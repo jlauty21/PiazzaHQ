@@ -1074,7 +1074,11 @@ function checkSetupOverlay() {
   const primary = shownHost;
   const urlEl = document.getElementById('setup-needed-url');
   const primaryUrl = primary ? `${shownBase}/app` : null;
-  if (urlEl) urlEl.textContent = primaryUrl || 'Address not detected yet — check back in a moment';
+  if (urlEl) urlEl.textContent = primaryUrl || (r.container ? `http://localhost:${window.location.port || '80'}/app` : 'Address not detected yet — check back in a moment');
+  // In Docker, on the computer's own screen: the app cannot know the computer's address, so say how to get there instead of showing one that does not work.
+  const lead = document.getElementById('setup-needed-lead');
+  if (lead) lead.textContent = !primaryUrl && r.container ? 'Open this address on this computer. On your phone, use this computer’s own network address instead of "localhost":'
+    : 'Scan the code with your phone, or open this address in a browser on the same Wi-Fi:';
   // QR code for the primary URL — same qrcodejs library and .qr-container
   // convention as the corner info-overlay's own QR codes (applyInfoOverlay()
   // above), so renderQRCodes() picks this up too without a separate code
@@ -1275,6 +1279,7 @@ async function fetchDisplayConfig() {
         screensaverSchedule: Array.isArray(cfg.screensaverSchedule) ? cfg.screensaverSchedule : [],
         screensaverCycleOnSec: Number(cfg.screensaverCycleOnSec) || 0,
         screensaverCycleOffSec: Number(cfg.screensaverCycleOffSec) || 0,
+        sleepHours: Array.isArray(cfg.sleepHours) ? cfg.sleepHours : [],
         ambientMode: cfg.ambientMode || '',
         customBg: cfg.customBg || '',
         customDeco1: cfg.customDeco1 || '',
@@ -1339,22 +1344,23 @@ async function fetchTasksForLayout() {
   await Promise.all(projectIds.map(pid => fetchOneProjectTasks(pid)));
 }
 
+// News, stocks, air quality and travel time: one failed update must not wipe what is on the wall. Returns { data } or { error }, or null to leave the widget as it is: the last good answer
+// is younger than keepHours. A 400 is about the widget's own setup (no place set), so that one is always shown.
+const _goodAt = {};
+async function fetchKeepingLast(key, url, keepHours, offline) {
+  let error = offline, status = 0;
+  try {
+    const r = await fetch(url), data = await r.json();
+    if (!data.error) { _goodAt[key] = Date.now(); return { data }; }
+    error = data.error; status = r.status;
+  } catch { /* no answer: `offline` says so */ }
+  return status !== 400 && _goodAt[key] && Date.now() - _goodAt[key] < keepHours * 3600000 ? null : { error };
+}
+
 async function fetchNews() {
   if (!state.layout.some(w => w.type === 'news')) return; // skip work if no News widget is in use
-  try {
-    const r = await fetch('/api/news');
-    const data = await r.json();
-    if (data.error) {
-      state.news = [];
-      state.newsError = data.error;
-    } else {
-      state.news = data.items;
-      state.newsError = null;
-    }
-  } catch {
-    state.news = [];
-    state.newsError = 'Could not reach news service';
-  }
+  const got = await fetchKeepingLast('news', '/api/news', 24, 'Could not reach news service');
+  if (got) { state.news = got.data ? got.data.items : []; state.newsError = got.error || null; }
 }
 
 // Individual ticker tracking moved from one device-wide Data Sources setting
@@ -1387,38 +1393,14 @@ async function fetchStocks() {
   migrateLegacyStockTickersIfNeeded();
   const tickerUnion = new Set();
   stockWidgets.forEach(w => (Array.isArray(w.stockTickers) ? w.stockTickers : []).forEach(t => t && tickerUnion.add(String(t).trim().toUpperCase())));
-  try {
-    const r = await fetch('/api/stocks?tickers=' + encodeURIComponent([...tickerUnion].join(',')));
-    const data = await r.json();
-    if (data.error) {
-      state.stocks = [];
-      state.stocksError = data.error;
-    } else {
-      state.stocks = data.quotes;
-      state.stocksError = null;
-    }
-  } catch {
-    state.stocks = [];
-    state.stocksError = 'Could not reach stock service';
-  }
+  const got = await fetchKeepingLast('stocks', '/api/stocks?tickers=' + encodeURIComponent([...tickerUnion].join(',')), 24, 'Could not reach stock service');
+  if (got) { state.stocks = got.data ? got.data.quotes : []; state.stocksError = got.error || null; }
 }
 
 async function fetchAirQuality() {
   if (!state.layout.some(w => w.type === 'airquality')) return; // skip work if no widget is in use
-  try {
-    const r = await fetch('/api/air-quality');
-    const data = await r.json();
-    if (data.error) {
-      state.airQuality = null;
-      state.airQualityError = data.error;
-    } else {
-      state.airQuality = data;
-      state.airQualityError = null;
-    }
-  } catch {
-    state.airQuality = null;
-    state.airQualityError = 'Could not reach air quality service';
-  }
+  const got = await fetchKeepingLast('air', '/api/air-quality', 6, 'Could not reach air quality service');
+  if (got) { state.airQuality = got.data || null; state.airQualityError = got.error || null; }
 }
 
 // Keyed by widget id (not a single shared slot like weather/air-quality) since
@@ -1430,21 +1412,9 @@ async function fetchTravelTimes() {
   state.travelTimes = state.travelTimes || {};
   state.travelTimesError = state.travelTimesError || {};
   await Promise.all(widgets.map(async (w) => {
-    try {
-      const params = new URLSearchParams({ origin: w.travelOrigin, destination: w.travelDestination, mode: w.travelMode || 'driving' });
-      const r = await fetch('/api/travel-time?' + params.toString());
-      const data = await r.json();
-      if (data.error) {
-        state.travelTimes[w.id] = null;
-        state.travelTimesError[w.id] = data.error;
-      } else {
-        state.travelTimes[w.id] = data;
-        state.travelTimesError[w.id] = null;
-      }
-    } catch {
-      state.travelTimes[w.id] = null;
-      state.travelTimesError[w.id] = 'Could not reach travel time service';
-    }
+    const params = new URLSearchParams({ origin: w.travelOrigin, destination: w.travelDestination, mode: w.travelMode || 'driving' }).toString();
+    const got = await fetchKeepingLast(`travel:${w.id}:${params}`, '/api/travel-time?' + params, 1, 'Could not reach travel time service');      // a changed route starts over
+    if (got) { state.travelTimes[w.id] = got.data || null; state.travelTimesError[w.id] = got.error || null; }
   }));
 }
 

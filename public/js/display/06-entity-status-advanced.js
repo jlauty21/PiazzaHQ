@@ -754,6 +754,10 @@ function renderCalendarAdvancedSettings(w) {
         <option value="1" ${w.calWeekStart==='1'?'selected':''}>Monday</option>
       </select>
     </div>
+      <div class="was-toggle-row" style="${calLayout==='grid'||calLayout==='days'?'':'display:none'}">
+        <label>Week / Month button ${infoBtn("Tap it on the wall to switch views.")}</label>
+        <input type="checkbox" id="cal-view-button-toggle" ${w.calViewButton?'checked':''}>
+      </div>
       <div class="was-row" style="${calLayout==='days'?'':'display:none'}">
         <label>Days to Show</label>
         <div class="was-range-row">
@@ -972,6 +976,7 @@ function wireCalendarAdvancedSettings(w) {
     openWidgetAdvancedPanel(w.id); // re-render so the right sub-settings show for the chosen layout
   });
   onLiveField('cal-view-select', 'change', (el) => { w.calView = el.value; });
+  onLiveField('cal-view-button-toggle', 'change', (el) => { w.calViewButton = el.checked; });
   onLiveField('cal-week-start-select', 'change', (el) => { w.calWeekStart = el.value; });
   onLiveField('cal-date-format-select', 'change', (el) => { w.calDateFormat = el.value; });
   onLiveField('cal-ampm-case-select', 'change', (el) => { w.calAmpmCase = el.value; });

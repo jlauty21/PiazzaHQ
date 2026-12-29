@@ -10,7 +10,7 @@ module.exports = function registerReminderRecurrence({}) {
   // none of them, and every branch below treats their absence as "no
   // constraint," so old reminders keep behaving exactly as they always did.
   //
-  // schedule_type: 'weekly' | 'interval' (daily) | 'monthly' | 'yearly'
+  // schedule_type: 'once' (startDate is the one day) | 'weekly' | 'interval' (daily) | 'monthly' | 'yearly'
   // schedule_config, universal fields (all types):
   //   startDate: 'YYYY-MM-DD' — anchor for interval counting and end conditions.
   //     Always required going forward for anything besides plain weekly, but
@@ -66,6 +66,7 @@ module.exports = function registerReminderRecurrence({}) {
   function reminderMatchesPatternServer(reminder, d) {
     const cfg = reminder.schedule_config || {};
     const type = reminder.schedule_type;
+    if (type === 'once') return !!cfg.startDate && d.getTime() === new Date(cfg.startDate + 'T00:00:00').getTime();
     if (type === 'weekly') {
       if (!Array.isArray(cfg.daysOfWeek) || !cfg.daysOfWeek.includes(d.getDay())) return false;
       if (cfg.startDate) {

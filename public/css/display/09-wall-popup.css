@@ -7,7 +7,12 @@
     #appt-alert { position:fixed; inset:0; z-index:97; display:flex; align-items:center; justify-content:center; padding:4vmin; background:rgba(2,4,10,0.82); cursor:pointer; }
     #appt-alert .aa-card { max-width:90%; min-width:min(70vmin, 90%); padding:5vmin 6vmin; border-radius:3vmin; background:#12172a; color:#e8edf5; text-align:center; box-shadow:0 3vmin 9vmin -2vmin rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.14); }
     #appt-alert .aa-head { font-size:2.6vmin; letter-spacing:0.12em; text-transform:uppercase; color:#8fb4e8; font-weight:700; margin-bottom:3vmin; }
+    #appt-alert .evp-line { justify-content:center; font-size:3.4vmin; margin-top:1.4vmin; gap:.6vmin 3vmin; }
     #appt-alert .aa-row + .aa-row { margin-top:3vmin; padding-top:3vmin; border-top:1px solid rgba(255,255,255,0.12); }
     #appt-alert .aa-when { font-size:3.6vmin; color:#9aa3b8; font-variant-numeric:tabular-nums; }
     #appt-alert .aa-title { font-size:7vmin; font-weight:800; line-height:1.15; margin-top:1vmin; overflow-wrap:anywhere; }
     #appt-alert .aa-tap { margin-top:4vmin; font-size:2.4vmin; color:#9aa3b8; }
+
+/* Screen off hours (js/display/28-screen-off-hours.js): above the layout and a presentation, under every popup, camera and alert. */
+#screen-off { position:absolute; inset:0; z-index:59; background:#000; cursor:none; }
+#screen-off[hidden] { display:none; }

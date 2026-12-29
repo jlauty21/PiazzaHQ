@@ -53,15 +53,17 @@ function eaFillTimes() {
   en.value = eaEndFor(start);
   _eaEndAuto = true;
 }
-function openEventAddSheet(dateStr, timeStr) {
+let _eaEvent = null, _eaRepeat = null;      // the event being changed (null: a new one), and the "Repeats" part of the form (js/shared/event-repeat.js)
+function openEventAddSheet(dateStr, timeStr, event) {
   const overlay = document.getElementById('event-add-overlay');
   if (!overlay) return;
-  _eaSaving = false;
+  _eaSaving = false; _eaEvent = event || null;
   const today = todayStr();
-  document.getElementById('ea-title').value = '';
+  document.getElementById('event-add-heading').textContent = event ? 'Change event' : 'New event';
+  document.getElementById('ea-title').value = event ? event.title : '';
   document.getElementById('ea-date').value = dateStr || today;
-  document.getElementById('ea-enddate').value = '';
-  { const l = document.getElementById('ea-location'); if (l) l.value = ''; }
+  document.getElementById('ea-enddate').value = (event && event.end_date) || '';
+  { const l = document.getElementById('ea-location'); if (l) l.value = (event && event.location) || ''; }
   document.getElementById('ea-allday').checked = true;
   document.getElementById('ea-start').value = '';
   document.getElementById('ea-end').value = '';
@@ -73,19 +75,28 @@ function openEventAddSheet(dateStr, timeStr) {
     document.getElementById('ea-end').value = eaEndFor(eaHmToMins(timeStr));
     document.getElementById('ea-time-row').style.display = '';
   }
+  if (event && event.start_time) {
+    document.getElementById('ea-allday').checked = false;
+    document.getElementById('ea-start').value = event.start_time;
+    document.getElementById('ea-end').value = event.end_time || '';
+    _eaEndAuto = false;
+    document.getElementById('ea-time-row').style.display = '';
+  }
+  if (!_eaRepeat) { _eaRepeat = phqRepeat.fields(document.getElementById('ea-repeat'), () => document.getElementById('ea-date').value); document.getElementById('ea-date').addEventListener('change', () => _eaRepeat.dateChanged()); }
+  _eaRepeat.set((event && event.repeat_rule) || '');
   eaClosePad(); // make sure the stroke pad is put away
   const err = document.getElementById('ea-error');
   err.style.display = 'none'; err.textContent = '';
   const save = document.getElementById('ea-save');
-  save.disabled = false; save.textContent = 'Add event';
+  save.disabled = false; save.textContent = event ? 'Save' : 'Add event';
   overlay.style.display = 'flex';
-  eaLoadTargets();
+  if (event) document.getElementById('ea-target-row').hidden = true; else eaLoadTargets();      // an event stays in the calendar it was put in
   eaLoadOwners();
   eaCheckHandwriting().then(ready => {
     const b = document.getElementById('ea-write-btn');
     if (b) b.hidden = !ready;
   });
-  setTimeout(() => { try { document.getElementById('ea-title').focus(); } catch {} }, 50);
+  if (!event) setTimeout(() => { try { document.getElementById('ea-title').focus(); } catch {} }, 50);      // when changing, the first tap is often the date or the time
 }
 function closeEventAddSheet() {
   const overlay = document.getElementById('event-add-overlay');
@@ -104,7 +115,7 @@ function eaLoadOwners() {
   row.hidden = false;
   sel.innerHTML = `<option value="">Everyone</option>` +
     profiles.map(p => `<option value="${p.id}">${escapeHtmlD(p.name)}</option>`).join('');
-  sel.value = '';
+  sel.value = _eaEvent && _eaEvent.owner_profile_id ? String(_eaEvent.owner_profile_id) : '';
 }
 
 // ── Stroke pad for the add-event sheet (optional handwriting-to-text) ───────
@@ -226,15 +237,29 @@ async function submitEventAddSheet() {
   if (ownerSel && ownerSel.value) payload.owner_profile_id = Number(ownerSel.value) || null;
   const locInput = document.getElementById('ea-location');
   if (locInput && locInput.value.trim()) payload.location = locInput.value.trim();
+  const ev = _eaEvent, rule = _eaRepeat.value(), was = (ev && ev.repeat_rule) || '';
+  if (rule && _eaRepeat.until() && _eaRepeat.until() < date) return showErr('The last day is before the event itself.');
+  const ruleChanged = !phqRepeat.same(rule, was) && !(was === 'FREQ=WEEKLY' && phqRepeat.same(rule, 'FREQ=WEEKLY;BYDAY=' + phqRepeat.weekdayOf(date)));
+  if (ruleChanged) payload.repeat_rule = rule;
+  if (ev) {
+    payload.location = locInput ? locInput.value.trim() : ev.location;
+    if (ownerSel && !document.getElementById('ea-owner-row').hidden) payload.owner_profile_id = Number(ownerSel.value) || null;
+    if (was) {                                                 // one day of a repeating event: is the change for this day only?
+      const scope = await phqRepeat.ask('change', !ruleChanged);
+      if (!scope) return;
+      payload.occurrence = ev.date; payload.scope = scope;
+    }
+  }
   _eaSaving = true;
   const saveBtn = document.getElementById('ea-save');
-  saveBtn.disabled = true; saveBtn.textContent = 'Adding…';
+  saveBtn.disabled = true; saveBtn.textContent = ev ? 'Saving…' : 'Adding…';
   try {
-    const r = await fetch('/api/events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(ev ? `/api/events/${ev.id}` : '/api/events', {
+      method: ev ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-piazza-wall': '1' },
       body: JSON.stringify(payload),
     });
+    if (r.status === 401) throw new Error(WALL_NEEDS_APP);
     if (!r.ok) {
       let msg = 'Could not save the event.';
       try { const j = await r.json(); if (j && j.error) msg = j.error; } catch {}
@@ -244,7 +269,7 @@ async function submitEventAddSheet() {
     try { await fetchEvents(); renderLayout(); } catch {}
   } catch (e) {
     _eaSaving = false;
-    saveBtn.disabled = false; saveBtn.textContent = 'Add event';
+    saveBtn.disabled = false; saveBtn.textContent = ev ? 'Save' : 'Add event';
     showErr(e.message || 'Could not save the event.');
   }
 }
@@ -377,9 +402,10 @@ function wireEventDetailTaps() {
 // separation while staying short of the full-strength 1.0 every other
 // theme gets, keeping Chalkboard's own softer look.
 const CHALKBOARD_MAX_ALPHA = 0.65;
+const isChalkTheme = () => /^chalk(board)?$/.test(document.body.dataset.theme || '');   // Chalkboard and Chalkboard Classic
 function chalkboardAwareColor(e, widget) {
   const color = eventPillColor(e, widget);
-  if (document.body.dataset.theme !== 'chalkboard') return color;
+  if (!isChalkTheme()) return color;
   let r = 74, g = 144, b = 217, a = 1; // fallback: the same default blue eventPillColor() itself falls back to
   const rgbaMatch = /rgba?\(([^)]+)\)/.exec(color);
   if (rgbaMatch) {
@@ -405,7 +431,7 @@ function chalkboardAwareColor(e, widget) {
 // stays one shared implementation instead of two near-identical ones.
 function eventPillBackgroundStyle(e, widget) {
   const color = chalkboardAwareColor(e, widget);
-  const impt = document.body.dataset.theme === 'chalkboard' ? ' !important' : '';
+  const impt = isChalkTheme() ? ' !important' : '';
   return `background:${color}${impt}`;
 }
 // Used wherever the color is needed as a bare value rather than a full
@@ -645,6 +671,7 @@ function isPastEvent(e) {
 }
 
 function renderMiniCal(widget) {
+  widget = calSwitched(widget);
   const layoutMode = (widget && widget.calLayout) || 'grid'; // 'grid'|'agenda'|'strip'
   if (layoutMode === 'agenda') return renderMiniCalAgenda(widget);
   if (layoutMode === 'strip')  return renderMiniCalStrip(widget);
@@ -1353,6 +1380,7 @@ function buildEventRow(e, opts) {
   const notesLabel = (showNotes && e.notes) ? `<div class="ev-notes">${escapeHtmlD(e.notes)}</div>` : '';
   const locLabel = widgetShowsLocation(e, widget, showLocation !== false)
     ? `<div class="ev-loc">${phqIco('pin')} ${escapeHtmlD(e.location)}</div>` : '';
+  const planLine = phqPlan.line(e, (t) => fmtTime(t, ampmCaseOverride)), planShort = phqPlan.line(e, (t) => fmtTime(t, ampmCaseOverride), true);
   const dateBadgeHtml = dateBadge ? (() => {
     const d = new Date(e.date+'T00:00:00');
     return `<div class="ev-date"><div class="ev-mo">${MONTHS_S[d.getMonth()]}</div><div class="ev-d">${d.getDate()}</div></div>`;
@@ -1365,6 +1393,7 @@ function buildEventRow(e, opts) {
         <div class="ev-title">${escapeHtmlD(e.title)}</div>
         ${(feedLabel || timeLabel) ? `<div class="ev-time">${timeLabel}${feedLabel?(timeLabel?' · ':'')+feedLabel:''}</div>` : ''}
         ${locLabel}
+        ${planLine}
         ${notesLabel}
       </div>
     </div>`;
@@ -1374,7 +1403,7 @@ function buildEventRow(e, opts) {
     return `<div class="ev-compact" data-event-key="${eventDetailKey(e)}">
       <div class="ev-compact-dot" style="background:${eventPillColor(e, widget)}"></div>
       ${timeLabel ? `<div class="ev-compact-time">${timeLabel}</div>` : ''}
-      <div class="ev-compact-title">${escapeHtmlD(e.title)}</div>
+      <div class="ev-compact-title">${escapeHtmlD(e.title)}${planShort}</div>
       ${feedLabel}
     </div>`;
   }
@@ -1387,6 +1416,7 @@ function buildEventRow(e, opts) {
       <div class="ev-title">${escapeHtmlD(e.title)}</div>
       ${(feedLabel || timeLabel) ? `<div class="ev-time">${feedLabel}${(feedLabel && timeLabel) ? ' · ' : ''}${timeLabel}</div>` : ''}
       ${locLabel}
+      ${planLine}
       ${notesLabel}
     </div>
   </div>`;

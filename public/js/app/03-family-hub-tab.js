@@ -175,6 +175,7 @@ function updateFamilyHubVisibility(s) {
 // or the checkmark itself) rather than inferring completion from possibly-
 // stale or not-yet-loaded app data, which would be more fragile than useful.
 const CHECKLIST_ITEMS = [
+  { id: 'calendar', label: 'Connect your calendar',        tab: 'calendars' },
   { id: 'event',  label: 'Add your first event',           tab: 'calendars' },
   { id: 'theme',  label: 'Pick a theme',                    tab: 'layout' },
   { id: 'layout', label: 'Customize your layout',           tab: 'layout' },
@@ -238,6 +239,7 @@ function wireChecklistCard() {
       e.stopPropagation();
       // Take them to the thing itself, not just its tab. The event is ticked off when one is really saved (see the save button in 02-formatting.js).
       const id = btn.dataset.goId;
+      if (id === 'calendar') { openConnectCalendar(); return; }
       if (id === 'event') { calendarSubTab = 'events'; await renderCalendarTab(); openModal(); return; }
       await toggleChecklistItem(id, true);
       if (id === 'theme') { layoutSubTab = 'editor'; _layoutOpenThemeNext = true; }
@@ -317,7 +319,7 @@ async function renderEventsSubTab() {
         </label>
         ${(PROFILES.length && activeProfile) ? `
         <label style="font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="checkbox" id="events-mine-only" style="width:18px;height:18px;accent-color:var(--accent)"> ${escapeHtml(activeProfile.name)} only
+          <input type="checkbox" id="events-mine-only" style="width:18px;height:18px;accent-color:var(--accent)"> <span class="notranslate" translate="no">${escapeHtml(i18n.t('{name} only').replace('{name}', () => activeProfile.name))}</span>
         </label>` : ''}
       </div>
     </div>
@@ -339,10 +341,10 @@ async function renderEventsSubTab() {
 
 // Fetches the manage-list, optionally including up to 2 years of past events.
 let _eventsScrollToToday = false;
-async function loadEventsManage() {
-  _eventsScrollToToday = true; // anchor the view on today after this (re)load
+async function loadEventsManage(stay) {
+  if (!stay) _eventsScrollToToday = true; // anchor the view on today after this (re)load, except after a change in the list itself
   const box = $('events-list');
-  if (box) box.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Loading events…</div>`;
+  if (box && !stay) box.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Loading events…</div>`;
   const showPast = $('events-show-past')?.checked;
   let url = '/api/events-manage';
   if (showPast) {
@@ -365,7 +367,7 @@ function renderEventsList() {
   const mineOnly = $('events-mine-only')?.checked && activeProfile;
   let list = _eventsCache.slice();
   if (q) list = list.filter(e => (e.title || '').toLowerCase().includes(q) || (e.feed_name || '').toLowerCase().includes(q));
-  if (mineOnly) list = list.filter(e => Number(e.owner_profile_id) === Number(activeProfile.id));
+  if (mineOnly) list = list.filter(e => Number(e.owner_profile_id) === Number(activeProfile.id) || (e.plan && [e.plan.to, e.plan.back].includes(activeProfile.name)));      // also what this person drives to
 
   // Group by date for readability.
   const visible = list.filter(e => showHidden || !(e.hidden_series || e.hidden_occurrence));
@@ -395,9 +397,10 @@ function renderEventsList() {
       const tags = [];
       if (owner) tags.push(`<span style="font-size:10px;color:var(--muted)">${escapeHtml(owner.name)}</span>`);
       if (e.location && (e.source === 'local' || e.show_location)) tags.push(`<span style="font-size:10px;color:var(--muted)">${phqIco('pin')} ${escapeHtml(e.location)}</span>`);
+      if (e.repeat_rule) tags.push(`<span style="font-size:10px;color:var(--muted)">${phqIco('refresh')} <span>Repeats</span></span>`);
       if (e.hidden_series) tags.push('<span style="font-size:10px;color:var(--danger,#ff5d5d)">hidden (all)</span>');
       else if (e.hidden_occurrence) tags.push('<span style="font-size:10px;color:var(--danger,#ff5d5d)">hidden</span>');
-      if (e.feed_name) tags.push(`<span style="font-size:10px;color:var(--muted)">${e.feed_name}</span>`);
+      if (e.feed_name) tags.push(`<span style="font-size:10px;color:var(--muted)">${escapeHtml(e.feed_name)}</span>`);
 
       // Action buttons depend on current state + whether it's recurring.
       let actions = '';
@@ -412,14 +415,15 @@ function renderEventsList() {
       }
       return `
         <div class="ev-manage-row${isHidden ? ' dimmed' : ''}">
-          <div class="ev-manage-main"${e.source === 'local' ? ` data-edit-id="${e.id}" role="button" tabindex="0" title="Edit Event"` : ''}>
+          <div class="ev-manage-main"${e.source === 'local' ? ` data-edit-id="${e.id}" data-day="${e.date}" role="button" tabindex="0" title="Edit Event"` : ''}>
             ${dot}
             <div style="min-width:0">
-              <div class="ev-manage-title">${(e.title||'(untitled)')}</div>
+              <div class="ev-manage-title">${escapeHtml(e.title || '(untitled)')}</div>
               <div class="ev-manage-sub">${time}${tags.length ? ' · ' + tags.join(' · ') : ''}</div>
+              ${phqPlan.line(e, fmtTime)}
             </div>
           </div>
-          <div class="ev-manage-actions">${actions}</div>
+          <div class="ev-manage-actions">${isHidden ? '' : `<button class="ev-action ev-plan${e.plan ? ' on' : ''}" data-plan="${escapeHtml(e.event_key)}" data-date="${e.date}" title="Getting there" aria-label="Getting there">${phqIco('car')}</button>`}${actions}</div>
         </div>`;
     }).join('');
     return `<div class="ev-date-group"${isAnchor ? ' id="ev-today-anchor"' : ''}><div class="ev-date-label">${dateLabel}</div>${rows}</div>`;
@@ -437,13 +441,20 @@ function renderEventsList() {
 
   // An event made here (not one from a calendar you subscribe to) opens for editing when you tap it.
   box.querySelectorAll('[data-edit-id]').forEach(el => {
-    const edit = () => { const ev = _eventsCache.find(x => x.source === 'local' && String(x.id) === el.dataset.editId); if (ev) openModal(ev); };
+    const edit = () => { const ev = _eventsCache.find(x => x.source === 'local' && String(x.id) === el.dataset.editId && x.date === el.dataset.day); if (ev) openModal(ev); };
     el.addEventListener('click', edit);
     el.addEventListener('keydown', k => { if (k.key === 'Enter') edit(); });
   });
 
+  // Who drives, when to leave, what to bring: for every event, also one from a calendar you subscribe to.
+  box.querySelectorAll('.ev-plan').forEach(btn => btn.addEventListener('click', () => {
+    const ev = _eventsCache.find(x => x.event_key === btn.dataset.plan && x.date === btn.dataset.date);
+    if (ev) phqPlan.edit({ event: ev, fmt: fmtTime, toast: showToast, saved: () => { showToast('Saved'); loadEventsManage(true); }, get: (p) => apiFetch(p).catch(() => null),
+      send: async (p, method, body) => { const r = await apiFetch(p, { method, body: JSON.stringify(body) }); if (saveFailed(r)) { showToast('❌ ' + ((r && r.error) || 'Not saved. Check the connection and try again.')); return null; } return r; } });
+  }));
+
   // Wire action buttons.
-  box.querySelectorAll('.ev-action').forEach(btn => {
+  box.querySelectorAll('.ev-action[data-act]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const { act, key, date, title } = btn.dataset;
       if (act === 'show') {
@@ -482,11 +493,12 @@ async function renderCalendarsSubTab() {
     <div class="section-header" style="margin-top:4px">Subscribed Calendars</div>
   `;
 
+  const feedSince = (t) => { const d = new Date(t.replace(' ', 'T') + 'Z'), lang = (window.i18n && i18n.lang) || undefined; return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(lang, { month: 'short', day: 'numeric' }); };
   if (feeds.length === 0) {
     html += `
       <div class="empty-state">
         <div class="emoji">${phqIco('signal')}</div>
-        <p>No calendars added yet.<br>Tap below to add one.</p>
+        <p>No calendars added yet.<br>Pick yours below.</p>
       </div>`;
   } else {
     feeds.forEach(f => {
@@ -501,6 +513,7 @@ async function renderCalendarsSubTab() {
           <div class="event-card-body feed-edit-toggle" data-id="${f.id}" style="cursor:pointer">
             <div class="event-card-title">${escapeHtml(f.name)}</div>
             <div class="event-card-sub">${synced} · ${f.enabled ? 'Active' : 'Paused'} · tap to edit</div>
+            ${f.enabled && f.sync_error ? `<div class="feed-problem"><b>Not syncing${f.sync_error_at ? ` since ${feedSince(f.sync_error_at)}` : ''}</b><span>${escapeHtml(f.sync_error)}</span></div>` : ''}
           </div>
           <div class="event-card-actions">
             <button class="icon-btn sync-btn" data-id="${f.id}" title="Sync now">${phqIco('refresh')}</button>
@@ -560,6 +573,7 @@ async function renderCalendarsSubTab() {
 
   html += `
     <div class="section-header">Add a Calendar</div>
+    <div class="calsvc-list" style="margin-bottom:18px">${calServiceRows('data-cal-svc')}</div>
     <div class="settings-card">
       <div class="settings-row">
         <label>Calendar Name</label>
@@ -579,7 +593,6 @@ async function renderCalendarsSubTab() {
       </div>
     </div>
 
-    <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;font-size:13px;color:var(--muted);line-height:1.6"><strong style="color:var(--text)">How to get your iCal URL:</strong><br> <strong style="color:var(--accent2)">Google Calendar:</strong> Open Google Calendar → Settings → pick a calendar → scroll to "Secret address in iCal format"<br><br> <strong style="color:var(--accent2)">Apple Calendar (iCloud):</strong> iCloud.com → Calendar → click the share icon next to a calendar → enable Public Calendar → copy the link</div>
 
     <button class="btn btn-primary" id="feed-add-btn">Add Calendar</button>
 
@@ -588,6 +601,7 @@ async function renderCalendarsSubTab() {
   `;
 
   $('calendar-subtab-content').innerHTML = html;
+  calServiceWire($('calendar-subtab-content'), 'data-cal-svc');
 
   if ($('feed-master-opacity')) {
     $('feed-master-opacity').addEventListener('input', (e) => {
@@ -837,10 +851,7 @@ async function renderGoogleAddCard(getColor) {
   try { g = await apiFetch('/api/google-settings'); } catch { g = null; }
   if (!g || g.error || g.__authFailed || !document.getElementById('gcal-add-card')) return;   // not available here: leave it hidden
   card.style.display = '';
-  if (!g.google_connected) {
-    card.innerHTML = '<div style="font-size:13px;color:var(--muted);line-height:1.45">Use Google Calendar? Connect your Google account (Settings \u2192 Push to Google Calendar) and you can add its calendars here with no link to paste.</div>';
-    return;
-  }
+  if (!g.google_connected) { card.style.display = 'none'; return; }                          // the Google button above signs in
   card.innerHTML = `
     <div class="settings-row">
       <label>Add from your Google account</label>
@@ -881,10 +892,7 @@ async function renderIcloudAddCard(getColor, feeds) {
   try { c = await apiFetch('/api/caldav-settings'); } catch { c = null; }
   if (!c || c.error || c.__authFailed || !document.getElementById('icloud-add-card')) return;   // not available here: leave it hidden
   card.style.display = '';
-  if (!c.icloud_username || !c.icloud_app_password_set) {
-    card.innerHTML = '<div style="font-size:13px;color:var(--muted);line-height:1.45">Use iCloud Calendar? Save your Apple ID and an app-specific password (Settings \u2192 Push to iCloud Calendar) and you can pick its calendars here with no link to paste. You do not have to turn push on.</div>';
-    return;
-  }
+  if (!c.icloud_username || !c.icloud_app_password_set) { card.style.display = 'none'; return; }   // the iCloud button above asks for them
   const have = new Set((feeds || []).map((f) => f.url));
   let list = Array.isArray(c.icloud_calendars) ? c.icloud_calendars.filter((x) => x && x.url && x.name) : [];
   const draw = (msg) => {
@@ -1927,7 +1935,7 @@ function buildProfilesListHtml(displays, visibleDisplays, inactiveCount) {
           <div style="flex:1;min-width:130px">
             <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Font</label>
             <select class="form-input display-font-select" data-id="${d.id}">
-              <option value="">${d.theme === 'chalkboard' ? "Theme default (Caveat)" : "Default (Inter / DM Sans)"}</option>
+              <option value="">${d.theme === 'chalkboard' || d.theme === 'chalk' ? "Theme default (Caveat)" : "Default (Inter / DM Sans)"}</option>
               ${Object.keys(FONT_CHOICES).map(f => `<option value="${f}" ${d.fontFamily === f ? 'selected' : ''}>${f}</option>`).join('')}
             </select>
           </div>
@@ -2127,6 +2135,8 @@ const TEMPLATE_SWATCH = {
   backtoschool: 'linear-gradient(160deg, #d9622b, #2f6b4f 65%, #1c3d2c)',
   custom: 'linear-gradient(160deg, #3a3a3a, #1a1a1a)',
 };
+// themes with drawn scenery show a small version of the real picture; the colors above stay as they are for the rest
+ThemeScenes.IDS.forEach((id) => { TEMPLATE_SWATCH[id] = ThemeScenes.thumbCss(id); });
 const TEMPLATE_EMOJI = {};   // the swatch shows the theme's colors; nothing is drawn on it
 
 // ── Change the theme of an existing layout ────────────────────────────────
@@ -2136,11 +2146,18 @@ const TEMPLATE_EMOJI = {};   // the swatch shows the theme's colors; nothing is 
 // "match the calendar decorations" box is ticked. Used from the Layouts list and from the Editor.
 // These template ids are whole-layout presets with no background of their own, so they are not offered.
 const THEME_PICKER_SKIP = new Set(['photoframe', 'dailydigest', 'commandcenter', 'backtoschool']);
+// 37 themes in one list is a lot to scroll through: three groups, each with its heading
+const THEME_GROUPS = [['Simple', ['Basic']], ['Holidays and seasons', ['Holidays', 'Seasons', 'Celebrations']], ['More', []]];
+function themeGroupsHtml(list, tile) {
+  const all = (Array.isArray(list) ? list : []).filter((t) => !THEME_PICKER_SKIP.has(t.id)), named = new Set(THEME_GROUPS.flatMap((g) => g[1]));
+  return THEME_GROUPS.map(([title, cats]) => { const some = all.filter((t) => (cats.length ? cats.includes(t.category) : !named.has(t.category))); return some.length ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">${title}</div>` + some.map((t) => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '')).join('') : ''; }).join('');
+}
 let _themePickerCtx = null;
 async function openThemePicker(display, onDone) {
   _themePickerCtx = { display, onDone };
   $('tp-name').textContent = display.name;
   $('tp-match-cal').checked = false;
+  $('tp-moving').checked = !display.fx_off;
   const grid = $('tp-grid');
   grid.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:8px">Loading…</div>`;
   $('theme-picker-overlay').classList.add('open');
@@ -2151,15 +2168,14 @@ async function openThemePicker(display, onDone) {
   const cur = display.theme || '';
   const tile = (id, name, swatch, emoji) => `
     <div class="tp-card" data-theme="${id}" style="border:2px solid ${id === cur ? 'var(--accent)' : 'var(--border)'};border-radius:12px;overflow:hidden;cursor:pointer;background:var(--card)">
-      <div style="height:52px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div>
+      <div style="height:72px;background:${swatch};display:flex;align-items:center;justify-content:center;font-size:22px">${emoji}</div>
       <div style="padding:6px 4px;text-align:center;font-size:11px">${escapeHtml(name)}</div>
     </div>`;
   // themes made by hand, from a photo, by an assistant or from the library come first: they are the ones this household made
   const mineHtml = (Array.isArray(mine) && mine.length)
-    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map(t => tile('recipe:' + t.id, t.name + (t.status === 'draft' ? ' (new)' : ''), ThemeRecipe.swatchCss(t.recipe), t.status === 'draft' ? phqIco('spark') : phqIco('palette'))).join('') + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">Ready-made</div>`
+    ? `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted)">My themes</div>` + mine.map(t => tile('recipe:' + t.id, t.name + (t.status === 'draft' ? ' (new)' : ''), ThemeRecipe.swatchCss(t.recipe), '')).join('') + `<div style="grid-column:1/-1;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px">Ready-made</div>`
     : '';
-  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + list.filter(t => !THEME_PICKER_SKIP.has(t.id))
-    .map(t => tile(t.id, t.name, TEMPLATE_SWATCH[t.id] || '#222', TEMPLATE_EMOJI[t.id] || '')).join('');
+  grid.innerHTML = mineHtml + tile('', 'No theme', '#0a0e1a', phqIco('ban')) + themeGroupsHtml(list, tile);
 }
 (function wireThemePicker() {
   const overlay = $('theme-picker-overlay');
@@ -2167,6 +2183,15 @@ async function openThemePicker(display, onDone) {
   const close = () => overlay.classList.remove('open');
   $('tp-close-btn').addEventListener('click', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  // takes effect at once, whether or not another theme is picked
+  $('tp-moving').addEventListener('change', async (e) => {
+    if (!_themePickerCtx) return;
+    const { display } = _themePickerCtx, on = e.target.checked;
+    let r; try { r = await apiFetch(`/api/displays/${display.id}`, { method: 'PUT', body: JSON.stringify({ movingDecorations: on }) }); } catch { r = null; }
+    if (!r || r.error) { e.target.checked = !on; showToast('Could not save. Try again.'); return; }
+    display.fx_off = on ? 0 : 1; cachedDisplays = null;
+    showToast(on ? 'Moving decorations are on' : 'Moving decorations are off');
+  });
   $('tp-studio-btn').addEventListener('click', () => {
     if (!_themePickerCtx) return;
     const { display, onDone } = _themePickerCtx;

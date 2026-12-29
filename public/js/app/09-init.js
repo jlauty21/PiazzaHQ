@@ -33,6 +33,7 @@ function runSetupWizard(s0) {
     stepEl(n).style.display = 'block';
     step = n;
     if (n === 4) populateThemeGrid();
+    if (n === 7) showCalendarChoice();
     // Step 3's own PIN field only applies to a host — a slave's PIN is
     // already fully decided by the host-PIN field in step 2, so showing a
     // second, functionally-inert PIN field here would just be confusing.
@@ -43,12 +44,12 @@ function runSetupWizard(s0) {
     document.getElementById('wiz-back').style.display = (n === 1) ? 'none' : '';
     wiz.scrollTop = 0;
     // Where we are: one dot per step this device will see
-    const path = role === 'slave' ? [1, 2, 3] : [1, 3, 4, 5, 6];
+    const path = role === 'slave' ? [1, 2, 3] : [1, 3, 4, 7, 5, 6];
     document.getElementById('wiz-dots').innerHTML = path.map((p) => `<i class="${p === n ? 'on' : path.indexOf(p) < path.indexOf(n) ? 'done' : ''}"></i>`).join('');
     // Skip applies to step 3 (optional basics), step 4 (optional theme), and
-    // step 5 (optional Home Assistant) — step 6 (email) is required, not
+    // step 7 (which calendar) and step 5 (optional Home Assistant) — step 6 (email) is required, not
     // skippable, and doesn't exist at all for a slave device.
-    document.getElementById('wiz-skip').style.display = (n === 3 || n === 4 || n === 5) ? '' : 'none';
+    document.getElementById('wiz-skip').style.display = (n === 3 || n === 4 || n === 5 || n === 7) ? '' : 'none';
     const next = document.getElementById('wiz-next');
     const isFinalStep = (n === 6) || (n === 3 && role === 'slave');
     next.textContent = isFinalStep ? 'Finish' : 'Next';
@@ -78,7 +79,8 @@ function runSetupWizard(s0) {
 
   document.getElementById('wiz-back').addEventListener('click', () => {
     if (step === 6) showStep(5);
-    else if (step === 5) showStep(4);
+    else if (step === 5) showStep(7);
+    else if (step === 7) showStep(4);
     else if (step === 4) showStep(3);
     else if (step === 3 && role === 'slave') showStep(2);
     else showStep(1);
@@ -86,7 +88,8 @@ function runSetupWizard(s0) {
 
   document.getElementById('wiz-skip').addEventListener('click', () => {
     if (step === 3) showStep(4);
-    else if (step === 4) showStep(5);
+    else if (step === 4) showStep(7);
+    else if (step === 7) { calendarChoice = ''; showStep(5); }
     else if (step === 5) showStep(6);
     else finish();
   });
@@ -144,6 +147,8 @@ function runSetupWizard(s0) {
       if (role === 'slave') { finish(); return; }
       showStep(4);
     } else if (step === 4) {
+      showStep(7);
+    } else if (step === 7) {
       showStep(5);
     } else if (step === 5) {
       showStep(6);
@@ -153,6 +158,15 @@ function runSetupWizard(s0) {
       finish();
     }
   });
+
+  // ── Step 7: which calendar service. Kept until setup is saved; the app then opens on its steps (connectCalendarAfterSetup) ──
+  let calendarChoice = '';
+  function showCalendarChoice() {
+    const box = document.getElementById('wiz-cal'); box.innerHTML = calServiceRows('data-wiz-cal');
+    const mark = () => box.querySelectorAll('[data-wiz-cal]').forEach((b) => { const on = b.dataset.wizCal === calendarChoice; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    box.querySelectorAll('[data-wiz-cal]').forEach((b) => b.addEventListener('click', () => { calendarChoice = calendarChoice === b.dataset.wizCal ? '' : b.dataset.wizCal; mark(); }));
+    mark();
+  }
 
   // ── Step 4: theme picker ─────────────────────────────────────────────────
   // Reuses the same TEMPLATE_SWATCH/TEMPLATE_EMOJI swatches the Layout tab's
@@ -167,9 +181,9 @@ function runSetupWizard(s0) {
   // matching CSS theme of their own — setting one as a plain theme value would
   // silently do nothing visually, the opposite of this step's whole point.
   let selectedTheme = '';
-  const WIZARD_THEME_IDS = ['flightdeck','homehub','moderndark','chalkboard','corkboard','postit',
-    'nautical','aviation','minimalfam','minimal','autumn','spring','summer','christmas','halloween',
-    'valentine','easter','birthday','july4','newyear','custom'];
+  const WIZARD_THEME_IDS = ['flightdeck','homehub','moderndark','chalk','chalkboard','whiteboard','letterboard','notebook','blueprint','wood','linen','marble','brick','corkboard','postit',
+    'nautical','aviation','minimalfam','minimal','autumn','spring','summer','christmas','christmasnight','halloween',
+    'thanksgiving','hanukkah','valentine','easter','birthday','july4','newyear','custom'];
   function populateThemeGrid() {
     const grid = document.getElementById('wiz-theme-grid');
     if (grid.dataset.built) return; // build once
@@ -519,6 +533,7 @@ function runSetupWizard(s0) {
         if (main) await apiFetch(`/api/displays/${main.id}`, { method: 'PUT', body: JSON.stringify({ theme: selectedTheme }) });
       } catch {} // best-effort — a failed theme apply shouldn't block finishing setup
     }
+    if (calendarChoice && role !== 'slave') { try { localStorage.setItem('phqConnectCalendar', calendarChoice); } catch { /* private window */ } }
     // Reload into the normal app now that setup is genuinely complete.
     window.location.reload();
   }
@@ -747,7 +762,8 @@ async function init() {
       // Spotlight tour: host devices only, once, right after the settings that
       // decide this are actually available. A slave device is read-only and
       // mostly mirrors the host, so touring its own tab bar wouldn't add much.
-      if (s && (s.device_role || 'host') === 'host' && !s.tour_completed) {
+      const connecting = connectCalendarAfterSetup();                     // a calendar service picked in setup comes first; the tour waits for the next time
+      if (!connecting && s && (s.device_role || 'host') === 'host' && !s.tour_completed) {
         setTimeout(() => { try { startTour(); } catch (e) { console.error('tour', e); } }, 600);
       }
       // Chores/To-Do/Shopping tab is optional and now consolidated under
@@ -771,6 +787,7 @@ async function init() {
         checkFleetUpdateStatus();
         setInterval(checkFleetUpdateStatus, 600_000); // every 10 min
         checkLicenseGraceBanner();
+        checkStorageNotice();
         setInterval(checkLicenseGraceBanner, 600_000); // every 10 min
         checkFeedbackReplyBanner();
         setInterval(checkFeedbackReplyBanner, 600_000); // every 10 min
@@ -1478,7 +1495,7 @@ function openProfilePicker() {
     <h2>Who's using this?</h2>
     <div class="pf-grid">${PROFILES.map(p =>
       `<button class="pf-person" data-id="${p.id}">${profileAvatarHtml(p, 64)}<span class="nm">${escapeHtml(p.name)}${p.has_pin ? ' ' + phqIco('lock') : ''}</span></button>`).join('')}</div>
-    ${canManageProfiles() ? `<button class="pf-btn ghost" id="pf-picker-add" style="max-width:280px">＋ Add a profile</button>` : ''}
+    ${canManageProfiles() ? `<button class="pf-btn ghost" id="pf-picker-add" style="max-width:280px;flex:none">＋ Add a profile</button>` : ''}
   `;
   document.body.appendChild(ov);
   ov.querySelectorAll('.pf-person').forEach(btn => btn.addEventListener('click', () => {

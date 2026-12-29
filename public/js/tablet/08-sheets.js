@@ -12,16 +12,20 @@ async function tbAgendaSheet(tile, o) {
     <form class="tb-evform" data-form hidden>
       <input class="tb-input" data-f="title" maxlength="120" placeholder="What is happening?" aria-label="Event title">
       <div class="tb-row"><label>Date<input type="date" class="tb-input" data-f="date"></label><label>Starts<input type="time" class="tb-input" data-f="start"></label><label>Ends<input type="time" class="tb-input" data-f="end"></label></div>
+      <div data-repeat></div>
       <div class="tb-row"><button type="button" class="tb-btn" data-evcancel>Cancel</button><button type="submit" class="tb-btn primary">Add to the calendar</button></div></form>
     <div data-view></div>`;
   const $ = (s) => sh.body.querySelector(s);
+  const again = phqRepeat.fields($('[data-repeat]'), () => $('[data-f="date"]').value, '', 'tb-input');
+  $('[data-f="date"]').addEventListener('change', () => again.dateChanged()); again.set('');
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const dayName = (s) => (s === tbDayStr(0) ? 'Today' : s === tbDayStr(1) ? 'Tomorrow' : parse(s).toLocaleDateString(tbLocale(), { weekday: 'long', month: 'long', day: 'numeric' }));
   const daysOf = (e) => { const out = [], end = e.end_date && e.end_date > e.date ? e.end_date : e.date; for (let d = parse(e.date), n = 0; ymd(d) <= end && n < 60; d.setDate(d.getDate() + 1), n++) out.push(ymd(d)); return out; };
   const byDay = () => { const m = {}; st.events.forEach((e) => daysOf(e).forEach((d) => { (m[d] = m[d] || []).push(e); })); Object.values(m).forEach((l) => l.sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''))); return m; };
-  const evRow = (e, day, i) => `<li class="tb-ev" data-day="${day}" data-ev="${i}"><span class="tb-evt">${e.start_time ? tbEsc(tbHm(e.start_time)) : '<span>All day</span>'}</span><span class="tb-evm"><b style="border-color:${tbEsc(e.color || 'var(--accent)')}">${tbEsc(e.title)}</b>${e.location ? `<small>${tbEsc(e.location)}</small>` : ''}${st.open === day + '#' + i && e.notes ? `<span class="tb-evn">${tbEsc(e.notes)}</span>` : ''}</span></li>`;
-  function draw() {
+  const evRow = (e, day, i) => `<li class="tb-ev" data-day="${day}" data-ev="${i}"><span class="tb-evt">${e.start_time ? tbEsc(tbHm(e.start_time)) : '<span>All day</span>'}</span><span class="tb-evm"><b style="border-color:${tbEsc(e.color || 'var(--accent)')}">${tbEsc(e.title)}</b>${e.location ? `<small>${tbEsc(e.location)}</small>` : ''}${st.open === day + '#' + i ? `${phqPlan.full(e, tbHm)}<button type="button" class="tb-btn tb-small" data-plan>${e.plan ? 'Change the plan' : 'Plan getting there'}</button>` : phqPlan.line(e, tbHm)}${st.open === day + '#' + i && e.notes ? `<span class="tb-evn">${tbEsc(e.notes)}</span>` : ''}</span></li>`;
+  function draw() { drawAll(); wirePlan(); }
+  function drawAll() {
     const map = byDay(), view = $('[data-view]');
     $('[data-form]').hidden = !st.form;
     sh.body.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === st.tab));
@@ -38,6 +42,8 @@ async function tbAgendaSheet(tile, o) {
       <div class="tb-month">${dow.map((n) => `<span class="tb-dow">${tbEsc(n)}</span>`).join('')}${cells.map((d) => { if (!d) return '<span></span>'; const k = ymd(d), n = (map[k] || []).length; return `<button type="button" class="tb-mc${k === st.sel ? ' sel' : ''}${k === tbDayStr(0) ? ' today' : ''}" data-d="${k}"><span>${d.getDate()}</span><i>${(map[k] || []).slice(0, 3).map((e) => `<u style="background:${tbEsc(e.color || 'var(--accent)')}"></u>`).join('')}</i>${n > 3 ? '' : ''}</button>`; }).join('')}</div>
       <div class="tb-subhead"><span>${tbEsc(dayName(st.sel))}</span></div><ul class="tb-itemlist">${list.length ? list.map((e, i) => evRow(e, st.sel, i)).join('') : '<li class="tb-empty">Nothing planned.</li>'}</ul>`;
   }
+  const openEvent = () => { const [d, i] = st.open.split('#'); return (byDay()[d] || [])[Number(i)]; };
+  const wirePlan = () => { const e = st.open && openEvent(), box = $('li.tb-ev .evp-full'); if (e && e.plan && box) phqPlan.wireTicks(box, e, (p, m, b) => tbDo(p, m, b)); };
   async function load() {
     const from = st.tab === 'agenda' ? tbDayStr(0) : ymd(st.month), to = st.tab === 'agenda' ? tbDayStr(30) : ymd(new Date(st.month.getFullYear(), st.month.getMonth() + 1, 0));
     const r = await tbApi('/api/events?from=' + from + '&to=' + to);
@@ -47,10 +53,12 @@ async function tbAgendaSheet(tile, o) {
   }
   sh.body.addEventListener('click', async (e) => {
     const tab = e.target.closest('[data-tab]'); if (tab) { st.tab = tab.dataset.tab; await load(); return; }
-    if (e.target.closest('[data-addev]')) { st.form = !st.form; const d = $('[data-form] [data-f="date"]'); if (!d.value) d.value = st.tab === 'month' ? st.sel : tbDayStr(0); draw(); if (st.form) $('[data-f="title"]').focus(); return; }
+    if (e.target.closest('[data-addev]')) { st.form = !st.form; const d = $('[data-form] [data-f="date"]'); if (!d.value) d.value = st.tab === 'month' ? st.sel : tbDayStr(0); again.dateChanged(); draw(); if (st.form) $('[data-f="title"]').focus(); return; }
     if (e.target.closest('[data-evcancel]')) { st.form = false; draw(); return; }
     const mv = e.target.closest('[data-mv]'); if (mv) { st.month.setMonth(st.month.getMonth() + Number(mv.dataset.mv)); st.sel = ymd(st.month); await load(); return; }
     const dc = e.target.closest('[data-d]'); if (dc) { st.sel = dc.dataset.d; draw(); return; }
+    if (e.target.closest('[data-evp-tick]')) return;
+    if (e.target.closest('[data-plan]')) { const x = openEvent(); if (x) phqPlan.edit({ event: x, fmt: tbHm, toast: tbToast, get: (p) => tbApi(p), send: (p, m, b) => tbDo(p, m, b), saved: async () => { tbToast('Saved'); await load(); tbAfterChange(); } }); return; }
     const ev = e.target.closest('li[data-ev]'); if (ev) { const key = ev.dataset.day + '#' + ev.dataset.ev; st.open = st.open === key ? '' : key; draw(); }
   });
   sh.body.addEventListener('submit', async (e) => {
@@ -58,12 +66,12 @@ async function tbAgendaSheet(tile, o) {
     const f = (k) => $('[data-form] [data-f="' + k + '"]').value.trim(), title = f('title'), date = f('date');
     if (!title) { tbToast('Give the event a name.'); return; }
     if (!date) { tbToast('Choose a date.'); return; }
-    const r = await tbDo('/api/events', 'POST', { title, date, start_time: f('start') || null, end_time: f('end') || null });
+    const r = await tbDo('/api/events', 'POST', { title, date, start_time: f('start') || null, end_time: f('end') || null, repeat_rule: again.value() });
     if (!r) return;
-    st.form = false; $('[data-form] [data-f="title"]').value = ''; tbToast('Added to the calendar'); await load(); tbAfterChange();
+    again.set(''); st.form = false; $('[data-form] [data-f="title"]').value = ''; tbToast('Added to the calendar'); await load(); tbAfterChange();
   });
   await load();
-  if (st.form) { $('[data-form] [data-f="date"]').value = tbDayStr(0); $('[data-f="title"]').focus(); }
+  if (st.form) { $('[data-form] [data-f="date"]').value = tbDayStr(0); again.set(''); $('[data-f="title"]').focus(); }
 }
 
 // ── the meal plan and its recipes ─────────────────────────────────────────────────────────────────────────────────────────

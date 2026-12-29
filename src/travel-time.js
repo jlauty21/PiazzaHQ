@@ -143,5 +143,7 @@ module.exports = function registerTravelTime({ fetchWithTimeout, app, getSetting
       res.status(500).json({ error: e.message });
     }
   });
-  return { geocodeAddress };
+  // Driving time between two places that are already known as coordinates (the plan of an event, src/event-plans.js), by whichever service is set.
+  const drivingTime = (from, to) => { const key = getSetting('travel_api_key') || ''; return getSetting('travel_provider') === 'google' && key ? getGoogleDuration(from, to, 'driving', key) : getOsrmDuration(from, to, 'driving'); };
+  return { geocodeAddress, drivingTime };
 };

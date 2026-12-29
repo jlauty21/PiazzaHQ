@@ -17,6 +17,8 @@ module.exports = function registerNotifications({ fs, app, IS_DEMO, resolveUpdat
     { id: 'weather-alert', label: 'Severe weather alerts' },
     { id: 'automation', label: 'Home automation messages' },
     { id: 'google-connection', label: 'Google connection problems' },
+    { id: 'storage', label: 'Storage almost full' },
+    { id: 'leave', label: 'Time to leave', phoneOnly: true },          // phones only: the wall has its own popup for it (public/js/display/22-appointment-alert.js)
   ];
   function getNotifPrefs() {
     let stored = {};

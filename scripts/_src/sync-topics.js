@@ -10,7 +10,7 @@ module.exports = function createSyncTopics({ crypto }) {
     const t = (snap && snap.tables) || {};
     return {
       settings: [snap && snap.settings, snap && snap.photoSettings],
-      events: [t.events, t.ical_feeds, t.ical_events, t.hidden_events],
+      events: [t.events, t.ical_feeds, t.ical_events, t.hidden_events, t.event_plans, t.event_packed, t.event_plans && t.event_plans.length ? t.profiles : null],
       reminders: [t.reminders],
       photos: [t.photos],
       layout: [t.layouts, t.displays, t.saved_layouts],

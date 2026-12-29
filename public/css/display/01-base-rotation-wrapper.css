@@ -630,39 +630,28 @@
       position: absolute; inset: 0; z-index: 100;
       background: linear-gradient(160deg, #1c2027, #0b0d11);
       color: #f5f5f5; display: flex; align-items: center; justify-content: center;
-      text-align: center; padding: 5vh 6vw;
+      padding: 4vmin 6vmin;
     }
-    .setup-needed-inner { max-width: 900px; }
-    .setup-needed-logo { font-size: clamp(14px, 1.6vw, 20px); font-weight: 700; opacity: 0.55; letter-spacing: 0.12em; margin-bottom: clamp(20px, 4vh, 40px); }
-    .setup-needed-inner h1 { font-size: clamp(32px, 5.2vw, 56px); margin: 0 0 clamp(14px, 2vh, 22px); font-weight: 700; letter-spacing: -0.01em; }
-    .setup-needed-inner p { font-size: clamp(16px, 2vw, 24px); opacity: 0.75; margin: 0 0 clamp(20px, 3vh, 30px); line-height: 1.5; }
+    /* sizes in vmin so it fits a small TV as well as an upright screen; the two parts go under each other when there is no room side by side */
+    .setup-needed-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6vmin; max-width: 170vmin; }
+    .setup-needed-text { flex: 1 1 78vmin; min-width: 0; max-width: 100vmin; }
+    .setup-needed-logo { font-size: max(12px, 2vmin); font-weight: 700; opacity: 0.55; letter-spacing: 0.12em; margin-bottom: 3vmin; }
+    .setup-needed-inner h1 { font-size: max(26px, 6.4vmin); margin: 0 0 2vmin; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+    .setup-needed-inner p { font-size: max(14px, 2.7vmin); opacity: 0.8; margin: 0 0 3vmin; line-height: 1.45; }
     .setup-needed-url {
-      font-size: clamp(22px, 4vw, 44px); font-weight: 700; font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-      background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.16); border-radius: 18px;
-      padding: clamp(16px, 2.4vh, 26px) clamp(24px, 3vw, 40px); display: inline-block;
-      letter-spacing: 0.01em; margin-bottom: clamp(20px, 3vh, 32px); word-break: break-all;
+      font-size: max(17px, 3.7vmin); font-weight: 700; font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+      background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.16); border-radius: 2vmin;
+      padding: 2.2vmin 3vmin; display: inline-block; margin-bottom: 3vmin; word-break: break-all;
     }
-    /* White card behind the QR itself — dark-on-dark would barely scan, if
-       at all, and this splash's whole background is a dark gradient. */
-    .setup-needed-qr-wrap { display: flex; justify-content: center; margin: 0 0 clamp(20px, 3vh, 32px); }
-    .setup-needed-qr-wrap .qr-container { background: #fff; border-radius: 14px; padding: 12px; line-height: 0; }
-    .setup-needed-qr-wrap-sm { margin: clamp(10px, 1.6vh, 16px) 0 0; }
-    .setup-needed-qr-wrap-sm .qr-container { padding: 8px; border-radius: 10px; }
-    .setup-needed-url-2-wrap { display: none; margin: 0 0 clamp(20px, 3vh, 32px); }
-    .setup-needed-url-2-label {
-      font-size: clamp(12px, 1.4vw, 16px); font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.1em; opacity: 0.5; font-family: -apple-system, sans-serif;
-      margin-bottom: clamp(6px, 1vh, 10px);
-    }
-    .setup-needed-url-2 {
-      font-size: clamp(15px, 2.2vw, 24px); font-weight: 600; font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-      background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1); border-radius: 14px;
-      padding: clamp(10px, 1.6vh, 16px) clamp(18px, 2.4vw, 28px); display: inline-block;
-      letter-spacing: 0.01em; word-break: break-all; opacity: 0.85;
-    }
-    .setup-needed-steps { font-size: clamp(13px, 1.5vw, 17px) !important; opacity: 0.55 !important; margin: 0 !important; max-width: 60ch; margin-left: auto !important; margin-right: auto !important; }
+    /* White card behind the QR itself: dark on dark would barely scan */
+    .setup-needed-qr-wrap { display: flex; justify-content: center; flex: 0 0 auto; }
+    .setup-needed-qr-wrap .qr-container { background: #fff; border-radius: 2vmin; padding: 2vmin; line-height: 0; }
+    .setup-needed-qr-wrap .qr-container img, .setup-needed-qr-wrap .qr-container canvas, .setup-needed-qr-wrap .qr-container svg { width: 38vmin !important; height: 38vmin !important; }
+    .setup-needed-inner .setup-needed-steps { font-size: max(12px, 2.1vmin); opacity: 0.6; margin: 0; }
+    .setup-needed-url-2-wrap { display: none; margin-top: 3vmin; font-size: max(12px, 2.1vmin); opacity: 0.6; }
+    .setup-needed-url-2 { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
     body.blanked #setup-needed-overlay, body.blanked #license-required-overlay { display:none !important; }
-    body[data-theme] #photo-overlay { background:transparent; } /* themes supply their own contrast */
+    body[data-theme] #photo-overlay { background:transparent !important; } /* themes supply their own contrast; !important because applyBackground() writes the photo tint inline whenever a photo is uploaded, which turned every theme dark */
 
     /* July 4th — night sky */
     body[data-theme="july4"] #theme-bg {
@@ -877,8 +866,9 @@
         radial-gradient(ellipse 70% 50% at 80% 80%, rgba(255,255,255,0.04), transparent 70%),
         linear-gradient(165deg, #343a37 0%, #2b302e 55%, #232725 100%);
     }
-    body[data-theme="chalkboard"] { --accent:#f4f1de; }
-    body[data-theme="chalkboard"] { --text:#f4f1de; }
+    /* [data-theme^="chalk"]: Chalkboard Classic (chalkboard) and the easier-to-read Chalkboard (chalk, see 13-theme-scenes.css) */
+    body[data-theme^="chalk"] { --accent:#f4f1de; }
+    body[data-theme^="chalk"] { --text:#f4f1de; }
     /* Same "explicit override wins, unset falls back to theme default" shape
        as --accent/--text above — was previously declared directly on
        .mc-cell.today .mc-daynum below, which silently defeated a per-widget
@@ -890,13 +880,13 @@
        a genuine inherited DEFAULT instead, correctly losing to the widget's
        own inline value when one is set. corkboard has the identical bug
        below, fixed the same way. */
-    body[data-theme="chalkboard"] { --today-color:#e07a5f; }
+    body[data-theme^="chalk"] { --today-color:#e07a5f; }
     /* Must live at the theme root, NOT on .mc-ev-pill itself — a declaration
        directly on the same element that consumes a custom property always
        wins over one inherited from an ancestor (the per-widget --pill-text
        set on the widget's own outer element), the identical mistake
        --today-color above was already fixed for. Caught before shipping. */
-    body[data-theme="chalkboard"] { --pill-text:#f4f1de; }
+    body[data-theme^="chalk"] { --pill-text:#f4f1de; }
     /* Chalk handwriting is this theme's own DEFAULT font, not an unconditional
        override — folded into the same --global-font-family / --per-widget-font
        fallback chain every other font rule already uses (see html/body and
@@ -907,19 +897,19 @@
        direct inline per-widget styles, regardless of specificity. Now: an
        explicit global or per-widget choice correctly wins even on this theme;
        leave both unset and it still defaults to the chalk look as before. */
-    body[data-theme="chalkboard"] { --theme-font-family:'Caveat','Comic Sans MS',cursive; }
+    body[data-theme^="chalk"] { --theme-font-family:'Caveat','Comic Sans MS',cursive; }
     /* Soft chalk-dust text shadow gives the slightly imperfect chalk look. */
-    body[data-theme="chalkboard"] .w-date, body[data-theme="chalkboard"] .w-clock,
-    body[data-theme="chalkboard"] .mc-month, body[data-theme="chalkboard"] .mc-year,
-    body[data-theme="chalkboard"] .mc-daynum, body[data-theme="chalkboard"] .w-text .tx-body {
+    body[data-theme^="chalk"] .w-date, body[data-theme^="chalk"] .w-clock,
+    body[data-theme^="chalk"] .mc-month, body[data-theme^="chalk"] .mc-year,
+    body[data-theme^="chalk"] .mc-daynum, body[data-theme^="chalk"] .w-text .tx-body {
       text-shadow:0 0 1px rgba(255,255,255,0.35);
     }
     /* Calendar cells are just faint chalk grid lines on the slate, not dark boxes. */
-    body[data-theme="chalkboard"] .mc-cell {
+    body[data-theme^="chalk"] .mc-cell {
       background:transparent; border-color:rgba(244,241,222,0.18);
     }
-    body[data-theme="chalkboard"] .mc-names, body[data-theme="chalkboard"] .mc-month,
-    body[data-theme="chalkboard"] .mc-year { color:var(--accent); }
+    body[data-theme^="chalk"] .mc-names, body[data-theme^="chalk"] .mc-month,
+    body[data-theme^="chalk"] .mc-year { color:var(--accent); }
     /* Same bug class as the font-family fix above, caught on a second
        property: .mc-ev-text already cascades its color correctly through
        var(--text) (see its base rule below), and chalkboard already sets a
@@ -937,14 +927,14 @@
        eventPillBackgroundStyle() (display.html JS) still beats it with a
        higher-specificity inline !important when an opacity tier actually
        needs to paint something there. */
-    body[data-theme="chalkboard"] .mc-ev-pill {
+    body[data-theme^="chalk"] .mc-ev-pill {
       background:transparent !important;
     }
     /* Today: a hand-drawn red chalk circle (matches the reference) — sets the
        theme's own default color; the actual shape (circle/outline/etc.) is
        now a widget-level Today Indicator Style choice, see .mc-cell.today
        rules above. */
-    body[data-theme="chalkboard"] .mc-cell.today .mc-daynum {
+    body[data-theme^="chalk"] .mc-cell.today .mc-daynum {
       color:#2e3331;
     }
     /* Bump the chalk font up a touch — Caveat reads small at the same px. */

@@ -135,6 +135,7 @@ function connectLiveUpdates() {
         fetchDisplayConfig().then(() => {
           if (typeof window.setAmbientMode === 'function') window.setAmbientMode(displayConfig.ambientMode || '');
           if (window.autoScreensaverTick) window.autoScreensaverTick();
+          if (window.screenOffTick) window.screenOffTick();
         }).then(fetchPhotos).catch(() => {});
       } else if (data.command === 'refresh-floating-switcher') {
         // Floating switcher settings live in /api/screen-config, which
@@ -155,6 +156,8 @@ function connectLiveUpdates() {
         if (window.presentationCommand) window.presentationCommand(data);
       } else if (data.command === 'screensaver-preview') {
         if (window.autoScreensaverPreview) window.autoScreensaverPreview(Number(data.seconds) || 30);
+      } else if (data.command === 'screen-on') {
+        if (window.screenOffLift) window.screenOffLift();          // Power on during the screen off hours
       } else if (data.command === 'set-ambient-mode') {
         // Instant — no reload, mirrors set-info-corner above. window.setAmbientMode
         // is defined during init(); guard in case this somehow arrives first.
@@ -774,19 +777,7 @@ async function init() {
     if (IS_PREVIEW) return;
     const SCHEDULE_GRACE_MS = 60000;   // inside a scheduled window the photos come back after this long without a touch
     let lastInput = performance.now(), active = false, ourMode = '', swallowUntil = 0, previewUntil = 0;
-    const hm = (t) => { const m = /^(\d\d):(\d\d)$/.exec(String(t)); return m ? (+m[1]) * 60 + (+m[2]) : null; };
-    function inScheduledWindow(d) {
-      const rules = Array.isArray(displayConfig.screensaverSchedule) ? displayConfig.screensaverSchedule : [];
-      const day = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
-      for (const r of rules) {
-        const a = hm(r.start), b = hm(r.end);
-        if (a === null || b === null || a === b) continue;
-        const days = Array.isArray(r.days) && r.days.length ? r.days : [0, 1, 2, 3, 4, 5, 6];
-        if (a < b) { if (days.includes(day) && mins >= a && mins < b) return true; }
-        else if ((days.includes(day) && mins >= a) || (days.includes((day + 6) % 7) && mins < b)) return true;   // past midnight: the morning part belongs to the day before
-      }
-      return false;
-    }
+    const inScheduledWindow = (d) => inHours(displayConfig.screensaverSchedule, d.getDay(), d.getHours() * 60 + d.getMinutes());
     // Cycle (optional): while the screensaver is wanted (idle or scheduled), alternate photos for N seconds and the layout for M seconds, so the layout
     // gets a look-in without anyone touching the screen. The cycle starts with the photos and starts over after any touch.
     let cycleStart = 0;

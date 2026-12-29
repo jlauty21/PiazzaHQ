@@ -218,28 +218,35 @@ function parseReachableOverride(raw) {
   const shownPort = port !== null ? port : (scheme === 'https' ? null : PORT);
   return { host, port: shownPort, base: `${scheme}://${host}${shownPort !== null ? ':' + shownPort : ''}` };
 }
+// Which address is right is decided in src/lan-address.js. The one used to go to the internet is looked up now and every minute (the Wi-Fi can change).
+const lanAddress = require('./src/lan-address.js');
+let routedAddress = null;
+const lookUpRoute = () => lanAddress.routedAddress().then((a) => { routedAddress = a; }, () => {});
+lookUpRoute(); setInterval(lookUpRoute, 60 * 1000).unref();
+const ON_OWN_NETWORK = IS_CONTAINER && lanAddress.ownNetwork(fs, os.networkInterfaces());
+const seenHosts = { lan: null, tailscale: null };
+function noteHost(req) {                                    // only called in a container with a network of its own, for requests that did not come through a proxy
+  const own = Object.values(os.networkInterfaces()).flat().map((x) => x.address), h = lanAddress.hostSeen(req.headers.host, own);
+  if (h) seenHosts[h.tailscale ? 'tailscale' : 'lan'] = h;
+}
 function getReachableAddresses() {
   const result = { lan: null, tailscale: null };
   let override = null;
   try { override = parseReachableOverride(getSetting('reachable_address')); } catch { /* settings not ready: detect as usual */ }
-  const ifaces = os.networkInterfaces();
-  for (const [name, addrs] of Object.entries(ifaces)) {
-    for (const a of addrs || []) {
-      if (a.family !== 'IPv4' || a.internal) continue;
-      // Tailscale hands out 100.64.0.0/10 (CGNAT range) on a "tailscale" iface.
-      if (/^100\./.test(a.address) || /tailscale|tun/i.test(name)) {
-        if (!result.tailscale) result.tailscale = a.address;
-      } else if (!result.lan) {
-        result.lan = a.address; // first real LAN address wins
-      }
-    }
+  Object.assign(result, lanAddress.pickAddresses(os.networkInterfaces(), routedAddress));
+  if (ON_OWN_NETWORK) {                                    // a container's own address works for nobody; the one people opened it with does
+    result.container = true;
+    result.lan = seenHosts.lan ? seenHosts.lan.host : null;
+    result.tailscale = seenHosts.tailscale ? seenHosts.tailscale.host : null;
   }
   // `preferred` / `port` / `base` are what to hand out in links (the typed address wins over anything detected); `lan` and `tailscale` stay as detected,
   // except that a typed address is shown as the LAN line so every screen that lists "the address" shows it.
   if (override) { result.lan = override.host; result.override = true; }
   result.preferred = override ? override.host : (result.tailscale || result.lan);
-  result.port = override && override.port !== null ? override.port : (override ? null : PORT);
-  result.base = override ? override.base : (result.preferred ? `http://${result.preferred}:${PORT}` : null);
+  // a container's port is the one that was opened too: "8080:3000" makes it 8080 outside
+  const seen = !override && result.container ? (seenHosts.tailscale || seenHosts.lan) : null;
+  result.port = override && override.port !== null ? override.port : (override ? null : seen ? seen.port : PORT);
+  result.base = override ? override.base : (result.preferred ? `http://${result.preferred}:${result.port}` : null);
   return result;
 }
 
@@ -375,6 +382,9 @@ try {
 } catch {}
 
 // ── Database setup ──────────────────────────────────────────────────────────
+// A backup picked in the app is swapped in here, before the database is opened (src/restore.js).
+const dataRestore = require('./src/restore.js')({ fs, path, Database, dataRoot: DATA_DIR || __dirname, dbPath: DB_PATH, uploadDir: DATA_DIR ? path.join(DATA_DIR, 'uploads') : path.join(__dirname, 'public', 'uploads'), execFileSync, isWin: process.platform === 'win32' });
+dataRestore.applyPending();
 const db = new Database(DB_PATH);
 // Actually enables WAL mode — a real, pre-existing gap found while
 // investigating reported slowness across Live Edit: journal_mode was never
@@ -1172,6 +1182,7 @@ db.exec(`
     name        TEXT NOT NULL,
     kind        TEXT NOT NULL DEFAULT 'url',
     url         TEXT NOT NULL DEFAULT '',
+    url_hd      TEXT NOT NULL DEFAULT '',   -- optional second address, played when the camera fills the screen
     created_at  TEXT DEFAULT (datetime('now'))
   );
 
@@ -1277,6 +1288,10 @@ if (!columnExists('events', 'owner_profile_id')) { db.exec(`ALTER TABLE events A
 // the displays only when the feed opts in (ical_feeds.show_location) — see the
 // migration for that flag below, after the ical_events table rebuild.
 if (!columnExists('events', 'location')) { db.exec(`ALTER TABLE events ADD COLUMN location TEXT DEFAULT ''`); console.log('Migrated: added location column to events'); }
+// Repeating events (src/event-repeat.js): the rule, the days left out, and for one day that was changed on its own: the series it came from and the day it was.
+for (const [c, t] of [['repeat_rule', 'TEXT'], ['repeat_except', 'TEXT'], ['repeat_parent', 'INTEGER'], ['repeat_on', 'TEXT']]) {
+  if (!columnExists('events', c)) { db.exec(`ALTER TABLE events ADD COLUMN ${c} ${t}`); console.log(`Migrated: added ${c} column to events`); }
+}
 if (!columnExists('ical_events', 'end_date')) {
   db.exec(`ALTER TABLE ical_events ADD COLUMN end_date TEXT`);
   console.log('Migrated: added end_date column to ical_events');
@@ -1383,6 +1398,8 @@ if (!columnExists('screens', 'screensaver_schedule'))  { db.exec(`ALTER TABLE sc
 // Screensaver cycle (per screen): photos for N seconds, then the layout for M seconds, repeating, while the screensaver is wanted. 0 = off (the screensaver just stays up).
 if (!columnExists('screens', 'screensaver_cycle_on_sec'))  { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_cycle_on_sec INTEGER DEFAULT 0`);  console.log('Migrated: added screensaver_cycle_on_sec column to screens'); }
 if (!columnExists('screens', 'screensaver_cycle_off_sec')) { db.exec(`ALTER TABLE screens ADD COLUMN screensaver_cycle_off_sec INTEGER DEFAULT 0`); console.log('Migrated: added screensaver_cycle_off_sec column to screens'); }
+// Screen off hours: at most one { start, end, days }, as JSON; '[]' = none. The wall goes black, and the TV is switched off and on if TV Control is set up.
+if (!columnExists('screens', 'sleep_hours')) { db.exec(`ALTER TABLE screens ADD COLUMN sleep_hours TEXT DEFAULT '[]'`); console.log('Migrated: added sleep_hours column to screens'); }
 // Presentations: which deck this screen is showing (NULL = none) and how: 'auto' (timed) or 'manual' (stepped by hand).
 if (!columnExists('screens', 'presentation_deck_id')) { db.exec(`ALTER TABLE screens ADD COLUMN presentation_deck_id INTEGER`); console.log('Migrated: added presentation_deck_id column to screens'); }
 // Presentations: turning pages (a PDF page can be on its side). The deck's turn, and a turn of a page's own.
@@ -1512,6 +1529,11 @@ if (!columnExists('displays', 'theme')) {
 if (!columnExists('displays', 'font_family')) {
   db.exec(`ALTER TABLE displays ADD COLUMN font_family TEXT DEFAULT ''`);
   console.log('Migrated: added font_family column to displays');
+}
+// 1 = nothing drifts across this layout (the "Moving decorations" box in the theme picker); the theme's picture stays
+if (!columnExists('displays', 'fx_off')) {
+  db.exec(`ALTER TABLE displays ADD COLUMN fx_off INTEGER DEFAULT 0`);
+  console.log('Migrated: added fx_off column to displays');
 }
 if (!columnExists('photos', 'active')) {
   db.exec(`ALTER TABLE photos ADD COLUMN active INTEGER DEFAULT 1`);
@@ -1711,6 +1733,10 @@ db.exec(`
 // per-feed opt-in (default off) so upgrading doesn't suddenly add a line of
 // text under every event on every display.
 if (!columnExists('ical_events', 'location')) { db.exec(`ALTER TABLE ical_events ADD COLUMN location TEXT DEFAULT ''`); console.log('Migrated: added location column to ical_events'); }
+for (const [col, def] of [['sync_error', "TEXT DEFAULT ''"], ['sync_error_at', 'TEXT']]) {      // why the last sync failed, and since when (src/calendar-sync.js)
+  if (!columnExists('ical_feeds', col)) { db.exec(`ALTER TABLE ical_feeds ADD COLUMN ${col} ${def}`); console.log(`Migrated: added ${col} column to ical_feeds`); }
+}
+if (!columnExists('cameras', 'url_hd')) { db.exec(`ALTER TABLE cameras ADD COLUMN url_hd TEXT NOT NULL DEFAULT ''`); console.log('Migrated: added url_hd column to cameras'); }
 if (!columnExists('ical_feeds', 'show_location')) { db.exec(`ALTER TABLE ical_feeds ADD COLUMN show_location INTEGER DEFAULT 0`); console.log('Migrated: added show_location column to ical_feeds'); }
 
 // Meal plan went from one row per date to one row per (date, slot). Rebuild
@@ -1908,6 +1934,7 @@ const defaultSettings = {
   // secret and is only ever used server-side by /api/handwriting/recognize —
   // it is never echoed back by the API or sent to a browser.
   ha_alerts_json: '',             // JSON [{id,entityId,name,op,value,dwellMin,message,enabled}] — condition alerts
+  leave_alert_min: '10',           // '' = off, or how many minutes before it is time to leave for an event the wall and the phones say so (src/event-plans.js)
   phone_alerts_enabled: '0',      // 0/1 — relay notifications to the household's phones via the mothership
   notif_prefs_json: '',           // JSON { <kind>: {screen:bool, phone:bool} } — per-kind delivery matrix
   severe_weather_alerts_enabled: '0', // 0/1 — poll NWS for active alerts at the household's weather location
@@ -2109,10 +2136,10 @@ const defaultLandscape = JSON.stringify([
   { id:'w4', type:'minical',  x:2,  y:18, w:96, h:80, calView:'month', calFontPx:16 },
 ]);
 const defaultPortrait = JSON.stringify([
-  { id:'w1', type:'clock',    x:2,  y:1,  w:55, h:8  },
-  { id:'w2', type:'weather',  x:59, y:1,  w:39, h:8  },
-  { id:'w3', type:'date',     x:2,  y:10, w:96, h:4  },
-  { id:'w4', type:'minical',  x:2,  y:15, w:96, h:83, calView:'month', calFontPx:14 },
+  { id:'w1', type:'clock',    x:2,  y:1,  w:55, h:8,  clockFontPx:150 },
+  { id:'w2', type:'weather',  x:59, y:1,  w:39, h:12, wxContentScale:1.2, wxLocationFontPx:22 },
+  { id:'w3', type:'date',     x:2,  y:9,  w:55, h:5,  dateFontPx:46 },
+  { id:'w4', type:'minical',  x:2,  y:15, w:96, h:83, calView:'month', calFontPx:26 },
 ]);
 
 function seedDefaultLayoutsForDisplay(displayId) {
@@ -2263,7 +2290,6 @@ const UPDATE_BACKUPS_ROLLING_DIR = path.join(__dirname, '.update-backups-rolling
 const UPDATE_BACKUPS_MONTHLY_DIR = path.join(__dirname, '.update-backups-monthly');
 const ROLLING_BACKUP_LIMIT = 10;
 const PENDING_FLAG = path.join(__dirname, '.update-pending'); // exists between swap and successful boot
-const RESTORE_SAFETY_BACKUP = dataPath('.pre-restore-backup'); // snapshot of data just before a Restore Backup, same "back up before swap" idea as the code backups above, just for data instead of code — kept with the data (DATA_DIR) since data-restore runs even where code self-update doesn't (e.g. containers)
 // Same file list every code backup/restore/swap operates on — server.js,
 // the whole public/ tree (app.html, display.html, assets), package.json,
 // etc. Centralized here (previously redeclared inline inside
@@ -2925,6 +2951,7 @@ app.use((req, res, next) => {
 });
 // Remote login gate: must run before express.static and every route below.
 app.use(remoteGate);
+if (ON_OWN_NETWORK) app.use((req, res, next) => { if (!hasProxyHeaders(req)) noteHost(req); next(); });
 // Serve uploaded files explicitly from UPLOAD_DIR. When DATA_DIR is unset
 // this is the same directory the blanket public/ mount below already covers
 // (harmless overlap); when it's set, this is the only thing serving
@@ -3577,6 +3604,7 @@ function requireAuth(req, res, next) {
     { method: 'GET', path: '/api/handwriting-settings' },
     { method: 'POST', path: '/api/handwriting/recognize' },
     { method: 'POST', path: '/api/hidden-events' },
+    { method: 'POST', path: '/api/event-plans/tick' },     // ticking off what to bring, like a list; the plan itself needs the PIN (or the wall's own screen, below)
     { method: 'GET', path: '/api/messages' },
     { method: 'POST', path: '/api/messages' },
     { method: 'PUT', path: '/api/messages' },
@@ -3607,6 +3635,10 @@ function requireAuth(req, res, next) {
     req.method === r.method && fullPath.startsWith(r.path)
   );
   if (isPublic) return next();
+  // Adding, changing and deleting a calendar event on the wall itself. Only for the screen plugged into THIS device (it asks from this device, and not through
+  // a tunnel or proxy): whoever stands there can touch it anyway. Everyone else on the network still needs the PIN.
+  if (req.headers['x-piazza-wall'] === '1' && (/^\/api\/(events|undo)(\/|$)/.test(fullPath) && ['POST', 'PUT', 'DELETE'].includes(req.method) || /^\/api\/event-plans(\/|$)/.test(fullPath))
+    && requestIsDirectLoopback(req) && !requestIsRemote(req)) return next();
 
   // A mirror device syncing with this one as its host sends its own local
   // copy of this PIN as a dedicated header (see proxyJSONToHost()/the
@@ -4387,7 +4419,10 @@ require('./src/reminders.js')({ path, fs, app, demoCleanText, db, UPLOAD_DIR, up
 
 // ── Calendar events API ──────────────────────────────────────
 // This code lives in src/events-api.js. It runs here, at the same place in the file as before.
-const { coerceOwnerProfileId, listEvents, eventRestored } = require('./src/events-api.js')({ app, demoCleanText, db, broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
+// Who drives, when to leave and what to bring (src/event-plans.js). Before the events, which carry it.
+const eventPlans = require('./src/event-plans.js')({ app, db, getSetting: (k) => getSetting(k), broadcastUpdate, demoCleanText, isSlave: () => isSlave(), localDateStr: () => localDateStr(), localHHMM: () => localHHMM(), listEvents: (...a) => listEvents(...a),
+  geocodeAddress: (...a) => geocodeAddress(...a), drivingTime: (...a) => drivingTime(...a), raiseNotification: (...a) => raiseNotification(...a), translator: () => alertT() });
+const { coerceOwnerProfileId, listEvents, localEvents, eventRestored } = require('./src/events-api.js')({ plans: eventPlans, app, demoCleanText, db, localDateStr: () => localDateStr(), broadcastUpdate, pushLocalEventToCalDAV: (...a) => pushLocalEventToCalDAV(...a), deleteEventFromCalDAV: (...a) => deleteEventFromCalDAV(...a), pushLocalEventToGoogle: (...a) => pushLocalEventToGoogle(...a), deleteEventFromGoogle: (...a) => deleteEventFromGoogle(...a) });
 
 // ── Hidden events (show/hide individual events on the displays) ───────────────
 // This code lives in src/hidden-events.js. It runs here, at the same place in the file as before.
@@ -4427,7 +4462,7 @@ async function downloadFile(url, destPath, timeoutMs = 60000) {
 
 // ── Camera streaming (managed go2rtc) ─────────────────────────────────────────
 // This code lives in src/camera.js. It runs here, at the same place in the file as before.
-const { stopCameraService, reloadCameraService, attachCameraWsProxy, ensureGo2rtcBinary, getGo2rtcProc } = require('./src/camera.js')({ path, http, fs, crypto, IS_WIN, WebSocketClient, app, demoCleanText, dataPath, db, extractZip, requestIsRemote, remoteGateEnabled, findRemoteSession, broadcastUpdate, downloadFile, getSetting: (k) => getSetting(k), haWsRequest: (...a) => haWsRequest(...a), URL, spawn });
+const { stopCameraService, reloadCameraService, attachCameraWsProxy, ensureGo2rtcBinary, getGo2rtcProc } = require('./src/camera.js')({ path, http, fs, crypto, IS_WIN, WebSocketClient, app, demoCleanText, dataPath, db, extractZip, requestIsRemote, remoteGateEnabled, findRemoteSession, broadcastUpdate, downloadFile, getSetting: (k) => getSetting(k), haWsRequest: (...a) => haWsRequest(...a), haRequest: (...a) => haRequest(...a), URL, spawn });
 
 // ── Flight Map (live ADS-B aircraft tracking) ────────────────────────────────
 // This code lives in src/flightmap.js. It runs here, at the same place in the file as before.
@@ -4763,6 +4798,7 @@ function fetchJSONPost(url, timeoutMs) {
 // Everything else in `settings` is shared content (calendars, weather, news, etc.)
 // and flows host → slave. The role/host-address/identity/update keys stay per-device.
 const LOCAL_ONLY_SETTINGS = new Set([
+  'auto_backup_last', 'auto_backup_error', 'auto_backup_place', 'auto_backup_place_last', 'auto_backup_place_error', 'storage_warned', // THIS box's own backups and how full it is
   'device_role', 'host_lan_address', 'host_ts_address', 'host_port', 'setup_complete',
   'wifi_powersave_status', 'wifi_powersave_off', 'wifi_watchdog_status', 'wifi_watchdog_off', 'kiosk_link_status', 'kiosk_link_fix', // what THIS box's Wi-Fi / `kiosk` command housekeeping did (and its opt-outs) - a mirror must not show or inherit the host's
   'remote_access_require_auth', // per-device: whether THIS box demands the remote login from LAN devices
@@ -4863,6 +4899,8 @@ function buildSyncSnapshot() {
       ical_feeds: tableRows('ical_feeds'),
       ical_events: tableRows('ical_events'),
       hidden_events: tableRows('hidden_events'),
+      event_plans: tableRows('event_plans'),
+      event_packed: tableRows('event_packed'),
       photos: tableRows('photos'),
       saved_layouts: tableRows('saved_layouts'),
       briefing_recipients: tableRows('briefing_recipients'),
@@ -5017,7 +5055,7 @@ const applySyncSnapshot = db.transaction((snap) => {
   // legitimate, intended action of removing the household PIN (not accidental data
   // loss the way a blanked-out API key would be), so blocking it here would silently
   // defeat the whole point of syncing app_pin in the first place.
-  const NEVER_BLOCK_EMPTY_SYNC = new Set(['app_pin']);
+  const NEVER_BLOCK_EMPTY_SYNC = new Set(['app_pin', 'appt_alert_min', 'leave_alert_min']);      // the two alerts: empty is "Off", and has to reach the other screens too
   const upSet = db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`);
   const getCur = db.prepare(`SELECT value FROM settings WHERE key = ?`);
   for (const { key, value } of snap.settings || []) {
@@ -5053,6 +5091,8 @@ const applySyncSnapshot = db.transaction((snap) => {
   replaceTable('ical_feeds', T.ical_feeds);
   replaceTable('ical_events', T.ical_events);
   replaceTable('hidden_events', T.hidden_events);
+  if (T.event_plans) replaceTable('event_plans', T.event_plans);
+  if (T.event_packed) replaceTable('event_packed', T.event_packed);
   replaceTable('photos', T.photos);
   replaceTable('saved_layouts', T.saved_layouts);
   replaceTable('briefing_recipients', T.briefing_recipients);
@@ -5304,7 +5344,7 @@ async function registerWithHost(base) {
       const lookChanged = changed('ambient_fade_transition') || changed('ambient_fade_duration') || changed('ambient_photo_interval') || changed('ambient_blur_bg');
       const tagChanged = changed('screensaver_tag');
       const photoIdChanged = changed('screensaver_photo_id');
-      const saverChanged = changed('screensaver_idle_sec') || changed('screensaver_mode') || changed('screensaver_schedule') || changed('screensaver_cycle_on_sec') || changed('screensaver_cycle_off_sec');
+      const saverChanged = changed('screensaver_idle_sec') || changed('screensaver_mode') || changed('screensaver_schedule') || changed('screensaver_cycle_on_sec') || changed('screensaver_cycle_off_sec') || (c.sleep_hours !== undefined && changed('sleep_hours'));
       const orientationChanged = changed('screen_orientation') || changed('screen_rotation');
       const infoCornerChanged = changed('info_corner');
       const anyChanged = ambientChanged || cornerChanged || fitChanged || tagChanged || photoIdChanged || saverChanged || lookChanged
@@ -5316,13 +5356,13 @@ async function registerWithHost(base) {
             screensaver_tag = ?, screensaver_photo_id = ?, ambient_mode = ?,
             ambient_clock_corner = ?, ambient_photo_fit = ?,
             ambient_fade_transition = ?, ambient_fade_duration = ?, ambient_photo_interval = ?, ambient_blur_bg = ?,
-            screensaver_idle_sec = ?, screensaver_mode = ?, screensaver_schedule = ?, screensaver_cycle_on_sec = ?, screensaver_cycle_off_sec = ?,
+            screensaver_idle_sec = ?, screensaver_mode = ?, screensaver_schedule = ?, screensaver_cycle_on_sec = ?, screensaver_cycle_off_sec = ?, sleep_hours = ?,
             tv_control_type = ?, tv_ip = ?, tv_schedule_on = ?, tv_schedule_off = ?
           WHERE device_id = ?`)
           .run(c.info_corner, c.screen_orientation, c.screen_rotation, c.screensaver_tag,
                c.screensaver_photo_id, c.ambient_mode, c.ambient_clock_corner, c.ambient_photo_fit,
                c.ambient_fade_transition === '0' ? '0' : '1', c.ambient_fade_duration || '2', c.ambient_photo_interval || '', c.ambient_blur_bg === '0' ? '0' : '1',
-               Number(c.screensaver_idle_sec) || 0, c.screensaver_mode || 'photo_datetime', c.screensaver_schedule || '[]', Number(c.screensaver_cycle_on_sec) || 0, Number(c.screensaver_cycle_off_sec) || 0,
+               Number(c.screensaver_idle_sec) || 0, c.screensaver_mode || 'photo_datetime', c.screensaver_schedule || '[]', Number(c.screensaver_cycle_on_sec) || 0, Number(c.screensaver_cycle_off_sec) || 0, c.sleep_hours || '[]',
                c.tv_control_type, c.tv_ip, c.tv_schedule_on, c.tv_schedule_off, DEVICE_ID);
         broadcastUpdate('screens');
         // Fire the same LIVE commands the host's own PUT handler already issues for
@@ -5481,6 +5521,7 @@ function slaveWriteGuard(req, res, next) {
                     p === '/api/update' ||              // receive host-pushed update
                     p === '/api/update-from-server' ||   // this device pulling+installing its own update
                     p === '/api/install-server' ||       // installs the mothership onto THIS device's filesystem
+                    p === '/api/storage/clean' ||        // clears old update files on THIS device
                     p === '/api/backup/restore' ||       // restores DATA onto this device's own calendar.db
                     p === '/api/kiosk/exit' ||            // already self-guards to 127.0.0.1 only — proxying it
                     // to the host meant the host saw the slave's real network IP instead of
@@ -5698,7 +5739,7 @@ require('./src/air-quality.js')({ fetchWithTimeout, app, db });
 
 // ── Travel Time widget ────────────────────────────────────────────────────────
 // This code lives in src/travel-time.js. It runs here, at the same place in the file as before.
-const { geocodeAddress } = require('./src/travel-time.js')({ fetchWithTimeout, app, getSetting: (k) => getSetting(k) });
+const { geocodeAddress, drivingTime } = require('./src/travel-time.js')({ fetchWithTimeout, app, getSetting: (k) => getSetting(k) });
 
 // ── On This Day proxy (Wikipedia REST API, free, no key) ─────────────────────
 // This code lives in src/on-this-day.js. It runs here, at the same place in the file as before.
@@ -5718,7 +5759,7 @@ require('./src/metar.js')({ app, fetchJsonWithUA });
 
 // ── iCal feeds API ────────────────────────────────────────────────────────────
 // This code lives in src/ical-feeds.js. It runs here, at the same place in the file as before.
-require('./src/ical-feeds.js')({ app, db, markHostEditing, broadcastUpdate, isGoogleFeedUrl: (...a) => isGoogleFeedUrl(...a), googleFeedUrlValid: (...a) => googleFeedUrlValid(...a), isIcloudFeedUrl: (...a) => isIcloudFeedUrl(...a), icloudFeedUrlValid: (...a) => icloudFeedUrlValid(...a), syncFeed: (...a) => syncFeed(...a) });
+require('./src/ical-feeds.js')({ URL, app, db, markHostEditing, broadcastUpdate, isGoogleFeedUrl: (...a) => isGoogleFeedUrl(...a), googleFeedUrlValid: (...a) => googleFeedUrlValid(...a), isIcloudFeedUrl: (...a) => isIcloudFeedUrl(...a), icloudFeedUrlValid: (...a) => icloudFeedUrlValid(...a), syncFeed: (...a) => syncFeed(...a) });
 
 // ── Shared HTTPS request helper (core: stays in server.js) ─────────────────────────
 // Shared low-level HTTP helper. Node's `https` doesn't follow redirects and
@@ -5785,7 +5826,7 @@ function httpsRequest(url, method, { body = null, headers = {}, auth = null, max
 
 // ── iCal parser ───────────────────────────────────────────────────────────────
 // This code lives in src/calendar-sync.js. It runs here, at the same place in the file as before.
-const { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, clearGoogleLoginLost, catchUpGoogle, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS } = require('./src/calendar-sync.js')({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a) });
+const { fetchUrl, getLocalTimezone, utcToLocalParts, parseICSDate, decodeICSText, parseICS, expandRecurrence, isGoogleFeedUrl, googleFeedUrlValid, isIcloudFeedUrl, icloudHostOk, icloudFeedUrlValid, syncFeed, discoverCalDAVCalendars, stripXmlNsPrefixes, getCaldavConfig, caldavUidFor, buildEventICS, setEventCaldavFields, pushLocalEventToCalDAV, deleteEventFromCalDAV, GOOGLE_TOKEN_URL, GOOGLE_SCOPE, getGoogleConfig, googleClientConfigured, setGoogleDisconnected, clearGoogleLoginLost, catchUpGoogle, formEncode, googleGetAccountEmail, getGoogleAccessToken, googleApi, pushLocalEventToGoogle, deleteEventFromGoogle, RECURRENCE_WINDOW_PAST_DAYS, RECURRENCE_WINDOW_FUTURE_DAYS } = require('./src/calendar-sync.js')({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification: (...a) => raiseNotification(...a), clearNotification: (...a) => clearNotification(...a), t: (s) => alertT()(s) });
 
 // ── Home Assistant condition alerts ────────────────────────────────────────
 // This code lives in src/ha-alerts.js. It runs here, at the same place in the file as before.
@@ -6078,7 +6119,7 @@ require('./src/layout-wizard.js')({ app });
 // This code lives in src/templates-api.js. It runs here, at the same place in the file as before.
 require('./src/templates-api.js')({ getSetting: (k) => getSetting(k), app, db, broadcastUpdate, slugify, getTemplateSummaries, getTemplate, materializeWidgets });
 // Scheduled themes (src/theme-rules.js): a theme for Dec 1 to Jan 2 every year, or for the days around a calendar event. The host checks each minute.
-require('./src/theme-rules.js')({ app, db, broadcastUpdate, isSlave: () => isSlave(), localDateStr, getTemplate });
+require('./src/theme-rules.js')({ app, db, localEvents, broadcastUpdate, isSlave: () => isSlave(), localDateStr, getTemplate });
 
 // ── Layout Library (user-saved presets) ──────────────────────────────────────
 // This code lives in src/layout-library.js. It runs here, at the same place in the file as before.
@@ -6167,7 +6208,7 @@ setTimeout(() => automationApi.settleLayoutAfterBoot(), 30 * 1000);
 
 // ── Daily Briefing email ───────────────────────────────────────────────────────
 // This code lives in src/briefing.js. It runs here, at the same place in the file as before.
-const { getEmailSettings, getBriefingRecipients, buildMailTransporter, friendlyMailError, assembleBriefingContent, renderBriefingHTML, renderBriefingText, sendBriefing, checkBriefingSchedule, checkFeedbackSchedule } = require('./src/briefing.js')({ path, fs, crypto, nodemailer, PORT, getReachableAddresses, app, IS_DEMO, db, UPLOAD_DIR, localDateStr, localHHMM, isSlave, checkTvSchedules, WMO_DESC, emailFormatTemp, emailTempUnitLabel, getWeatherResolved, fetchUrl, todoistGet, getNews, parseNewsRSS, getStocks, getAllStockTickersFromLayouts, reminderOccursOnDateServer });
+const { getEmailSettings, getBriefingRecipients, buildMailTransporter, friendlyMailError, assembleBriefingContent, renderBriefingHTML, renderBriefingText, sendBriefing, checkBriefingSchedule, checkFeedbackSchedule } = require('./src/briefing.js')({ eventPlans, path, fs, crypto, nodemailer, PORT, getReachableAddresses, app, IS_DEMO, db, UPLOAD_DIR, localDateStr, localHHMM, isSlave, checkTvSchedules, WMO_DESC, emailFormatTemp, emailTempUnitLabel, getWeatherResolved, fetchUrl, todoistGet, getNews, parseNewsRSS, getStocks, getAllStockTickersFromLayouts, reminderOccursOnDateServer, localEvents });
 
 // ── iCloud CalDAV push settings ─────────────────────────────────────────────
 // This code lives in src/caldav-settings.js. It runs here, at the same place in the file as before.
@@ -6445,6 +6486,7 @@ function restartPlain(logLabel) {
   if (!IS_WIN) { process.exit(0); return; }
   try { if (httpServer) httpServer.close(); } catch {}
   setTimeout(() => {
+    try { db.close(); } catch {}                         // the next process may swap the file (src/restore.js), which Windows refuses while it is open
     try { spawnDetachedSelf().unref(); } catch (e) { console.error('Relaunch failed — ' + e.message); }
     process.exit(0);
   }, 800);
@@ -7543,6 +7585,7 @@ function startServer(attempt = 0) {
     console.log(`  Display : http://localhost:${PORT}/`);
     console.log(`  Control : http://localhost:${PORT}/app`);
     console.log(`  Version : ${APP_VERSION}`);
+    setTimeout(() => dataRestore.confirm(), 8000);       // a restored backup is kept once the app has been up with it for a moment
     // We booted successfully. If an update was pending, it's now confirmed good —
     // clear the marker after a short grace period (long enough to be sure we
     // stay up). The rolling backup taken before this update is deliberately
@@ -7697,56 +7740,33 @@ app.post('/api/backup/restore', backupRestoreUpload.single('backup'), async (req
       return fail('That zip does not look like a Piazza HQ backup — no calendar.db found inside it.');
     }
 
-    // 3. Sanity-check it's actually a SQLite file before trusting it. Cheap
-    //    (16-byte header read), catches an obviously wrong/corrupt file
-    //    before it ever touches the live database.
-    const header = Buffer.alloc(16);
-    const fd = fs.openSync(newDbPath, 'r');
-    fs.readSync(fd, header, 0, 16, 0);
-    fs.closeSync(fd);
-    if (header.toString('utf8', 0, 15) !== 'SQLite format 3') {
-      return fail("That file doesn't look like a valid Piazza HQ database — restore cancelled to protect your current data.");
-    }
-
-    // 4. Safety copy of what's currently live, BEFORE touching anything —
-    //    same reasoning as the rolling code-backup pool for updates. Kept (not
-    //    cleaned up) so a bad restore can be undone by hand over SSH if
-    //    something is genuinely wrong with the uploaded backup.
-    fs.rmSync(RESTORE_SAFETY_BACKUP, { recursive: true, force: true });
-    fs.mkdirSync(RESTORE_SAFETY_BACKUP, { recursive: true });
-    db.pragma('wal_checkpoint(TRUNCATE)'); // flush WAL before copying, same as buildBackupZip()
-    fs.copyFileSync(DB_PATH, path.join(RESTORE_SAFETY_BACKUP, 'calendar.db'));
-    const liveUploads = UPLOAD_DIR;
-    if (fs.existsSync(liveUploads)) fs.cpSync(liveUploads, path.join(RESTORE_SAFETY_BACKUP, 'uploads'), { recursive: true });
-    fs.writeFileSync(path.join(RESTORE_SAFETY_BACKUP, 'restored-over-at.txt'),
-      `This is what was live immediately before a Restore Backup was applied, at ${new Date().toISOString()}.\n` +
-      `To undo: stop the service, copy calendar.db (and uploads/, if present) from this folder back into the app folder, then start the service again.\n`);
-
-    // 5. Swap in the restored data. The still-running process keeps working
-    //    off its already-open handle to the OLD calendar.db — overwriting
-    //    the file on disk here doesn't affect what THIS process has open, the
-    //    same principle installFromZip() already relies on for code files.
-    //    The fresh process after the restart below is what actually opens
-    //    the new file.
-    fs.copyFileSync(newDbPath, DB_PATH);
-    const backupUploads = path.join(src, 'uploads');
-    if (fs.existsSync(backupUploads)) {
-      fs.rmSync(liveUploads, { recursive: true, force: true });
-      fs.cpSync(backupUploads, liveUploads, { recursive: true });
-    }
+    // 3. Lay it out next to the live data and check it (src/restore.js). Nothing live is touched here: the swap happens at the next start, before the database
+    //    is opened, and what is live now is kept in .pre-restore-backup.
+    await dataRestore.prepare(req.file.originalname || '', async (dir) => {
+      const put = async (from, to) => { try { fs.renameSync(from, to); } catch { await fs.promises.cp(from, to, { recursive: true }); } };
+      await put(newDbPath, path.join(dir, 'calendar.db'));
+      for (const x of ['-wal', '-shm']) if (fs.existsSync(newDbPath + x)) await put(newDbPath + x, path.join(dir, 'calendar.db' + x));      // someone's own copy of the data folder
+      if (fs.existsSync(path.join(src, 'uploads'))) await put(path.join(src, 'uploads'), path.join(dir, 'uploads'));
+    });
 
     cleanup();
     res.json({
       ok: true,
-      message: 'Backup restored. Restarting now — the app will reconnect in a few seconds with your restored data.',
+      pending: true,
+      message: 'The backup is ready. The app restarts now and comes back with it in a few seconds.',
     });
     setTimeout(() => {
-      restartPlain('Backup restored; restarting to load it');
+      restartPlain('Backup checked; restarting to swap it in');
     }, 700);
   } catch (e) {
-    return fail('Restore failed: ' + e.message);
+    return fail(/Nothing was changed|already being restored/.test(e.message) ? e.message : 'Restore failed: ' + e.message);
   }
 });
+app.get('/api/backup/restore', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(dataRestore.status()); });      // how the last restore went
+
+// How full this device is, and weekly automatic backups that survive a broken memory card. src/storage.js, src/auto-backup.js.
+const deviceStorage = require('./src/storage.js')({ app, fs, path, DATA_ROOT: DATA_DIR || __dirname, UPLOAD_DIR, UPDATE_TMP, ROLLING_DIR: UPDATE_BACKUPS_ROLLING_DIR, MONTHLY_DIR: UPDATE_BACKUPS_MONTHLY_DIR, getSetting, setSetting, raiseNotification, t: (s) => alertT()(s) });
+require('./src/auto-backup.js')({ app, db, Database, fs, path, zlib, crypto, execFile, DATA_ROOT: DATA_DIR || __dirname, DB_PATH, UPLOAD_DIR, UPDATE_TMP, IS_WIN, IS_CONTAINER, IS_DEMO, isSlave, getSetting, setSetting, checkMirrorLicense, hostBase: hostBaseURL, fetchJSON, fetchBuffer, makeZip, restartPlain, dataRestore, freeMB: deviceStorage.freeMB });
 
 function buildSelfUpdateZip() {
   // `zip` on a Pi is a dependency added when push-to-slaves shipped; an
@@ -7889,7 +7909,7 @@ async function runTvAction(deviceId, action, extra = {}) {
 
   const driver = tvDrivers.DRIVERS[screen.tv_control_type];
   if (!driver) throw new Error(`No TV control configured for this screen (or "${screen.tv_control_type}" isn't recognized).`);
-  if (action === 'power-on') { const r = await driver.powerOn(screen); if (screen.tv_control_type === 'hdmi-signal') screenWatch.restored(); return r; }
+  if (action === 'power-on') { const r = await driver.powerOn(screen); sendScreenCommand(deviceId, 'screen-on', {}); if (screen.tv_control_type === 'hdmi-signal') screenWatch.restored(); return r; }
   if (action === 'power-off') { const r = await driver.powerOff(screen); if (screen.tv_control_type === 'hdmi-signal') screenWatch.cut(); return r; }
   if (action === 'input') return driver.setInput(screen, extra.input);
   if (action === 'pair') {
@@ -8018,12 +8038,30 @@ app.delete('/api/tv-schedule/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// Screen off hours: the TV goes off when they begin and on when they end. Only a change does something, so a TV that somebody switches on in between stays on, and starting up in the
+// middle of the night does nothing.
+const { inHours } = require('./public/js/shared/hours.js');
+const _sleeping = new Map();
+function checkSleepHours() {
+  const { y, m, d, h, min } = appNow(), day = new Date(y, m - 1, d).getDay();
+  for (const s of db.prepare(`SELECT device_id, name, sleep_hours, tv_control_type FROM screens`).all()) {
+    let rules = []; try { rules = JSON.parse(s.sleep_hours || '[]'); } catch { /* none */ }
+    const now = inHours(rules, day, h * 60 + min), before = _sleeping.get(s.device_id);
+    _sleeping.set(s.device_id, now);
+    if (before === undefined || before === now || !s.tv_control_type) continue;
+    const action = now ? 'power-off' : 'power-on';
+    screenWatch.note(`screen off hours: ${action} for "${s.name || s.device_id}"`);
+    runTvAction(s.device_id, action).catch((e) => console.error(`Screen off hours: ${action} failed for "${s.name || s.device_id}": ${e.message}`));
+  }
+}
+
 // Daily on/off schedule — only the host runs this (same reasoning as the daily
 // briefing: a slave running it too would race the host and could double-fire).
 // runTvAction's own routing correctly reaches whichever Pi/TV each screen
 // actually needs, whether that's this host itself or a remote slave.
 function checkTvSchedules() {
   if (isSlave()) return;
+  checkSleepHours();
   if (!tvDrivers.DRIVERS || !Object.keys(tvDrivers.DRIVERS).length) return; // module failed to load
   const nowHHMM = localHHMM();
   const today = localDateStr();

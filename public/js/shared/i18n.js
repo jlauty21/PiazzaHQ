@@ -240,6 +240,8 @@
       if (node.tagName === 'TEXTAREA') { attrs(node); return; }   // its text is the family's; its placeholder is ours
       if (skip(node)) return;
       if (mixed(node)) {
+        var asIs = norm(node.innerHTML);
+        if (I.cat.exact[asIs] === asIs) { attrs(node); return; }      // an entry that keeps the English text ("Home" in German): its words are not looked up one by one either
         var whole = translate(I.cat, node.innerHTML);
         if (whole != null && whole !== node.innerHTML) { node.innerHTML = whole; return; }
       }

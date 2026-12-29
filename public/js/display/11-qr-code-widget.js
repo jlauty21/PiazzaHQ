@@ -920,6 +920,7 @@ function reminderNthWeekdayOfMonth(year, month0, weekday, nth) {
 function reminderMatchesPattern(reminder, d) {
   const cfg = reminder.schedule_config || {};
   const type = reminder.schedule_type;
+  if (type === 'once') return !!cfg.startDate && d.getTime() === new Date(cfg.startDate + 'T00:00:00').getTime();
   if (type === 'weekly') {
     if (!Array.isArray(cfg.daysOfWeek) || !cfg.daysOfWeek.includes(d.getDay())) return false;
     if (cfg.startDate) {

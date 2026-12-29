@@ -9,6 +9,13 @@
 .app-dialog-btns button { flex: 1; min-height: 46px; margin: 0; padding: 10px 14px; font: inherit; font-size: 15px; font-weight: 600; border-radius: 12px; cursor: pointer; border: 1px solid transparent; }
 .app-dialog-cancel { color: var(--d-text); background: none; border-color: var(--d-line) !important; }
 .app-dialog-ok { color: #fff; background: var(--d-accent); } .app-dialog-ok.btn-danger { background: #dc2626; }
+.app-dialog-btns.stack { flex-direction: column; } .app-dialog-btns.stack button { flex: none; } .app-dialog-btns.stack .app-dialog-cancel { order: 9; }
+.app-dialog-pick { color: var(--d-text); background: var(--d-field); border-color: var(--d-line) !important; } .app-dialog-pick.btn-danger { color: #fff; background: #dc2626; border-color: transparent !important; }
+/* how an event repeats (js/shared/event-repeat.js) */
+.rpt-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .rpt-days[hidden], .rpt-until[hidden] { display: none; }
+.rpt-days button { flex: 1 1 42px; min-width: 42px; min-height: 42px; padding: 0 4px; font: inherit; font-size: 13px; font-weight: 600; color: inherit; background: none; border: 1px solid var(--border, var(--line, rgba(255,255,255,.2))); border-radius: 12px; cursor: pointer; }
+.rpt-days button.on { color: #fff; background: var(--accent, #4a90d9); border-color: transparent; }
+.rpt-until { margin-top: 12px; } .rpt-until small { display: block; margin-top: 6px; font-size: 12px; opacity: .7; }
 .app-dialog-btns button:focus-visible, .app-dialog-input:focus-visible, .hold-grip:focus-visible { outline: 2px solid var(--d-accent, var(--accent, #4a90d9)); outline-offset: 2px; }
 /* on the wall it grows with the screen, as the widgets do */
 #rotate-wrap .app-dialog-box { max-width: max(400px, calc(520px * var(--ui-scale, 1))); padding: max(22px, calc(28px * var(--ui-scale, 1))); }
@@ -18,3 +25,31 @@
 .hold-grip { width: 34px; height: 40px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; background: none; color: var(--muted, currentColor); border-radius: 8px; cursor: grab; touch-action: none; }
 .hold-lift { position: relative; z-index: 30; box-shadow: 0 10px 28px rgba(0,0,0,.45); cursor: grabbing; }
 body.hold-dragging, body.hold-dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+
+/* getting there: who drives, when to leave, what to bring (js/shared/event-plan.js) */
+.evp-line { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: .88em; line-height: 1.35; opacity: .92; }
+.evp-p { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; } .evp-p svg { flex: none; width: 1em; height: 1em; align-self: center; } .evp-p span { min-width: 0; overflow-wrap: anywhere; }
+.evp-full { margin: 4px 0 14px; } .evp-row { display: flex; align-items: center; gap: 10px; min-height: 34px; } .evp-row svg, .evp-item svg { flex: none; width: 1.2em; height: 1.2em; }
+.evp-h { margin: 10px 0 4px; font-size: .85em; font-weight: 600; opacity: .75; }
+.evp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 0 14px; }
+.evp-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 0; font: inherit; text-align: left; color: inherit; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; } .evp-item.done { opacity: .6; } .evp-item.done span { text-decoration: line-through; }
+.evp-form { display: flex; flex-direction: column; max-width: 460px; padding: 0; overflow: hidden; font-size: 15px; }
+.evp-top { padding: 20px 20px 10px; } .evp-top b { display: block; font-size: 1.25em; } .evp-top small { display: block; margin-top: 3px; font-size: .9em; opacity: .7; overflow-wrap: anywhere; }
+.evp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 6px; -webkit-overflow-scrolling: touch; }
+.evp-form > .app-dialog-btns { margin: 0; padding: 14px 20px 18px; border-top: 1px solid var(--d-line); }
+.evp-lbl { display: block; margin: 16px 0 8px; font-size: .9em; font-weight: 600; opacity: .8; } .evp-body > .evp-lbl:first-child { margin-top: 4px; }
+.evp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.evp-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 6px 15px; font: inherit; font-weight: 600; color: var(--d-text); background: var(--d-field); border: 1px solid var(--d-line); border-radius: 22px; cursor: pointer; overflow-wrap: anywhere; }
+.evp-chips button.on { color: #fff; background: var(--d-accent); border-color: transparent; } .evp-chips i { flex: none; width: 11px; height: 11px; border-radius: 50%; } .evp-chips button.on i { box-shadow: 0 0 0 2px #fff; }
+.evp-chips [data-other] { background: none; border-style: dashed; }
+.evp-scope button { flex: 1; justify-content: center; }
+.evp-leave { display: flex; align-items: center; gap: 12px; } .evp-leave select { flex: 1 1 0; } .evp-at { flex: 1 1 0; font-weight: 600; }
+.evp-form .form-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; margin: 0; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--d-text); background: var(--d-field); border: 1px solid var(--d-line); border-radius: 12px; }
+.evp-form select option { color: #111; background: #fff; }
+.evp-drive, .evp-plus { min-height: 46px; margin: 0; padding: 8px 16px; font: inherit; font-weight: 600; color: var(--d-text); background: var(--d-field); border: 1px solid var(--d-line); border-radius: 12px; cursor: pointer; } .evp-drive { width: 100%; margin-top: 10px; } .evp-drive:disabled { opacity: .5; }
+.evp-say { margin-top: 8px; font-size: .92em; opacity: .85; } .evp-say.bad { color: #ff9f8a; opacity: 1; }
+.evp-add { display: flex; gap: 8px; } .evp-add .form-input { flex: 1; } .evp-form .evp-plus { flex: none; width: auto; min-height: 0; align-self: stretch; }
+.evp-items { display: flex; flex-wrap: wrap; gap: 8px; } .evp-items:not(:empty) { margin-bottom: 10px; }
+.evp-tag { display: inline-flex; align-items: center; max-width: 100%; padding-left: 14px; background: var(--d-field); border: 1px solid var(--d-line); border-radius: 20px; overflow-wrap: anywhere; } .evp-tag button { flex: none; width: 40px; height: 40px; padding: 0; font: inherit; color: inherit; background: none; border: none; cursor: pointer; opacity: .7; }
+#rotate-wrap .evp-form { max-width: max(480px, calc(600px * var(--ui-scale, 1))); padding: 0; font-size: max(17px, calc(18px * var(--ui-scale, 1))); }
+#rotate-wrap .evp-chips button, #rotate-wrap .evp-form .form-input, #rotate-wrap .evp-drive, #rotate-wrap .evp-plus { min-height: max(48px, calc(54px * var(--ui-scale, 1))); font-size: 1em; }

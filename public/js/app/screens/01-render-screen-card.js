@@ -5,6 +5,31 @@ const SAVER_IDLE_OPTIONS = [[60, '1 minute'], [120, '2 minutes'], [300, '5 minut
 // Cycle: while the screensaver is wanted, photos for N seconds, then the screen's layout for M seconds, repeating (both 0 = the photos just stay up).
 const SAVER_CYCLE_ON = [[0, 'The whole time'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes']];
 const SAVER_CYCLE_OFF = [[30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes']];
+// Screen off hours: one from/to with days. The wall goes black; the TV itself is switched when TV Control is set up.
+function screenOffHoursHtml(s) {
+  const id = s.device_id, r = (s.sleep_hours || [])[0], dv = saverDaysValue(r && r.days), open = openScreenSubAccordions.has(id + ':off');
+  const opt = (v, t) => `<option value="${v}" ${dv === v ? 'selected' : ''}>${t}</option>`;
+  return `<div class="acc-section${open ? ' open' : ''}" data-acc="screensub-${id}-off">
+          <button class="acc-head" data-acc-toggle="screensub-${id}-off">
+            <span class="acc-ic">${phqIco('moon')}</span>
+            <span class="acc-text"><span class="acc-label">Screen Off Hours</span></span>
+            <span class="acc-caret">${open ? '▾' : '▸'}</span>
+          </button>
+          <div class="acc-body" data-acc-body="screensub-${id}-off" style="${open ? '' : 'display:none'}">
+            <label style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;cursor:pointer"><span>Turn this screen off at night</span>
+              <input type="checkbox" class="screen-off-on" data-id="${id}" ${r ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0"></label>
+            <div class="screen-off-more" data-id="${id}"${r ? '' : ' hidden'}>
+              <div style="display:grid;gap:8px;margin-top:10px;font-size:14px">
+                <label style="display:flex;justify-content:space-between;align-items:center;gap:12px">Off at<input type="time" class="form-input screen-off-from" data-id="${id}" value="${r ? r.start : '23:00'}" style="width:158px"></label>
+                <label style="display:flex;justify-content:space-between;align-items:center;gap:12px">On at<input type="time" class="form-input screen-off-to" data-id="${id}" value="${r ? r.end : '06:00'}" style="width:158px"></label>
+                <label style="display:flex;justify-content:space-between;align-items:center;gap:12px">Days<select class="form-input screen-off-days" data-id="${id}" style="width:158px">${opt('all', 'Every day')}${opt('weekdays', 'Weekdays')}${opt('weekends', 'Weekends')}</select></label>
+              </div>
+              <p style="font-size:12px;color:var(--muted);margin:10px 0 0">The screen goes black, and a tap lights it for a few minutes. Doorbell and camera popups, timers and alerts still show.</p>
+              <p style="font-size:12px;color:var(--muted);margin:6px 0 0">${s.tv_control_type ? 'The TV itself is switched off and on too, through TV Control.' : 'To switch the TV itself off as well, set up TV Control below.'}</p>
+            </div>
+          </div>
+        </div>`;
+}
 const saverWhen = (s) => (s.ambient_mode ? 'always' : (Number(s.screensaver_idle_sec) || 0) > 0 ? 'idle' : 'off');
 const saverShows = (s) => ((s.ambient_mode || s.screensaver_mode) === 'photo' ? 'photo' : 'photo_datetime');
 const saverOn = (s) => saverWhen(s) !== 'off' || (Array.isArray(s.screensaver_schedule) && s.screensaver_schedule.length > 0);
@@ -145,6 +170,7 @@ function loadScreens_renderScreenCard(_c, s) {
             <span class="acc-text"><span class="acc-label">Screen Settings</span><span class="acc-sub">${[
               s.screen_orientation ? 'custom orientation' : '',
               s.ambient_mode ? 'Photo frame' : saverOn(s) ? 'Photo screensaver' : '',
+              (s.sleep_hours || []).length ? 'Off hours' : '',
               s.tv_control_type ? `TV: ${s.tv_control_type}` : '',
             ].filter(Boolean).join(' · ') || 'Orientation, screensaver, TV control…'}</span></span>
             <span class="acc-caret">${openScreenAccordions.has(s.device_id) ? '▾' : '▸'}</span>
@@ -348,6 +374,7 @@ function loadScreens_renderScreenCard(_c, s) {
           </div>
         </div>
 
+        ${screenOffHoursHtml(s)}
         <div class="acc-section${openScreenSubAccordions.has(s.device_id+':tv')?' open':''}" data-acc="screensub-${s.device_id}-tv">
           <button class="acc-head" data-acc-toggle="screensub-${s.device_id}-tv">
             <span class="acc-ic">${phqIco('screen')}</span>
@@ -675,6 +702,13 @@ function loadScreens_listQuerySelectorAllEtc(_c) {
     row.querySelectorAll('input,select').forEach((el) => el.addEventListener('change', () => saverSave(id, { screensaver_schedule: saverCollect(id) })));
     row.querySelector('.saver-sched-del').addEventListener('click', async () => { row.remove(); syncAmbientRows(list, id); await saverSave(id, { screensaver_schedule: saverCollect(id) }); });
   };
+  const offSave = async (id) => {
+    const on = list.querySelector(`.screen-off-on[data-id="${id}"]`).checked;
+    list.querySelector(`.screen-off-more[data-id="${id}"]`).hidden = !on;
+    const dv = saverVal(id, 'screen-off-days');
+    await saverSave(id, { sleep_hours: on ? [{ start: saverVal(id, 'screen-off-from'), end: saverVal(id, 'screen-off-to'), days: dv === 'weekdays' ? [1, 2, 3, 4, 5] : dv === 'weekends' ? [0, 6] : [] }] : [] });
+  };
+  list.querySelectorAll('.screen-off-on, .screen-off-from, .screen-off-to, .screen-off-days').forEach((el) => el.addEventListener('change', () => offSave(el.dataset.id)));
   list.querySelectorAll('.saver-sched-row').forEach(saverWireRow);
   list.querySelectorAll('.saver-when').forEach((sel) => sel.addEventListener('change', async () => {
     const id = sel.dataset.id;

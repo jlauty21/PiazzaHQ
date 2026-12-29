@@ -146,3 +146,4 @@ body.blanked #card-bg { display: none; }
 .widget.card .card-in { animation: card-in .45s ease both; } @keyframes card-in { from { opacity: 0; transform: translateY(0.4em); } }
 .widget.card .card-tick :is(.sl-box, .td-box, .cc-box) { animation: card-tick .4s ease; } @keyframes card-tick { 40% { transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { .widget.card[data-set], #card-bg { transition: none; } }
+.w-daycard .evp-line { font-size: 0.76em; } .widget.card[data-set] .w-daycard .evp-line { font-size: 0.86em; }      /* js/shared/event-plan.js */

@@ -110,6 +110,7 @@ function shDetailHtml(s) {
     if (h.net && h.net.kind === 'wired') chips.push(`<span class="sh-chip">Wired network</span>`);
     else if (h.net && h.net.kind === 'wifi') chips.push(`<span class="sh-chip">${escapeHtml(h.net.signal_dbm != null ? `Wi-Fi ${String(h.net.signal_dbm).replace('-', '−')} dBm` : 'Wi-Fi')}</span>`);
     else if (h.net && h.net.kind === 'none') chips.push(`<span class="sh-chip bad">No network</span>`);
+    if (h.disk_mb != null && h.disk_mb < 1024) chips.push(`<span class="sh-chip bad">${escapeHtml(`Storage almost full: ${h.disk_mb} MB left`)}</span>`);
     if (h.repairs && h.repairs.count7 > 0) chips.push(`<span class="sh-chip warn">${escapeHtml(`Wi-Fi fixed itself ${h.repairs.count7}×`)}</span>`);
   }
   let detail = '';

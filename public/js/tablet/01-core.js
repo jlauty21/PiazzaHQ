@@ -7,7 +7,7 @@ const TB = {
   hist: {},                                // sensor history by entity id, for trend lines: { at, points }
   cams: {}, camImg: {}, camsLoaded: false, camsAt: 0,   // camera names by id and the latest still picture (a blob address) per camera
   flash: {}, failed: {}, busy: {},         // per tile id: a brief message ("Done"), a recent failure, an action in progress
-  weather: null, weatherAt: 0, online: true, lastTouch: Date.now(), idle: false, haOk: true, routineOn: {}, camKinds: {}, live: {}, camOpen: {}, gesture: false,
+  weather: null, weatherAt: 0, online: true, lastTouch: Date.now(), idle: false, haOk: true, routineOn: {}, camKinds: {}, camHd: {}, live: {}, camOpen: {}, gesture: false,
   preview: false, ruleSeen: {},            // preview: shown inside the editor, so nothing is changed; ruleSeen: which time-of-day rule windows already did their one-time steps
 };
 const tbEl = (id) => document.getElementById(id);

@@ -51,21 +51,37 @@ function miniCalNavHtml(widgetId, offset, labelHtml, navLabel) {
   return `<button class="mc-nav-btn mc-nav-prev" data-widget-id="${widgetId}" data-interactive="1" aria-label="${prevLabel}">‹</button>`
     + labelHtml
     + `<button class="mc-nav-btn mc-nav-next" data-widget-id="${widgetId}" data-interactive="1" aria-label="${nextLabel}">›</button>`
-    + (offset !== 0 ? `<button class="mc-nav-today" data-widget-id="${widgetId}" data-interactive="1">Today</button>` : '');
+    + (offset !== 0 ? `<button class="mc-nav-today" data-widget-id="${widgetId}" data-interactive="1">Today</button>` : '') + calSwitchHtml(widgetId);
 }
+// The Week / Month button (calViewButton, for the grid and Days with hours): the calendar's own view on one side, the month on the other; a calendar that is set to the month gets one week.
+// It is only how this screen looks at it right now: the choice is kept in this browser, the widget's settings stay as they are.
+let _calOther = {};
+try { _calOther = JSON.parse(localStorage.getItem('phq_cal_other') || '{}') || {}; } catch { _calOther = {}; }
+const calCanSwitch = (w) => !!(w && w.id != null && w.calViewButton && ['grid', 'days'].includes(w.calLayout || 'grid'));
+const calIsMonth = (w) => (w.calLayout || 'grid') === 'grid' && (w.calView || 'month') === 'month';
+const calSwitched = (w) => (calCanSwitch(w) && _calOther[w.id] ? { ...w, calLayout: 'grid', calView: calIsMonth(w) ? '1week' : 'month' } : w);
+function calSwitchHtml(widgetId) {
+  const w = (state.layout || []).find((x) => String(x.id) === String(widgetId));
+  if (!calCanSwitch(w)) return '';
+  const own = calIsMonth(w), n = w.calLayout === 'days' ? Math.min(7, Math.max(1, Number(w.calDaysCount) || 5)) : own ? 1 : parseInt(w.calView, 10) || 1;
+  const near = w.calLayout === 'days' ? (n === 1 ? 'Day' : n === 7 ? 'Week' : `${n} Days`) : n === 1 ? 'Week' : `${n} Weeks`, month = own !== !!_calOther[w.id];
+  const side = (label, on, other) => `<button class="mc-switch-btn${on ? ' on' : ''}" data-widget-id="${widgetId}" data-other="${other ? 1 : ''}" data-interactive="1" aria-pressed="${on}">${label}</button>`;
+  return `<span class="mc-switch">${side(near, !month, own)}${side('Month', month, !own)}</span>`;
+}
+function calSwitchTo(widgetId, other) {
+  if (other) _calOther[widgetId] = 1; else delete _calOther[widgetId];
+  try { localStorage.setItem('phq_cal_other', JSON.stringify(_calOther)); } catch { /* private window: until the page reloads */ }
+  navigateMiniCal(widgetId, 0);      // a week is not a month: start at today again
+}
+// The ‹ › buttons, Today, and Week / Month: one listener for all of them, always there. Wired one by one after a redraw (a frame later, much later on a slow Pi)
+// a quick second tap landed on a button that did nothing yet.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.mc-nav-btn, .mc-nav-today, .mc-switch-btn'), id = b && b.dataset.widgetId;
+  if (!id) return;
+  e.stopPropagation();
+  if (b.classList.contains('mc-switch-btn')) { if (!editModeActive) calSwitchTo(id, !!b.dataset.other); } else navigateMiniCal(id, b.classList.contains('mc-nav-prev') ? -1 : b.classList.contains('mc-nav-next') ? 1 : 0);
+}, true);
 function wireMiniCalNav() {
-  document.querySelectorAll('.mc-nav-prev[data-widget-id]').forEach(el => {
-    if (el._navWired) return; el._navWired = true;
-    el.addEventListener('click', (e) => { e.stopPropagation(); navigateMiniCal(el.dataset.widgetId, -1); });
-  });
-  document.querySelectorAll('.mc-nav-next[data-widget-id]').forEach(el => {
-    if (el._navWired) return; el._navWired = true;
-    el.addEventListener('click', (e) => { e.stopPropagation(); navigateMiniCal(el.dataset.widgetId, 1); });
-  });
-  document.querySelectorAll('.mc-nav-today[data-widget-id]').forEach(el => {
-    if (el._navWired) return; el._navWired = true;
-    el.addEventListener('click', (e) => { e.stopPropagation(); navigateMiniCal(el.dataset.widgetId, 0); });
-  });
   // Swipe gesture across the calendar body itself — a real horizontal drag,
   // not just any tap, so it doesn't fight with tapping a day cell for
   // whatever a future date-tap interaction might do there. Covers all four
@@ -135,6 +151,7 @@ function wireDirectEditMode() {
   });
   document.getElementById('event-detail-close').addEventListener('click', closeEventDetail);
   { const d = document.getElementById('event-detail-delete'); if (d) d.addEventListener('click', deleteEventFromDetail); }
+  { const d = document.getElementById('event-detail-edit'); if (d) d.addEventListener('click', editEventFromDetail); }
   { const h = document.getElementById('event-detail-hide'); if (h) h.addEventListener('click', () => hideEventFromDetail('occurrence')); }
   { const h = document.getElementById('event-detail-hide-series'); if (h) h.addEventListener('click', () => hideEventFromDetail('series')); }
   document.getElementById('event-detail-overlay').addEventListener('click', (e) => {

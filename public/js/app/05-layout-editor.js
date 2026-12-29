@@ -1178,12 +1178,17 @@ function openManageRemindersModal() {
 // list. Covers all four frequency types plus the universal end condition —
 // used instead of the inline version this replaced, which only ever
 // understood the original weekly/interval pair.
+const reminderIsOver = (r) => r.schedule_type === 'once' && (r.schedule_config || {}).startDate < todayStr();      // a one-time reminder whose day has gone by
 function reminderScheduleSummary(r) {
   const cfg = r.schedule_config || {};
   const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const nthLabel = (n) => n === -1 ? 'last' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
   let base = '';
+  if (r.schedule_type === 'once') {
+    const day = new Date(cfg.startDate + 'T00:00:00').toLocaleDateString((window.i18n && i18n.lang) || undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    return reminderIsOver(r) ? `Was on ${day}` : `Once, on ${day}`;
+  }
   if (r.schedule_type === 'weekly') {
     const days = (cfg.daysOfWeek || []).map(d => dayNames[d]).join(', ');
     const every = (cfg.weekInterval || 1) > 1 ? `Every ${cfg.weekInterval} weeks` : 'Weekly';
@@ -1225,6 +1230,7 @@ async function renderManageRemindersListView() {
   body.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px">Loading…</div>`;
   let reminders = [];
   try { reminders = await apiFetch('/api/reminders') || []; } catch { reminders = []; }
+  reminders = [...reminders].sort((a, b) => reminderIsOver(a) - reminderIsOver(b));      // the ones that are over go last
   _mrCachedReminders = reminders; // cached so the edit form (opened by id) can look the record back up without a second fetch
   const scheduleLabel = (r) => reminderScheduleSummary(r);
   body.innerHTML = `
@@ -1232,7 +1238,7 @@ async function renderManageRemindersListView() {
     ${reminders.length ? reminders.map(r => `
       ${swipeRowHtml('reminder-row', r.id, `
         <div style="font-size:22px;flex-shrink:0">${reminderIconHtml(r)}</div>
-        <div style="flex:1;min-width:0">
+        <div style="flex:1;min-width:0;${reminderIsOver(r) ? 'opacity:.55' : ''}">
           <div style="font-size:15px;font-weight:600;color:var(--text)">${escapeHtml(r.name)}</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px">${escapeHtml(scheduleLabel(r))}</div>
         </div>`)}
@@ -1306,6 +1312,7 @@ function renderManageRemindersFormView(id) {
     <div class="form-group">
       <label class="form-label">Repeats</label>
       <select class="form-input" id="mr-f-type">
+        <option value="once" ${scheduleType==='once'?'selected':''}>Does not repeat</option>
         <option value="weekly" ${scheduleType==='weekly'?'selected':''}>Weekly</option>
         <option value="interval" ${scheduleType==='interval'?'selected':''}>Daily</option>
         <option value="monthly" ${scheduleType==='monthly'?'selected':''}>Monthly</option>
@@ -1366,10 +1373,10 @@ function renderManageRemindersFormView(id) {
       </div>
     </div>
     <div class="form-group" id="mr-f-startdate-row">
-      <label class="form-label">Starts</label>
+      <label class="form-label" id="mr-f-start-label">${scheduleType==='once'?'Date':'Starts'}</label>
       <input class="form-input" type="date" id="mr-f-start-date" value="${cfg.startDate || todayIso}">
     </div>
-    <div class="form-group">
+    <div class="form-group" id="mr-f-ends-row" style="${scheduleType==='once'?'display:none':''}">
       <label class="form-label">Ends</label>
       <select class="form-input" id="mr-f-end-type">
         <option value="never" ${(cfg.endType||'never')==='never'?'selected':''}>Never</option>
@@ -1394,6 +1401,8 @@ function renderManageRemindersFormView(id) {
     $('mr-f-interval-row').style.display = e.target.value === 'interval' ? '' : 'none';
     $('mr-f-monthly-row').style.display = e.target.value === 'monthly' ? '' : 'none';
     $('mr-f-yearly-row').style.display = e.target.value === 'yearly' ? '' : 'none';
+    $('mr-f-ends-row').style.display = e.target.value === 'once' ? 'none' : '';
+    $('mr-f-start-label').textContent = e.target.value === 'once' ? 'Date' : 'Starts';
   });
   if ($('mr-f-monthly-mode')) {
     $('mr-f-monthly-mode').addEventListener('change', (e) => {

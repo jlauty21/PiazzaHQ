@@ -2,7 +2,20 @@
 // Calendar sync: reading calendar feeds (ICS links, Google and iCloud), the ICS parser and repeat rules, the feed sync loop, and pushing local events out to iCloud (CalDAV) and Google. One module because these parts call each other throughout.
 // Moved out of server.js (part of the split, see TODO.md). Behavior is unchanged: the code runs at the same point in server.js as before (route
 // order matters in Express), and everything it uses comes in through the one object below. Covered by test/unit/parse-ics, recurrence-count, build-event-ics, google/icloud pull, boot-sync-delay tests and test/api feed / pull / event tests.
-module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification, clearNotification }) {
+// A failed calendar download in words for the person who added it. Anything not listed here is shown as it came.
+function feedProblem(e) {
+  const m = String((e && e.message) || e || ''), code = (e && (e.code || (e.cause && e.cause.code))) || '', status = Number((/(?:HTTP|status)\D{0,6}(\d{3})/i.exec(m) || [])[1]) || 0;
+  if (/Failed to parse URL|Invalid URL/i.test(m)) return 'That is not a calendar address. It should start with https:// or webcal://.';      // saved before addresses were checked
+  if (/BEGIN:VCALENDAR/.test(m)) return 'That address does not lead to a calendar. Use the calendar\'s own link, which usually ends in .ics.';
+  if (status === 404 || status === 410) return 'The calendar was not found. Its link may have changed or been turned off.';
+  if (status === 401 || status === 403) return 'The calendar does not allow access. It may have been made private.';
+  if (status >= 500 || status === 429) return 'The calendar\'s website has a problem right now. It is tried again on its own.';
+  if (/ENOTFOUND|EAI_AGAIN/.test(code + m)) return 'The calendar\'s website could not be found. Check the address and this device\'s internet.';
+  if (/timeout|timed out|ETIMEDOUT|ECONN|EHOSTUNREACH|ENETUNREACH|socket hang up|aborted|fetch failed/i.test(code + ' ' + m)) return 'The calendar\'s website did not answer. It is tried again on its own.';
+  return m.slice(0, 200) || 'The calendar could not be read.';
+}
+const repeat = require('./event-repeat.js');
+module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO, db, broadcastUpdate, getTimezoneOverride, getSetting, isSlave, httpsRequest, setSetting, raiseNotification, clearNotification, t = (s) => s }) {
 
   // Real, confirmed bug (contact-form inquiry #6, 2026-09-12): a household on
   // a network with broken/partial outbound IPv6 (common — many home ISPs/
@@ -76,7 +89,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
             && !/^piazzahq-local-\d+@piazzahq\.local$/.test(current.uid)
             && !/^phqlocal\d+@google\.com$/i.test(current.uid)) {
           events.push(current);
-        } else if (pushedOut && current.uid && (/^phqlocal\d+@google\.com$/i.test(current.uid) || /^piazzahq-local-\d+@piazzahq\.local$/.test(current.uid)) && !current.rrule && !current.recurrenceId) {
+        } else if (pushedOut && current.uid && (/^phqlocal\d+@google\.com$/i.test(current.uid) || /^piazzahq-local-\d+@piazzahq\.local$/.test(current.uid)) ) {
           pushedOut.push(current);                                    // handed back so a change made in Google or iCloud can reach the local copy (reconcilePushedFromIcs)
         }
         continue;
@@ -559,7 +572,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     if (!row || row[errField]) return false;
     const pushedAt = Date.parse(row[atField] || '');
     if (updatedMs !== null && updatedMs !== undefined && !isNaN(updatedMs) && !isNaN(pushedAt) && updatedMs <= pushedAt) return false;   // nothing newer than what we sent
-    if (cancelled) { db.prepare(`DELETE FROM events WHERE id = ?`).run(row.id); return true; }
+    if (cancelled) { db.prepare(`DELETE FROM events WHERE id = ? OR (repeat_parent = ? AND target_calendar = 'local')`).run(row.id, row.id); return true; }
     if (!remote) return false;
     const norm = (v) => (v === undefined || v === '' ? null : v);
     const next = {
@@ -580,6 +593,50 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     db.prepare(`UPDATE events SET ${diff.map((k) => k + '=?').join(', ')} WHERE id = ?`).run(...diff.map((k) => next[k]), row.id);
     return true;
   }
+  // The same for a repeating event (or one that was made repeating over there). remote = { ev: the first day's fields, rrule, exdates, days: [{ day, cancelled, ev }] },
+  // days being the single days that were changed or removed on their own. A changed day becomes an event of its own here, kept off Google and iCloud
+  // (target 'local') because it is already there.
+  function followSeries(row, remote, updatedMs, via) {
+    const errField = via === 'caldav' ? 'caldav_push_error' : 'google_push_error', atField = via === 'caldav' ? 'caldav_pushed_at' : 'google_pushed_at';
+    const pushedAt = Date.parse(row[atField] || '');
+    if (row[errField] || !remote.ev || !updatedMs || (!isNaN(pushedAt) && updatedMs <= pushedAt)) return false;
+    const seen = () => db.prepare(`UPDATE events SET ${atField} = ? WHERE id = ?`).run(new Date(updatedMs).toISOString(), row.id);      // not looked at again until it changes again
+    const c = remote.rrule ? repeat.cleanRule(remote.rrule, remote.ev.date || row.date, (u) => { const d = parseICSDate('UNTIL', u, getLocalTimezone()); return d && d.date; }) : { rule: null };
+    if (!c) {                                                                      // nothing of it is taken over: its first day alone would move all the days
+      const where = via === 'caldav' ? 'iCloud' : 'Google Calendar';
+      console.log(`Event ${row.id}: the way it repeats in ${where} (${remote.rrule}) cannot be shown here, so the old days stay`);
+      seen();
+      if (typeof raiseNotification === 'function' && !IS_DEMO) raiseNotification({ kind: 'calendar', key: 'calendar-repeat:' + row.id, title: t('Calendar change not shown'),
+        body: t('"{title}" was changed in {calendar} to repeat in a way Piazza HQ cannot show. Its days here stay as they were.').replace('{title}', () => row.title).replace('{calendar}', where) });
+      return false;
+    }
+    let changed = followRemoteChange(row, remote.ev, updatedMs, false, via);
+    const now = db.prepare(`SELECT * FROM events WHERE id = ?`).get(row.id);
+    {
+      const series = { ...now, repeat_rule: c.rule, repeat_except: null };
+      const out = c.rule ? [...new Set([...repeat.exceptDays(now), ...(remote.exdates || []), ...remote.days.map((d) => d.day)])].filter((d) => repeat.isOccurrence(series, d)).sort() : [];
+      const except = out.length ? JSON.stringify(out) : null;
+      if ((now.repeat_rule || null) !== c.rule || (now.repeat_except || null) !== except) {
+        db.prepare(`UPDATE events SET repeat_rule = ?, repeat_except = ? WHERE id = ?`).run(c.rule, except, row.id); changed = true;
+      }
+      for (const d of c.rule ? remote.days : []) {
+        const own = db.prepare(`SELECT * FROM events WHERE repeat_parent = ? AND repeat_on = ?`).get(row.id, d.day);
+        if (own && (own.google_event_id || own.caldav_url || own.target_calendar !== 'local')) continue;      // changed here, and sent as an event of its own
+        if (d.cancelled || !d.ev) { if (own) { db.prepare(`DELETE FROM events WHERE id = ?`).run(own.id); changed = true; } continue; }
+        const e = d.ev, v = [String(e.title || now.title).slice(0, 120), e.date, e.end_date && e.end_date > e.date ? e.end_date : null, e.start_time || null, e.end_time || null, String(e.notes || '').slice(0, 500), String(e.location || '').slice(0, 300)];
+        if (own) {
+          if (JSON.stringify(v) === JSON.stringify([own.title, own.date, own.end_date, own.start_time, own.end_time, own.notes || '', own.location || ''])) continue;
+          db.prepare(`UPDATE events SET title=?, date=?, end_date=?, start_time=?, end_time=?, notes=?, location=? WHERE id=?`).run(...v, own.id);
+        } else {
+          db.prepare(`INSERT INTO events (title, date, end_date, start_time, end_time, notes, location, color, owner_profile_id, target_calendar, repeat_parent, repeat_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', ?, ?)`)
+            .run(...v, now.color, now.owner_profile_id, row.id, d.day);
+        }
+        changed = true;
+      }
+    }
+    seen();
+    return changed;
+  }
   const pushedRow = (n, gid) => db.prepare(`SELECT * FROM events WHERE id = ? AND google_event_id = ?`).get(Number(n), gid);
   // From the Google Calendar API (a google:<calendar> feed): the items whose id is one of ours.
   function reconcilePushedGoogleEvents(items, timeZone) {
@@ -593,7 +650,40 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       const updatedMs = item.updated ? Date.parse(item.updated) : null;
       if (item.status === 'cancelled') { if (followRemoteChange(row, null, updatedMs, true)) changed++; continue; }
       const occ = googleItemToOccurrence(item, timeZone, { keepPushed: true });
+      if (occ && row.repeat_rule) { if (followSeries(row, { ev: { ...occ, title: item.summary ? occ.title : '' }, rrule: null, days: [] }, updatedMs)) changed++; continue; }      // no longer repeats in Google
       if (occ && followRemoteChange(row, { ...occ, title: item.summary ? occ.title : '' }, updatedMs, false)) changed++;
+    }
+    return changed;
+  }
+  // The days of our repeating events. Google lists them one by one (phqlocal12_20270309T230000Z); when one is newer than what we sent, the event itself is
+  // asked for once, as only that says how it repeats now.
+  async function reconcilePushedGoogleSeries(items, timeZone, calId, token) {
+    if (isSlave()) return 0;
+    const series = new Map(); let changed = 0;
+    for (const item of items || []) { const m = /^phqlocal(\d+)_/.exec(String((item && item.id) || '')); if (m) { if (!series.has(m[1])) series.set(m[1], []); series.get(m[1]).push(item); } }
+    for (const [n, list] of series) {
+      const row = pushedRow(n, 'phqlocal' + n);
+      if (!row || row.google_push_error) continue;
+      const updatedMs = Math.max(...list.map((i) => Date.parse(i.updated || '') || 0)), pushedAt = Date.parse(row.google_pushed_at || '');
+      if (!updatedMs || (!isNaN(pushedAt) && updatedMs <= pushedAt)) continue;
+      let m;
+      try { const r = await googleApi(`/calendars/${encodeURIComponent(calId)}/events/phqlocal${n}`, 'GET', { token }); if (r.statusCode !== 200 || !r.json) continue; m = r.json; } catch { continue; }
+      if (m.status === 'cancelled') { if (followRemoteChange(row, null, updatedMs, true)) changed++; continue; }
+      const ev = googleItemToOccurrence(m, timeZone, { keepPushed: true });
+      if (!ev) continue;
+      if (!m.summary) ev.title = '';
+      const lines = Array.isArray(m.recurrence) ? m.recurrence : [], rrule = lines.find((l) => /^RRULE:/i.test(l));
+      const exdates = lines.filter((l) => /^EXDATE/i.test(l)).flatMap((l) => { const at = l.indexOf(':'); return l.slice(at + 1).split(',').map((v) => parseICSDate(l.slice(0, at).toUpperCase(), v.trim(), timeZone)).filter(Boolean).map((d) => d.date); });
+      const days = [];
+      for (const i of list) {
+        const o = i.originalStartTime || i.start || {}, day = o.date || (o.dateTime && !isNaN(new Date(o.dateTime)) ? utcToLocalParts(new Date(o.dateTime), timeZone).date : null);
+        if (!day) continue;
+        if (i.status === 'cancelled') { days.push({ day, cancelled: true }); continue; }
+        const e = googleItemToOccurrence(i, timeZone, { keepPushed: true });
+        const same = e && e.date === day && ['start_time', 'end_time', 'notes', 'location'].every((k) => (e[k] || '') === (ev[k] || '')) && (i.summary || '') === (m.summary || '');
+        if (!same) days.push({ day, cancelled: !e, ev: e });
+      }
+      if (followSeries(row, { ev, rrule: rrule || null, exdates, days }, updatedMs)) changed++;
     }
     return changed;
   }
@@ -603,7 +693,10 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
   function reconcilePushedFromIcs(list) {
     if (isSlave()) return 0;
     let changed = 0;
+    const single = new Map();                                                      // uid -> the entries that are about one day of it
+    for (const e of list || []) if (e && e.recurrenceId) { if (!single.has(e.uid)) single.set(e.uid, []); single.get(e.uid).push(e); }
     for (const e of list || []) {
+      if (e && e.recurrenceId) continue;
       const uid = String((e && e.uid) || '');
       const g = /^phqlocal(\d+)@google\.com$/i.exec(uid), c = /^piazzahq-local-(\d+)@piazzahq\.local$/.exec(uid);
       if (!g && !c) continue;
@@ -612,7 +705,13 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       const row = g ? pushedRow(g[1], 'phqlocal' + g[1])
         : db.prepare(`SELECT * FROM events WHERE id = ? AND caldav_uid = ? AND caldav_url IS NOT NULL`).get(Number(c[1]), uid);
       if (!row) continue;
-      if (followRemoteChange(row, e, when, e.status === 'CANCELLED', g ? 'google' : 'caldav')) changed++;
+      const via = g ? 'google' : 'caldav';
+      if ((e.rrule || row.repeat_rule) && e.status !== 'CANCELLED') {
+        const days = (single.get(uid) || []).map((o) => ({ day: o.recurrenceId, cancelled: o.status === 'CANCELLED', ev: o, when: g ? o.lastModified : (o.lastModified || o.dtstamp) }));
+        if (followSeries(row, { ev: e, rrule: e.rrule || null, exdates: e.exdates, days }, Math.max(when, ...days.map((d) => d.when || 0)), via)) changed++;
+        continue;
+      }
+      if (followRemoteChange(row, e, when, e.status === 'CANCELLED', via)) changed++;
     }
     return changed;
   }
@@ -629,7 +728,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     const now = Date.now();
     const timeMin = new Date(now - RECURRENCE_WINDOW_PAST_DAYS * 86400000).toISOString();
     const timeMax = new Date(now + RECURRENCE_WINDOW_FUTURE_DAYS * 86400000).toISOString();
-    const out = [], pushedBack = [];
+    const out = [], pushedBack = [], pushedDays = [];
     let pageToken = '';
     for (let page = 0; page < 8; page++) {
       // showDeleted: an event deleted in Google comes back as cancelled, which is how a delete of one of OUR pushed events is noticed (every other cancelled one is dropped below)
@@ -642,12 +741,14 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       if (r.statusCode !== 200 || !r.json) throw new Error(`Google returned an error (HTTP ${r.statusCode}). It will be tried again at the next sync.`);
       for (const item of (r.json.items || [])) {
         if (item && /^phqlocal\d+$/.test(String(item.id || ''))) { pushedBack.push(item); continue; }
+        if (item && /^phqlocal\d+_/.test(String(item.id || ''))) { pushedDays.push(item); continue; }
         const occ = googleItemToOccurrence(item, tz); if (occ) out.push(occ);
       }
       pageToken = r.json.nextPageToken || '';
       if (!pageToken) break;
     }
-    return { occurrences: out, pushedBack, timeZone: tz };
+    const followedSeries = await reconcilePushedGoogleSeries(pushedDays, tz, calId, token);
+    return { occurrences: out, pushedBack, timeZone: tz, followedSeries };
   }
 
   // ── iCloud calendar as a calendar SOURCE (pull) ──────────────────────────────────────────────────────────────────
@@ -717,13 +818,20 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
     return { parsedCount: parsedEvents.length, occurrences, pushed };
   }
 
+  // Why the last sync of a calendar failed is kept with it (sync_error, and since when), so the app can say so instead of only the log.
   async function syncFeed(feed) {
+    try { return await syncFeedNow(feed); } catch (e) {
+      db.prepare(`UPDATE ical_feeds SET sync_error_at = CASE WHEN COALESCE(sync_error, '') = '' THEN datetime('now') ELSE sync_error_at END, sync_error = ? WHERE id = ?`).run(feedProblem(e), feed.id);
+      throw e;
+    }
+  }
+  async function syncFeedNow(feed) {
     let occurrences = [], parsedCount = 0;
     if (isGoogleFeedUrl(feed.url)) {
       const got = await fetchGoogleOccurrences(feed);
       occurrences = got.occurrences;
       parsedCount = occurrences.length;
-      const followed = reconcilePushedGoogleEvents(got.pushedBack, got.timeZone);
+      const followed = reconcilePushedGoogleEvents(got.pushedBack, got.timeZone) + (got.followedSeries || 0);
       if (followed) { console.log(`Google feed "${feed.name}": ${followed} event(s) this device pushed were changed or deleted in Google, the local copies now follow`); broadcastUpdate('events'); }
     } else {
       let icsText;
@@ -759,7 +867,7 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
         const endDate = (e.end_date && e.end_date > e.date) ? e.end_date : null;
         insert.run(e.uid, feed.id, e.title, e.date, endDate, e.start_time || null, e.end_time || null, e.notes || '', e.location || '');
       }
-      db.prepare(`UPDATE ical_feeds SET last_synced = datetime('now') WHERE id = ?`).run(feed.id);
+      db.prepare(`UPDATE ical_feeds SET last_synced = datetime('now'), sync_error = '', sync_error_at = NULL WHERE id = ?`).run(feed.id);
     });
     replace();
     console.log(`Synced feed "${feed.name}": ${parsedCount} events (${occurrences.length} occurrences after expanding recurrences)`);
@@ -964,6 +1072,13 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
         const endT = row.end_time.replace(/:/g, '') + '00';
         lines.push(`DTEND:${endD}T${endT}`);
       }
+    }
+
+    const rule = row.repeat_rule && repeat.parseRule(row.repeat_rule, row.date);
+    if (rule) {
+      const d8 = (d) => d.replace(/-/g, ''), at = row.start_time ? 'T' + row.start_time.replace(/:/g, '') + '00' : '';
+      lines.push('RRULE:' + repeat.ruleText(rule, rule.until && at ? d8(rule.until) + 'T235959' : undefined));
+      for (const d of repeat.exceptDays(row)) lines.push(at ? `EXDATE:${d8(d)}${at}` : `EXDATE;VALUE=DATE:${d8(d)}`);
     }
 
     lines.push(foldICSLine(`SUMMARY:${escapeICSText(row.title)}`));
@@ -1226,7 +1341,23 @@ module.exports = function registerCalendarSync({ URL, fetchWithTimeout, IS_DEMO,
       b.start = { dateTime: `${row.date}T${row.start_time}:00`, timeZone: tz };
       b.end = { dateTime: `${row.end_date || row.date}T${(row.end_time || row.start_time)}:00`, timeZone: tz };
     }
+    const again = googleRecurrence(row, getLocalTimezone());
+    if (again) b.recurrence = again;
     return b;
+  }
+
+  // A clock time here -> the same moment in UTC.
+  function localToUtc(date, time, timeZone) {
+    const want = Date.parse(`${date}T${time}:00Z`); let t = want;
+    for (let i = 0; i < 3; i++) { const p = utcToLocalParts(new Date(t), timeZone); t += want - Date.parse(`${p.date}T${p.time}:00Z`); }
+    return new Date(t);
+  }
+  function googleRecurrence(row, tz) {
+    const rule = row.repeat_rule && repeat.parseRule(row.repeat_rule, row.date);
+    if (!rule) return null;
+    const d8 = (d) => d.replace(/-/g, ''), at = row.start_time ? 'T' + row.start_time.replace(/:/g, '') + '00' : '';
+    return ['RRULE:' + repeat.ruleText(rule, rule.until && at ? icsStamp(localToUtc(rule.until, '23:59', tz)) : undefined),
+      ...repeat.exceptDays(row).map((d) => (at ? `EXDATE;TZID=${tz}:${d8(d)}${at}` : `EXDATE;VALUE=DATE:${d8(d)}`))];
   }
 
   async function pushLocalEventToGoogle(row) {

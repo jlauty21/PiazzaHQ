@@ -117,7 +117,10 @@ function ghFitCards() {
   });
 }
 function ghQueueFit() {
-  if (!_ghFitBound) { _ghFitBound = true; window.addEventListener('resize', ghQueueFit); }
+  if (!_ghFitBound) {
+    _ghFitBound = true; window.addEventListener('resize', ghQueueFit);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', ghQueueFit);      // measured in the stand-in font, the card is too tall once the real one is there
+  }
   if (_ghFitQueued) return;
   _ghFitQueued = true;
   requestAnimationFrame(ghFitCards);

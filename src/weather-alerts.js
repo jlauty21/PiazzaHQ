@@ -146,7 +146,7 @@ module.exports = function registerWeatherAlerts({ app, IS_DEMO, fetchJSON, getSe
       min_severity: getSetting('severe_weather_min_severity') || 'Moderate',
       muted: wxMutedEvents(),
       snoozed,
-      active: [..._activeNotifications.values()].filter((n) => n.kind === WX_KIND).map((n) => ({ key: n.key, event: n.title, since: n.firedAt })),
+      active: [..._activeNotifications.values()].filter((n) => n.kind === WX_KIND).map((n) => ({ key: n.key, event: n.title, body: n.body || '', since: n.firedAt })),
       recent_events: Object.entries(history).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([event, last_seen]) => ({ event, last_seen, severity: sevByEvent[event] || '' })),
       known_events: WX_KNOWN_EVENTS,
     };

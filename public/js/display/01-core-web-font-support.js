@@ -40,12 +40,8 @@ function ensureWebFont(name) {
 }
 // Themed calendar decoration icons (used when a calendar widget's calDecor is "icon:NAME").
 // A day with one or more events shows this icon; more events repeat it (capped).
-const CAL_DECOR_ICONS = {
-  star: '⭐', sparkle: '✨', ornament: '🎄', egg: '🥚',
-  pumpkin: '🎃', leaf: '🍁', balloon: '🎈',
-  heart: '❤️', flower: '🌸', sun: '☀️', wave: '🌊',
-  turkey: '🦃', menorah: '🕎',
-};
+const CAL_DECOR_ICONS = Object.fromEntries(Object.entries({ star: 'star', sparkle: 'sparkle', ornament: 'ornament', egg: 'egg', pumpkin: 'pumpkin', leaf: 'maple', balloon: 'balloon',
+  heart: 'heart', flower: 'blossom', sun: 'sun', wave: 'wave', turkey: 'turkey', menorah: 'menorah' }).map(([k, g]) => [k, ThemeScenes.glyph(g, ...(g === 'maple' ? ['#f2914a'] : []))]));
 // ── Weather SVG icons (no emoji font dependency — renders reliably in kiosk Chromium) ──
 function weatherSVG(code, isDay = 1) {
   const c = '#e8edf5', sun = '#fbbf24', moon = '#cbd5e8', cloud = '#9bb0cc', rain = '#5b9bd5', snow = '#cfe3f5', bolt = '#fbbf24';
@@ -286,13 +282,15 @@ function applyTheme() {
   try { ensureRecipeLoaded(); } catch {}
   const recipe = recipeThemeOf();
   try { applyRecipeLook(recipe); } catch {}
+  try { applyScene(recipe ? '' : theme, recipe); } catch {}
   if (!theme) { body.removeAttribute('data-theme'); try { applyTextColor(); applyFontFamily(); } catch {} return; }
   body.setAttribute('data-theme', recipe ? 'recipe' : theme);
   try { applyTextColor(); applyFontFamily(); } catch {} // re-evaluate light/dark text for the new theme
   // Themes that rely on a specific web font load it here so it's ready before render
   // (e.g. the Chalkboard's handwritten Caveat font used across the whole display).
   try {
-    if (theme === 'chalkboard') ensureWebFont('Caveat');
+    if (theme === 'chalkboard' || theme === 'chalk' || theme === 'notebook') ensureWebFont('Caveat');
+    if (theme === 'letterboard') ensureWebFont('Oswald');
   } catch {}
   if (!fx) return;
 
@@ -339,22 +337,8 @@ function applyTheme() {
   // which make() doesn't support), scale their own loop bound the same way.
   const densify = (count) => Math.max(0, Math.round(count * userFxDensity));
 
-  if (theme === 'christmas') {
-    // Mostly real snowflake shapes, with a smaller portion of plain dots mixed
-    // in for depth — like real snowfall, where distant flakes read as tiny
-    // specks and closer ones show actual detail.
-    const flakes = ['❄','❅','❆'];
-    make(30, (i) => {
-      const size = rndSize(12, 26), left = rnd(0, 100), dur = rnd(7, 15), delay = rnd(-15, 0);
-      return el(flakes[i % flakes.length], `left:${left}%;font-size:${size}px;color:rgba(255,255,255,0.9);`
-        + `--drift:${rnd(-40,40)}px;animation:fx-fall ${dur}s linear ${delay}s infinite;`);
-    });
-    make(16, () => {
-      const size = rndSize(3, 7), left = rnd(0, 100), dur = rnd(6, 14), delay = rnd(-14, 0);
-      return el('', `left:${left}%;width:${size}px;height:${size}px;border-radius:50%;`
-        + `background:rgba(255,255,255,0.8);--drift:${rnd(-40,40)}px;`
-        + `animation:fx-fall ${dur}s linear ${delay}s infinite;`);
-    });
+  if (!recipe && applySceneFx(theme, { make, el, rnd, rndSize })) {
+    // drawn leaves, bats, hearts, boats...: js/display/29-theme-scenes.js
   } else if (theme === 'easter') {
     // Painted Easter eggs (a real egg shape, not a plain dot) gently floating
     // upward, each a different pastel with a simple decorative stripe — like
@@ -362,7 +346,7 @@ function applyTheme() {
     const colors = ['#ffd1dc','#cdeac0','#b5d8ff','#fff3b0','#e0c3fc'];
     const stripes = ['#ff8fab','#8fd694','#7fb8e8','#ffe066','#c084fc'];
     make(16, (i) => {
-      const w = rndSize(15, 25), h = w * 1.3, left = rnd(0, 100), dur = rnd(11, 20), delay = rnd(-20, 0);
+      const w = rndSize(23, 38), h = w * 1.3, left = rnd(0, 100), dur = rnd(11, 20), delay = rnd(-20, 0);
       const color = colors[i % colors.length];
       const stripe = stripes[i % stripes.length];
       const egg = `<div style="width:100%;height:100%;border-radius:50% 50% 50% 50% / 40% 40% 60% 60%;`
@@ -373,19 +357,6 @@ function applyTheme() {
       return el(egg, `left:${left}%;width:${w}px;height:${h}px;opacity:0.9;--drift:${rnd(-30,30)}px;`
         + `animation:fx-egg-rise ${dur}s ease-in-out ${delay}s infinite;`);
     });
-  } else if (theme === 'autumn') {
-    const leaves = ['🍂','🍁','🍃'];
-    make(24, (i) => {
-      const size = rndSize(16, 30), left = rnd(0, 100), dur = rnd(8, 16), delay = rnd(-16, 0);
-      return el(leaves[i % leaves.length], `left:${left}%;font-size:${size}px;--drift:${rnd(-60,60)}px;`
-        + `animation:fx-fall ${dur}s linear ${delay}s infinite;`);
-    });
-  } else if (theme === 'halloween') {
-    make(14, (i) => {
-      const size = rndSize(18, 34), left = rnd(0, 100), dur = rnd(7, 13), delay = rnd(-13, 0);
-      return el('🦇', `left:${left}%;font-size:${size}px;--drift:${rnd(-120,120)}px;`
-        + `animation:fx-fall ${dur}s ease-in-out ${delay}s infinite;`);
-    });
   } else if (theme === 'july4') {
     applyTheme_if315({ fx, el, rnd, fxScale, rndSize, densify });
   } else if (theme === 'newyear') {
@@ -395,53 +366,13 @@ function applyTheme() {
     // one can actually be a different color, rather than all rendering identically.
     const colors = ['#ff5d8f','#4cc9f0','#ffd166','#9b5de5','#06d6a0','#ff8fab'];
     make(14, (i) => {
-      const w = rndSize(22, 36), h = w * 1.18, left = rnd(0, 100), dur = rnd(10, 18), delay = rnd(-18, 0);
+      const w = rndSize(32, 52), h = w * 1.18, left = rnd(0, 100), dur = rnd(10, 18), delay = rnd(-18, 0);
       const color = colors[i % colors.length];
       const body = `<div style="width:100%;height:80%;border-radius:50% 50% 50% 50% / 58% 58% 42% 42%;`
         + `background:${color};box-shadow:inset -25% -20% 30% rgba(0,0,0,0.18), inset 20% 20% 25% rgba(255,255,255,0.35);"></div>`
         + `<div style="position:absolute;left:50%;top:80%;width:1px;height:22%;background:rgba(255,255,255,0.4);transform:translateX(-50%);"></div>`;
       return el(body, `left:${left}%;width:${w}px;height:${h}px;--drift:${rnd(-50,50)}px;`
         + `animation:fx-rise ${dur}s linear ${delay}s infinite;`);
-    });
-  } else if (theme === 'thanksgiving') {
-    // Harvest leaves, a chestnut, and drifting wheat — deliberately a different
-    // glyph mix from Autumn's ('🍂','🍁','🍃') so picking this over the plain
-    // seasonal template still feels like its own distinct look.
-    const harvest = ['🍂','🌰','🌾'];
-    make(20, (i) => {
-      const size = rndSize(15, 28), left = rnd(0, 100), dur = rnd(9, 17), delay = rnd(-17, 0);
-      return el(harvest[i % harvest.length], `left:${left}%;font-size:${size}px;--drift:${rnd(-50,50)}px;`
-        + `animation:fx-fall ${dur}s linear ${delay}s infinite;`);
-    });
-  } else if (theme === 'hanukkah') {
-    // Calm, not confetti — mostly soft rising candlelight embers (like Summer's
-    // bubbles, but warm gold) with a few Stars of David drifting up among them,
-    // fitting a holiday about light rather than a festive shower.
-    make(24, () => {
-      const size = rndSize(5, 13), left = rnd(0, 100), dur = rnd(9, 17), delay = rnd(-17, 0);
-      return el('', `left:${left}%;width:${size}px;height:${size}px;border-radius:50%;`
-        + `background:rgba(255,208,110,0.55);box-shadow:0 0 6px 2px rgba(255,208,110,0.35);`
-        + `--drift:${rnd(-25,25)}px;animation:fx-rise ${dur}s linear ${delay}s infinite;`);
-    });
-    make(8, () => {
-      const size = rndSize(14, 22), left = rnd(0, 100), dur = rnd(12, 20), delay = rnd(-20, 0);
-      return el('✡️', `left:${left}%;font-size:${size}px;opacity:0.8;--drift:${rnd(-30,30)}px;`
-        + `animation:fx-rise ${dur}s linear ${delay}s infinite;`);
-    });
-  } else if (theme === 'valentine') {
-    // Floating hearts drifting upward
-    make(18, (i) => {
-      const size = rndSize(14, 28), left = rnd(0, 100), dur = rnd(9, 18), delay = rnd(-18, 0);
-      return el('❤️', `left:${left}%;font-size:${size}px;opacity:0.85;--drift:${rnd(-40,40)}px;`
-        + `animation:fx-rise ${dur}s linear ${delay}s infinite;`);
-    });
-  } else if (theme === 'spring') {
-    // Falling blossom petals
-    const petals = ['🌸','🌼','🌷'];
-    make(20, (i) => {
-      const size = rndSize(14, 26), left = rnd(0, 100), dur = rnd(10, 18), delay = rnd(-18, 0);
-      return el(petals[i % petals.length], `left:${left}%;font-size:${size}px;--drift:${rnd(-70,70)}px;`
-        + `animation:fx-fall ${dur}s linear ${delay}s infinite;`);
     });
   } else if (theme === 'summer') {
     // Gentle rising bubbles, like sun-warmed sea
@@ -453,26 +384,6 @@ function applyTheme() {
     });
   } else if (theme === 'aviation') {
     applyTheme_if466({ make, el, rnd, rndSize });
-  } else if (theme === 'nautical') {
-    // Boats drifting slowly across the waterline — reuses fx-flypath (built for
-    // planes) but with y0≈y1 so the movement reads as purely horizontal, at a
-    // slight per-boat offset for depth. Genuinely slow (40-70s to cross) to
-    // read as "drifting," not racing. Most emoji fonts render these boats
-    // facing right by default, so right-to-left boats are flipped via
-    // scaleX(-1) rather than rotated (rotating would tip the boat, which looks
-    // wrong for something that should stay upright on the water).
-    const boats = ['⛵','🚤','🛥️','⛴️'];
-    make(5, (i) => {
-      const boat = boats[i % boats.length];
-      const goingRight = Math.random() < 0.5;
-      const y = rnd(62, 86); // stays within the water band of the background
-      const x0 = goingRight ? -10 : 110, x1 = goingRight ? 110 : -10;
-      const size = rndSize(22, 38), dur = rnd(40, 70), delay = rnd(-70, 0);
-      const flip = goingRight ? '' : 'scaleX(-1)';
-      return el(`<span style="display:inline-block;transform:${flip};filter:drop-shadow(0 2px 3px rgba(0,0,0,0.35))">${boat}</span>`,
-        `--x0:${x0}vw;--y0:${y}vh;--x1:${x1}vw;--y1:${(y + rnd(-2,2)).toFixed(1)}vh;--face:0deg;`
-        + `font-size:${size}px;animation:fx-flypath ${dur}s linear ${delay}s infinite;`);
-    });
   } else if (recipe) {
     applyRecipeFx({ make, el, rnd, rndSize }, recipe);
   } else if (theme === 'custom') {
@@ -695,7 +606,7 @@ function applyUiScale() {
 // background. We clear the inline override so the theme's CSS wins.
 // Themes that define their OWN --text in CSS (light or warm-toned) and must not be
 // overridden by the global widget_text_color setting.
-const LIGHT_THEMES = new Set(['minimalfam', 'chalkboard', 'corkboard', 'spring', 'easter', 'postit']);
+const LIGHT_THEMES = new Set(['minimalfam', 'chalkboard', 'chalk', 'corkboard', 'spring', 'easter', 'postit', 'whiteboard', 'notebook', 'linen', 'marble', 'brick']);
 // Applies this PROFILE's own default widget font (displayConfig.fontFamily —
 // a per-layout choice, same as theme itself, not a device-wide setting) so
 // different profiles on the same device can each have their own default,

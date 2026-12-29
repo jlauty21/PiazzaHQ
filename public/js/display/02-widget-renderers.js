@@ -313,11 +313,16 @@ function renderDateTime(widget) {
 // duplicated copies (escapeHtmlD, nthWeekOptionsD, etc.), and uses DAYS_S
 // (this file's existing day-abbreviation constant) instead of a locally
 // redefined array.
+const reminderIsOverD = (r) => r.schedule_type === 'once' && (r.schedule_config || {}).startDate < todayStr();
 function reminderScheduleSummaryD(r) {
   const cfg = r.schedule_config || {};
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const nthLabel = (n) => n === -1 ? 'last' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
   let base = '';
+  if (r.schedule_type === 'once') {
+    const day = weekdayDateLabel(new Date(cfg.startDate + 'T00:00:00'), globalDateFormat());
+    return reminderIsOverD(r) ? `Was on ${day}` : `Once, on ${day}`;
+  }
   if (r.schedule_type === 'weekly') {
     const days = (cfg.daysOfWeek || []).map(d => DAYS_S[d]).join(', ');
     const every = (cfg.weekInterval || 1) > 1 ? `Every ${cfg.weekInterval} weeks` : 'Weekly';
@@ -1099,7 +1104,9 @@ function renderCamera(widget) {
     </div>
   </div>`;
 }
+const _camPlaying = new Set();                  // the <video-stream> elements that were started
 function wireCameraStreams() {
+  _camPlaying.forEach((el) => { if (!el.isConnected) { phqCamStop(el); _camPlaying.delete(el); } });   // a redraw replaced it: end the old stream, or it plays on unseen
   try { camHaWire(); } catch (e) { console.warn('camera relay wire failed', e); }
   document.querySelectorAll('.w-camera video-stream[data-cam-src]').forEach(el => {
     if (el._camWired) return;
@@ -1110,6 +1117,7 @@ function wireCameraStreams() {
       el.mode = 'webrtc,mse,mjpeg'; // WebRTC first (co-located go2rtc), fall back through MSE to MJPEG
       if (el.video) { el.video.controls = false; el.video.muted = true; if (el.dataset.camPoster) el.video.poster = el.dataset.camPoster; }
       el.src = el.dataset.camSrc;   // setter -> connects
+      _camPlaying.add(el);
       if (el.closest('.widget.rot-off')) { try { el.ondisconnect(); } catch {} }   // in a rotation but not on show: stay disconnected until its turn (rotPauseHidden reconnects)
       setTimeout(camApplySound, 800); setTimeout(camApplySound, 3000);              // the player makes its <video> a moment after it connects
       // oninit() may run a tick later on first paint; make sure controls stay off.
@@ -1147,11 +1155,13 @@ function maybePollCameraService() {
   }, 4000);
 }
 // Shut the full-screen camera view and let go of its stream (the extra go2rtc consumer).
+let camOverlayLive = null;                      // the big view's own stream (js/shared/cam-live.js)
 function closeCameraOverlay() {
   const overlay = document.getElementById('camera-overlay');
   if (!overlay) return;
   overlay.style.display = 'none';
   const f = document.getElementById('camera-overlay-frame');
+  if (camOverlayLive) { camOverlayLive.stop(); camOverlayLive = null; }
   if (f) { f.innerHTML = ''; delete f.dataset.camId; }
   camOverlayStop();
 }
@@ -1180,13 +1190,8 @@ function openCameraOverlay(camId) {
   document.getElementById('camera-overlay-spk').innerHTML = camSpeakerHtml(cam.id);
   const spk = document.querySelector('#camera-overlay-spk .cam-spk'); spk.addEventListener('click', () => camToggleSound(cam.id));
   if (cam.kind === 'ha') { camOverlayStartHa(cam.id, frame); overlay.style.display = 'flex'; return; }   // a Nest camera: through the relay
-  const vs = document.createElement('video-stream');
-  vs.background = true;
-  vs.media = 'video,audio';
-  vs.mode = 'webrtc,mse,mjpeg';
-  frame.appendChild(vs);
-  vs.src = `/api/camera/${cam.id}/ws`;
-  setTimeout(() => { if (vs.video) { vs.video.controls = false; vs.video.muted = true; vs.video.poster = `/api/camera/${cam.id}/frame.jpeg`; } camApplySound(); }, 0);
+  if (camOverlayLive) camOverlayLive.stop();     // another camera's popup came over an open one
+  camOverlayLive = phqCamBig(frame, cam, camApplySound);
   setTimeout(camApplySound, 1500);
   overlay.style.display = 'flex';
 }

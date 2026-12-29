@@ -390,6 +390,13 @@ function renderSettings_Build_contentMarkup(_c) {
         </select>
       </div>
       <div class="settings-row" style="margin-top:14px">
+        <label>Say when it is time to leave</label>
+        <select class="form-input" id="leave-alert-min">
+          ${[['','Off'],['0','When it is time'],['5','5 minutes before'],['10','10 minutes before'],['15','15 minutes before'],['30','30 minutes before']].map(([v, t]) => `<option value="${v}" ${(s.leave_alert_min === undefined ? '10' : s.leave_alert_min) === v ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+        <p style="font-size:11px;color:var(--muted);margin:8px 0 0">For events with a time to leave (the car button next to an event). On the wall, and on phones with alerts turned on.</p>
+      </div>
+      <div class="settings-row" style="margin-top:14px">
         <label>Sound</label>
         <div style="display:flex;gap:8px">
           <select class="form-input" id="appt-alert-sound" style="flex:1;min-width:0;width:auto">
@@ -585,7 +592,7 @@ function renderSettings_Build_contentMarkup(_c) {
             const p = notifPrefs[k.id] || { screen: true, phone: true };
             return `<div class="s-notifpref-row" data-kind="${(k.id||'').replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 12px">
               <span style="flex:1;font-size:12.5px;font-weight:600">${escapeHtml(k.label || k.id)}</span>
-              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-screen" ${p.screen !== false ? 'checked' : ''} style="width:15px;height:15px">${phqIco('screen')} Screen</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer${k.phoneOnly ? ';visibility:hidden' : ''}"><input type="checkbox" class="s-np-screen" ${p.screen !== false ? 'checked' : ''} style="width:15px;height:15px">${phqIco('screen')} Screen</label>
               <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" class="s-np-phone" ${p.phone !== false ? 'checked' : ''} style="width:15px;height:15px">${phqIco('phone')} Phone</label>
             </div>`;
           }).join('') : `<div style="font-size:12px;color:var(--muted)">No notification types yet.</div>`}
@@ -1278,7 +1285,11 @@ function renderSettings_Build_contentMarkup(_c) {
     </div>
     ` : ''}
 
+    <div class="section-header">Storage</div>
+    <div class="settings-card bk-card" id="storage-box"><p class="bk-note">Loading…</p></div>
+
     <div class="section-header">Backup</div>
+    <div class="settings-card bk-card" id="auto-backup-box"><p class="bk-note">Loading…</p></div>
     <div class="settings-card">
       <p style="font-size:11px;color:var(--muted);padding:14px 16px 0;margin:0 0 12px">A complete download of everything on this device — every event, layout, chore, photo, and setting. <span class="info-btn" onclick="showInfoPopup('backup-help')">ⓘ</span></p>
       <div style="padding:0 16px 14px">

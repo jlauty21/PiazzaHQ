@@ -1,5 +1,5 @@
 // ── Navigation ───────────────────────────────────────────────────────────────
-// Phone: a bar at the bottom with Home, Calendar, Family, Screens and More (Photos, Settings, Updates, Feedback and ideas). Computer: the same buttons in a sidebar, with
+// Phone: a bar at the bottom with Home, Calendar, Family, Screens and More (Photos, Settings, Updates, Feedback and ideas, Help). Computer: the same buttons in a sidebar, with
 // Photos and Settings on it and no More. Which one you get is only CSS (01-base.css, 900px). Every tab keeps its own .tab[data-tab] button, also where it is not shown (the
 // layout editor belongs to Screens), so the rest of the app opens a tab the way it always has: by clicking its button.
 // Which four are on the phone's bar, and their order, is each phone's own choice (More > Change the bottom bar); the sidebar follows the same order and shows them all.
@@ -108,6 +108,7 @@ function navEditDropped(row) {
     if (!row && e.target !== sheet) return;
     navMore(false);
     if (!row) return;
+    if (row.dataset.more === 'help') return helpOpen();
     if (row.dataset.more === 'bar') { navEdit(); edit.classList.add('open'); $('nav-edit-close').focus({ preventScroll: true }); return; }
     const go = { updates: ['settings', 'Version & License'], feedback: ['settings', 'Feedback & Ideas'] }[row.dataset.more] || [row.dataset.more];
     if (go[1]) _settingsOpenNext = go[1];

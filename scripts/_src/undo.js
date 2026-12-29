@@ -6,7 +6,7 @@
 const KEEP_MS = 2 * 60 * 1000;
 const rowsOf = (table, column) => ({ table, column });
 const WHAT = {
-  events: { rows: [rowsOf('events', 'id')], topics: ['events'], clear: { events: ['caldav_url', 'caldav_pushed_at', 'caldav_push_error', 'google_event_id', 'google_pushed_at', 'google_push_error'] } },
+  events: { rows: [rowsOf('events', 'id'), rowsOf('events', 'repeat_parent')], beside: ['event_plans', 'event_packed'], topics: ['events'], clear: { events: ['caldav_url', 'caldav_pushed_at', 'caldav_push_error', 'google_event_id', 'google_pushed_at', 'google_push_error'] } },
   reminders: { rows: [rowsOf('reminders', 'id')], topics: ['reminders'], file: (r) => r.icon_image },
   'favorite-cards': { rows: [rowsOf('favorite_cards', 'id')], topics: ['favorites'] },
   messages: { rows: [rowsOf('messages', 'id')], topics: ['messages'] },
@@ -50,6 +50,8 @@ module.exports = function registerUndo({ app, db, path, fs, crypto, UPLOAD_DIR, 
       const main = db.prepare(`SELECT * FROM ${spec.rows[0].table} WHERE id = ?`).get(req.params.id);
       if (!main || (spec.skip && spec.skip(main))) return next();
       for (const { table, column } of spec.rows) for (const row of db.prepare(`SELECT * FROM ${table} WHERE ${column} = ?`).all(main.id)) rows.push({ table, row });
+      // what is kept under the event's key (who drives, what to bring), for every event that goes
+      if (spec.beside) for (const id of rows.map((x) => x.row.id)) for (const table of spec.beside) for (const row of db.prepare(`SELECT * FROM ${table} WHERE event_key = ?`).all(`local:${id}`)) rows.push({ table, row, beside: true });
       if (spec.planned) planned = db.prepare(`SELECT date, slot, title FROM meals WHERE recipe_id = ?`).all(main.id);
       if (spec.file) file = setAside(spec.file(main));
     } catch (e) { console.error('undo: could not keep a copy:', e.message); return next(); }      // the delete itself must still work
@@ -71,8 +73,13 @@ module.exports = function registerUndo({ app, db, path, fs, crypto, UPLOAD_DIR, 
     if (!k) return res.status(410).json({ error: 'It is too late to undo that.' });
     try {
       db.transaction(() => {
-        for (const { table, row } of k.rows) {
+        for (const { table, row, beside } of k.rows) {
           const r = { ...row };
+          if (beside) { const c = Object.keys(r); db.prepare(`INSERT OR REPLACE INTO ${table} (${c.join(',')}) VALUES (${c.map(() => '?').join(',')})`).run(...c.map((x) => r[x])); continue; }
+          // Taking a day out of a repeating event leaves the row in place: put the old version over it. A changed single day that was not deleted stays as it is.
+          const here = k.spec === WHAT.events && db.prepare(`SELECT id FROM events WHERE id = ?`).get(row.id);
+          if (here && row !== k.rows[0].row) continue;
+          if (here) { db.prepare(`UPDATE events SET date = ?, repeat_rule = ?, repeat_except = ? WHERE id = ?`).run(row.date, row.repeat_rule, row.repeat_except, row.id); continue; }
           for (const c of (k.spec.clear && k.spec.clear[table]) || []) if (c in r) r[c] = null;
           const cols = Object.keys(r);
           db.prepare(`INSERT INTO ${table} (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => r[c]));
@@ -83,7 +90,7 @@ module.exports = function registerUndo({ app, db, path, fs, crypto, UPLOAD_DIR, 
     if (k.file) { const to = path.join(UPLOAD_DIR, k.file.name); try { fs.renameSync(k.file.aside, to); } catch (e) { console.error('undo: the file did not come back:', e.message); } }
     drop(req.params.token);
     k.spec.topics.forEach((t) => broadcastUpdate(t));
-    if (k.spec === WHAT.events && eventRestored) eventRestored(k.rows[0].row.id);      // send it to Google / iCloud again
+    if (k.spec === WHAT.events && eventRestored) k.rows.forEach(({ row, beside }) => { if (!beside) eventRestored(row.id); });      // send it to Google / iCloud again
     res.json({ ok: true });
   });
 };
