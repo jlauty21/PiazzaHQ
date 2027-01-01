@@ -167,7 +167,7 @@ function connectLiveUpdates() {
     }
 
     if (topic === 'events') {
-      await fetchEvents();
+      await fetchAllUpcoming();
       await fetchTasksForLayout(); // task widgets don't depend on events, but cheap to keep in sync
       renderLayout();
     } else if (topic === 'profiles') {
@@ -311,7 +311,7 @@ function connectLiveUpdates() {
         applyBackground();
       }
     } else if (topic === 'feeds') {
-      await fetchEvents();
+      await fetchAllUpcoming();
       renderLayout();
     } else if (topic === 'chores') {
       await Promise.allSettled([fetchChoreChart(), fetchStickersForLayout()]);
@@ -458,7 +458,7 @@ async function init() {
     fetchTasksForLayout(), fetchTodoForLayout(), fetchShoppingListForLayout(), fetchNews(), fetchStocks(), fetchChoreChart(), fetchStickersForLayout(), fetchAirQuality(), fetchTravelTimes(), fetchOnThisDay(), fetchDailyQuote(), fetchMetarTaf(), fetchHaEntities()]
     .map((pr) => Promise.resolve(pr).then(redrawSoon, redrawSoon));
   await Promise.race([Promise.allSettled(_lookups), new Promise((r) => setTimeout(r, 1500))]);
-  fetchEventHistory().then(renderLayout).catch(()=>{}); // deep history in background
+  Promise.all([fetchEventHistory(), fetchEventsAhead()]).then(renderLayout).catch(()=>{}); // older and far-off events in background
   try { renderLayout(); } catch (e) { console.error('init: render', e); }
   _bootDrawn = true;
   // If the boot layout fetch failed outright (not just "no widgets"), keep
@@ -517,6 +517,7 @@ async function init() {
   // Live push handles instant updates; these polls are just a safety net in case
   // the SSE connection drops silently (e.g. through a flaky tunnel) without erroring.
   setInterval(async ()=>{ await fetchEvents(); renderLayout(); }, 300_000);       // 5min (recent events)
+  setInterval(async ()=>{ await fetchEventsAhead(); renderLayout(); }, 3_600_000);   // hourly (more than two months ahead)
   setInterval(async ()=>{ await fetchEventHistory(); renderLayout(); }, 86_400_000); // once/day (deep history)
   setInterval(async ()=>{ await fetchReminders(); renderLayout(); }, 86_400_000); // once/day safety-net refresh — SSE ('reminders' topic) is the primary path, this just covers a missed broadcast
   setInterval(async ()=>{ await fetchMessages(); renderLayout(); }, 86_400_000); // once/day safety-net refresh — SSE ('messages' topic) is the primary path

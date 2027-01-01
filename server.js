@@ -2965,31 +2965,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Defined in the multi-device section further down; referenced here by hoisted name.
 app.use((req, res, next) => slaveWriteGuard(req, res, next));
 
-// Demo-mode route fence. GETs pass (reads are the whole point of a demo);
-// mutating requests under an outbound-capable or destructive prefix are
-// refused. Individual functions/intervals get their own IS_DEMO guards too
-// (defense in depth) — this just closes the HTTP surface in one place.
-if (IS_DEMO) {
-  const DEMO_BLOCK_PREFIXES = [
-    '/api/ha', '/api/ha-alerts', '/api/todoist', '/api/caldav', '/api/google',
-    '/api/handwriting', '/api/briefing-settings', '/api/phone-alerts', '/api/push',
-    '/api/photos', '/api/photo-album', '/api/reminders/icon-image', '/api/feeds',
-    '/api/update', '/api/update-from-server', '/api/install-server',
-    '/api/custom-theme', '/api/backup', '/api/restore',
-    '/api/voice-token', '/api/sync', '/api/setup',
-    '/api/theme-recipes', '/api/theme-rules', '/api/theme-library', '/api/ai-assist', // a shared demo must not store an AI key or fill up with themes
-    '/api/agent-keys', '/api/agent', // a shared demo must not hand out keys that let an outside assistant write to it
-    '/api/cameras', // a shared demo instance must not spin up go2rtc against arbitrary RTSP
-    '/api/flightmap', '/api/flight-watch', // a shared demo must not poll an outside ADS-B API on a lessee's behalf
-  ];
-  const demoAllowExact = new Set(['/api/notif-prefs', '/api/settings']); // local-only writes, harmless
-  app.use((req, res, next) => {
-    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
-    if (demoAllowExact.has(req.path)) return next();
-    if (DEMO_BLOCK_PREFIXES.some(p => req.path === p || req.path.startsWith(p + '/'))) return demoBlock(res);
-    next();
-  });
-}
+// Demo-mode route fence (src/demo-fence.js): the public demo may only change its own throwaway data; every other write is refused.
+// Individual functions/intervals get their own IS_DEMO guards too (defense in depth) — this closes the HTTP surface in one place.
+if (IS_DEMO) require('./src/demo-fence.js').registerDemoFence({ app, demoBlock });
 
 // ── Live push (Server-Sent Events) ────────────────────────────────────────────
 // Lets the display update instantly when the control app saves changes, instead
@@ -4542,12 +4520,7 @@ app.put('/api/settings', (req, res) => {
     // Silently drop those keys rather than 403 — the demo Settings UI hides
     // these sections anyway, so a soft no-op on the rest of the save is
     // friendlier than a hard failure.
-    const demoSettingBlocked = (k) =>
-      k === 'app_pin' || k === 'app_pin_previous' || k === 'current_pin_confirm' || k === 'tablet_pin' || k === 'current_tablet_pin_confirm' ||
-      k === 'device_role' || k === 'host_url' || k === 'update_server_url' ||
-      k === 'auto_push_updates' || k === 'update_schedule_mode' || k === 'update_schedule_time' ||
-      k === 'license_key' || k === 'voice_token' ||
-      /(_token|_pass|_password|_key|_secret|_url|_hmac)$/.test(k);
+    const { demoSettingBlocked } = require('./src/demo-fence.js');
     for (const k of Object.keys(req.body)) {
       if (demoSettingBlocked(k)) delete req.body[k];
     }

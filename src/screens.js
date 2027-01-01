@@ -597,7 +597,7 @@ module.exports = function registerScreens({ getReachableAddresses, app, PORT, IS
     if (fromLocal && getSetting('host_has_local_screen') !== '1') { try { db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('host_has_local_screen', '1')`).run(); } catch {} }
     const hostHasLocalScreen = fromLocal || getSetting('host_has_local_screen') === '1';
     const json = (o) => res.json({ ...o, local: fromLocal, hostHasLocalScreen });
-    const addrs = getReachableAddresses();
+    const addrs = IS_DEMO ? {} : getReachableAddresses();   // the demo's own network address is no use to a visitor (its corner code is the way in from a phone)
     const port = (addrs.override || addrs.container) && addrs.port ? addrs.port : PORT;
     // The canonical, server-persisted identity of THIS Pi. The display adopts this
     // so it stays the same screen across cache wipes, URL changes, and updates.

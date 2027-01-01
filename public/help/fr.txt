@@ -475,6 +475,12 @@ Un deuxième écran qui ouvre seulement la page dans un navigateur n'en a pas be
 - Une disposition a une version large et une version haute. Vérifiez que vous avez modifié celle que votre écran utilise.
 - Touchez [[Reload display]] sous cet écran.
 
+## mouse-pointer | Utiliser une souris sur l’écran
+@go settings/Display
+@find curseur pointeur flèche disparaît caché ordinateur pc moniteur clic
+Au mur, le pointeur de la souris est masqué pour ne jamais gêner l’image. Pour y utiliser une souris, réglez [[Mouse pointer]] sur [[Everywhere]] dans [[Settings > Display & Appearance > Display]]. L’effet est immédiat.
+Un écran tactile n’est pas nécessaire. Vous pouvez aussi tout modifier depuis l’application, sur votre téléphone ou votre ordinateur.
+
 ## no-keyboard | Écrire sur un écran tactile
 @go settings/Display
 @find clavier à l'écran champ texte

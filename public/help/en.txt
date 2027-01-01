@@ -475,6 +475,12 @@ A second screen that only opens the page in a browser doesn't need this.
 - A layout has a wide and a tall version. Make sure you changed the one your screen uses.
 - Tap [[Reload display]] under that screen.
 
+## mouse-pointer | Use a mouse on the screen
+@go settings/Display
+@find cursor arrow disappears hidden gone computer pc monitor click
+The mouse pointer is hidden on the wall so it's never in the picture. To use a mouse there, set [[Mouse pointer]] to [[Everywhere]] in [[Settings > Display & Appearance > Display]]. It works right away.
+You don't need a touch screen. Everything can also be changed from the app on your phone or computer.
+
 ## no-keyboard | Typing on a touch screen
 @go settings/Display
 @find on-screen keyboard text field

@@ -475,6 +475,12 @@ En [[Settings > Advanced > AI]] hay dos cosas distintas. Las dos están apagadas
 - Un diseño tiene una versión ancha y otra alta. Asegúrate de haber cambiado la que usa tu pantalla.
 - Toca [[Reload display]] debajo de esa pantalla.
 
+## mouse-pointer | Usar un ratón en la pantalla
+@go settings/Display
+@find cursor puntero flecha desaparece oculto ordenador pc monitor clic
+En la pared, el puntero del ratón está oculto para que nunca salga en la imagen. Si quieres usar un ratón ahí, pon [[Mouse pointer]] en [[Everywhere]] en [[Settings > Display & Appearance > Display]]. Funciona al momento.
+No necesitas una pantalla táctil. También puedes cambiarlo todo desde la aplicación en el teléfono o el ordenador.
+
 ## no-keyboard | Escribir en una pantalla táctil
 @go settings/Display
 @find teclado en pantalla campo de texto

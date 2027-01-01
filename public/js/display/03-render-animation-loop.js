@@ -1462,7 +1462,7 @@ function openEventDetail(key, openerWidget) {
   if (planEl && planBtn) {
     planEl.innerHTML = phqPlan.full(e, fmtTime); phqPlan.wireTicks(planEl, e, wallPlanSend);
     planBtn.textContent = e.plan ? 'Change the plan' : 'Plan getting there';
-    planBtn.onclick = () => { closeEventDetail(); phqPlan.edit({ event: e, fmt: fmtTime, get: wallPlanGet, send: wallPlanSend, toast: showDisplayToast, saved: async () => { try { await fetchEvents(); renderLayout(); } catch {} } }); };
+    planBtn.onclick = () => { closeEventDetail(); phqPlan.edit({ event: e, fmt: fmtTime, get: wallPlanGet, send: wallPlanSend, toast: showDisplayToast, saved: async () => { try { await fetchAllUpcoming(); renderLayout(); } catch {} } }); };
   }
 
   // Delete is only offered for events created in Piazza HQ — deleting one
@@ -1547,7 +1547,7 @@ async function hideEventFromDetail(scope) {
     });
     if (!r.ok) throw new Error('hide failed');
     closeEventDetail();
-    try { await fetchEvents(); renderLayout(); } catch {}
+    try { await fetchAllUpcoming(); renderLayout(); } catch {}
     showDisplayToast('Hidden — restore it from the app’s Manage events screen.');
   } catch {
     if (btn) { btn.disabled = false; btn.textContent = orig || (isSeries ? 'Hide every occurrence' : 'Hide from display'); }
@@ -1567,7 +1567,7 @@ async function deleteEventFromDetail() {
     if (r.status === 401) { closeEventDetail(); showDisplayToast(WALL_NEEDS_APP); return; }
     if (!r.ok) throw new Error('delete failed');
     closeEventDetail();
-    try { await fetchEvents(); renderLayout(); } catch {}
+    try { await fetchAllUpcoming(); renderLayout(); } catch {}
   } catch {
     if (btn) { btn.disabled = false; btn.textContent = 'Delete failed — try again'; }
   }

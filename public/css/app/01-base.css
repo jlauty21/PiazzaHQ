@@ -161,6 +161,7 @@
     @media (min-width: 900px) {
       .app { max-width: none; padding-left: calc(216px + env(safe-area-inset-left, 0px)); }
       #app-header { position: fixed; left: 0; top: 0; width: 216px; z-index: 41; }
+      body:has(#app-demo-bar) #app-header { top: 27px; }                                 /* below the public demo's strip */
       #app-header.header-hidden { grid-template-rows: 1fr; opacity: 1; }                 /* the sidebar never hides */
       .nav { padding: 20px 18px 0; }
       #profile-chip { position: fixed; left: 14px; bottom: 16px; }

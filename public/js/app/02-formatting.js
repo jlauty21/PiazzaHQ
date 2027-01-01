@@ -4,6 +4,11 @@ function todayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 }
+// The first event that is not over yet: this morning's school run is not "next" in the afternoon. All-day events and ones that run on to a later day still count.
+function nextUpEvent(events, now = new Date()) {
+  const p = (n) => String(n).padStart(2, '0'), day = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`, hm = `${p(now.getHours())}:${p(now.getMinutes())}`;
+  return (events || []).find((e) => e.date > day || (e.end_date && e.end_date > day) || (e.date === day && (!e.start_time || (e.end_time || e.start_time) >= hm))) || null;
+}
 function fmtTime(t) {
   if (!t) return 'All day';
   const [h, m] = t.split(':').map(Number);
@@ -1309,14 +1314,13 @@ const FAVORITE_CARD_DEFS = {
   next_up: {
     label: 'Next Up (Calendar)', icon: phqIco('cal'), category: 'At a glance', needs: ['events'],
     render(card, data) {
-      const events = data.events || [];
-      if (!events.length) return `<div class="fav-card-link" data-target-tab="calendars" style="cursor:pointer"><p style="font-size:12px;color:var(--muted);margin:0">Nothing on the calendar soon. <span style="color:var(--muted)">›</span></p></div>`;
-      const ev = events[0];
+      const ev = nextUpEvent(data.events);
+      if (!ev) return `<div class="fav-card-link" data-target-tab="calendars" style="cursor:pointer"><p style="font-size:12px;color:var(--muted);margin:0">Nothing on the calendar soon. <span style="color:var(--muted)">›</span></p></div>`;
       const evDate = new Date(ev.date + 'T00:00:00');
       const today = new Date(); today.setHours(0,0,0,0);
       const daysAway = Math.round((evDate - today) / 86400000);
-      const when = daysAway === 0 ? 'Today' : daysAway === 1 ? 'Tomorrow' : `In ${daysAway} days`;
-      const timeStr = ev.start_time ? ` · ${ev.start_time}` : '';
+      const when = daysAway <= 0 ? 'Today' : daysAway === 1 ? 'Tomorrow' : `In ${daysAway} days`;
+      const timeStr = ev.start_time ? ` · ${fmtTime(ev.start_time)}` : '';
       return `
         <div class="fav-card-link" data-target-tab="calendars" style="cursor:pointer">
           <div class="fav-t" style="margin-bottom:3px">Next Up</div>

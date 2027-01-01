@@ -475,6 +475,12 @@ Unter [[Settings > Advanced > AI]] gibt es zwei verschiedene Dinge. Beide sind a
 - Ein Layout hat eine quere und eine hohe Fassung. Achte darauf, dass du die geändert hast, die dein Bildschirm nutzt.
 - Tippe bei diesem Bildschirm auf [[Reload display]].
 
+## mouse-pointer | Den Bildschirm mit der Maus bedienen
+@go settings/Display
+@find cursor mauszeiger pfeil verschwindet weg unsichtbar computer pc monitor klicken
+An der Wand ist der Mauszeiger ausgeblendet, damit er nie im Bild ist. Wenn du dort eine Maus benutzen willst, stelle [[Mouse pointer]] unter [[Settings > Display & Appearance > Display]] auf [[Everywhere]]. Das wirkt sofort.
+Einen Touchscreen brauchst du nicht. Du kannst alles auch in der App am Handy oder Computer ändern.
+
 ## no-keyboard | Auf einem Touchscreen tippen
 @go settings/Display
 @find bildschirmtastatur textfeld

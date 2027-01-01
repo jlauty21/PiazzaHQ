@@ -796,13 +796,26 @@ async function fetchShoppingListForLayout() {
   } catch { state.shoppingItems = state.shoppingItems || []; state.shoppingLists = state.shoppingLists || []; }
 }
 
+// A refused or broken answer keeps the last known events: an { error } object in here would stop the whole calendar from drawing.
+async function eventList(from, to, old) {
+  try { const r = await fetch(`/api/events?from=${from}&to=${to}`), list = r.ok ? await r.json() : null; return Array.isArray(list) ? list : old || []; } catch { return old || []; }
+}
+const EVENTS_NEAR_DAYS = 60, EVENTS_AHEAD_DAYS = 731;   // two years: as far as repeating events of a subscribed calendar are worked out (src/calendar-sync.js)
+
 async function fetchEvents() {
   const from = (()=>{ const d=new Date(); d.setDate(d.getDate()-7); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
-  const to = (()=>{ const d=new Date(); d.setDate(d.getDate()+60); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
-  const r = await fetch(`/api/events?from=${from}&to=${to}`);
-  state.eventsRecent = await r.json();
+  state.eventsRecent = await eventList(from, addDaysStr(todayStr(), EVENTS_NEAR_DAYS), state.eventsRecent);
   mergeEvents();
 }
+
+// Everything after that, for whoever pages the calendar further than two months (feedback #73: March to May looked empty at the end of December). Kept apart because it is
+// larger and changes rarely: fetched after the start, when something in the calendars changed, and once an hour.
+async function fetchEventsAhead() {
+  const today = todayStr();
+  state.eventsAhead = await eventList(addDaysStr(today, EVENTS_NEAR_DAYS), addDaysStr(today, EVENTS_AHEAD_DAYS), state.eventsAhead);
+  mergeEvents();
+}
+const fetchAllUpcoming = () => Promise.all([fetchEvents(), fetchEventsAhead()]);
 
 // Reminders: unlike events, these aren't date-windowed server-side — the
 // list itself is small (a handful of household rotations, not a growing
@@ -1018,22 +1031,19 @@ function nextReminderOccurrence(reminder, fromDateStr, maxDays) {
 async function fetchEventHistory() {
   const from = (()=>{ const d=new Date(); d.setDate(d.getDate()-730); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
   const to   = (()=>{ const d=new Date(); d.setDate(d.getDate()-8);   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
-  try {
-    const r = await fetch(`/api/events?from=${from}&to=${to}`);
-    state.eventsHistory = await r.json();
-  } catch { state.eventsHistory = state.eventsHistory || []; }
+  state.eventsHistory = await eventList(from, to, state.eventsHistory);
   mergeEvents();
 }
 
-// Combine the two windows into state.events (what the widgets render). De-dupe by a
-// stable key in case the windows ever overlap at the boundary.
+// Combine the three windows into state.events (what the widgets render), in date order. De-dupe by a
+// stable key because the windows overlap at the boundary.
 function mergeEvents() {
   const recent = state.eventsRecent || [];
   const history = state.eventsHistory || [];
   const seen = new Set();
   const keyOf = (e) => `${e.source||''}:${e.id}:${e.date}`;
   const merged = [];
-  for (const e of [...history, ...recent]) {
+  for (const e of [...history, ...recent, ...(state.eventsAhead || [])]) {
     const k = keyOf(e);
     if (seen.has(k)) continue;
     seen.add(k); merged.push(e);

@@ -266,7 +266,7 @@ async function submitEventAddSheet() {
       throw new Error(msg);
     }
     closeEventAddSheet();
-    try { await fetchEvents(); renderLayout(); } catch {}
+    try { await fetchAllUpcoming(); renderLayout(); } catch {}
   } catch (e) {
     _eaSaving = false;
     saveBtn.disabled = false; saveBtn.textContent = ev ? 'Save' : 'Add event';
@@ -1203,7 +1203,7 @@ function renderMiniCalGrid(widget) {
     // From today; on another month or week from its first day and only as far as it goes; from the day that was tapped.
     const own = dateStrs.filter((ds, i) => view !== 'month' || !cellDates[i].other);
     const from = calListDay(widgetId) || (periodOffset === 0 ? todayStr2 : own[0]);
-    listHtml = calListHtml(widgetEvents, widget, from, periodOffset === 0 ? '9999' : own[own.length - 1]);
+    listHtml = calListHtml(widgetEvents, widget, from, periodOffset === 0 ? addDaysStr(todayStr2, EVENTS_NEAR_DAYS) : own[own.length - 1]);
   }
   const listOpen = eventStyle === 'list' ? '<div class="mc-main">' : '', listClose = eventStyle === 'list' ? `</div>${listHtml}` : '';
   return `<div class="w-minical${wrapClass}${eventStyle === 'list' ? ' cal-list' : eventStyle === 'blocks' ? ' cal-blocks' : ''}" data-today-style="${todayStyle}" style="display:flex;flex-direction:column;--cal-font:calc(${fontPx}px * var(--ui-scale,1));${todayColorVar}"${widgetId != null ? ` data-widget-id="${widgetId}" data-interactive="1"` : ''}>
@@ -1324,8 +1324,9 @@ function renderMiniCalStrip(widget) {
   const periodOffset = (widgetId != null) ? (miniCalOffsets[widgetId] || 0) : 0;
   const dayOffset = periodOffset * daysCount;
 
-  const eventsByDate = {};
+  const eventsByDate = {}, stripFrom = addDaysStr(todayStr(), dayOffset), stripTo = addDaysStr(todayStr(), dayOffset + daysCount - 1);
   widgetEvents.forEach(e => {
+    if (e.date > stripTo || (e.end_date || e.date) < stripFrom) return;
     // For multi-day events, mark every day in the span so the strip shows continuity
     const start = e.date;
     const end = e.end_date || e.date;
@@ -1584,7 +1585,7 @@ function renderUpcoming(widget) {
   const filtered = filterEventsForWidget(state.events, widget);
   // Strictly-future start dates, same as before — ongoing multi-day events that already
   // started show in the Today widget instead, so Upcoming stays focused on what's next.
-  const future = filtered.filter(e=>e.date>today).slice(0,8);
+  const until = addDaysStr(today, EVENTS_NEAR_DAYS), future = filtered.filter(e=>e.date>today && e.date<=until).slice(0,8);
   if(!future.length) return `<div class="w-upcoming"><div class="no-data">No upcoming events</div></div>`;
   const items = future.map(e => buildEventRow(e, {
     layoutMode, showTime, showEnd, showSource, showNotes, showLocation, todayStr: today, dateBadge: true, dateFormat,

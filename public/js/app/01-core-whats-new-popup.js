@@ -30,6 +30,10 @@ let currentTab = getDefaultTab();
 // version bump with no entry here just won't trigger a popup for it,
 // silently (not an error), so it's fine to skip purely-internal versions.
 const RELEASE_NOTES = {
+  '1.97.2': [
+    "The calendar on the wall now shows events up to two years ahead. Before, it stopped after two months.",
+    "\"Next Up\" in the app no longer shows events that are already over, and it follows your 12- or 24-hour clock setting.",
+  ],
   '1.97.1': [
     "New: \"Getting there\" for events. Set who drives, when to leave and what to bring.",
     "New: drawn scenery for holiday themes, a second Christmas, and 8 plain themes.",
@@ -1045,6 +1049,8 @@ function initAppDemo(v) {
     bar.innerHTML = '<span>Demo</span><span class="adb-count" style="font-variant-numeric:tabular-nums"></span>'
       + '<a href="https://piazzahq.com" target="_blank" rel="noopener" style="color:#8ec3ff;font-weight:700">Get your own →</a>';
     document.body.insertBefore(bar, document.body.firstChild);
+    const shell = document.querySelector('.app');   // the page is exactly one screen high: give up what the strip takes, or the bottom bar slides off the edge
+    if (shell) shell.style.height = `calc(100% - ${bar.offsetHeight}px)`;
   }
   const home = 'https://piazzahq.com/';
   const bail = () => { try { location.href = home; } catch {} };
